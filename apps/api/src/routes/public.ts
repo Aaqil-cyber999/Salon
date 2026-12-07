@@ -1,0 +1,280 @@
+import { Hono } from "hono";
+import {
+  availabilityDaysQuerySchema,
+  availabilityQuerySchema,
+  cancelBookingSchema,
+  createBookingSchema,
+  lookupBookingSchema,
+  normalizeSriLankanPhone,
+  rescheduleBookingSchema,
+  shopSlugParamSchema,
+  tokenParamSchema,
+} from "@barberbook/shared";
+import { and, eq } from "drizzle-orm";
+import { bookings, type DbClient } from "@barberbook/db";
+import type { AppContext } from "../context";
+import { conflict, notFound, validationError } from "../errors";
+import {
+  constantTimeEqual,
+  normalizeReference,
+  randomToken,
+  sha256Hex,
+} from "../lib/crypto";
+import { parseJson, parseParams, parseQuery } from "../lib/validate";
+import { clientIp, rateLimit } from "../middleware";
+import { verifyTurnstile } from "../lib/turnstile";
+import { findShopBySlug } from "../repos/shop";
+import { buildPublicShop } from "../repos/public";
+import { getDaySlots, getMonthAvailability } from "../repos/availability";
+import {
+  canCustomerManage,
+  findBookingByReference,
+  findBookingById,
+  findBookingByTokenHash,
+  toBookingView,
+  type BookingRecord,
+} from "../repos/bookings";
+import {
+  cancelBookingByCustomer,
+  createBooking,
+  rescheduleBooking,
+} from "../services/booking";
+
+const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+const publicRoutes = new Hono<AppContext>();
+
+publicRoutes.use(
+  "*",
+  rateLimit({ name: "public", limit: 240, windowMs: 60_000 }),
+);
+
+async function loadShopOr404(db: DbClient, slug: string) {
+  const found = await findShopBySlug(db, slug);
+  if (!found) throw notFound("Shop not found.");
+  return found;
+}
+
+function assertTokenFresh(record: BookingRecord): void {
+  const expiresAt = record.booking.startsAt.getTime() + TOKEN_TTL_MS;
+  if (Date.now() > expiresAt) {
+    throw notFound("This booking link has expired. Ask the shop for help.");
+  }
+}
+
+publicRoutes.get("/shops/:slug", async (c) => {
+  const { slug } = parseParams(c, shopSlugParamSchema);
+  const { db } = c.get("db");
+  const shopWithSettings = await loadShopOr404(db, slug);
+  const shop = await buildPublicShop(db, shopWithSettings);
+  return c.json({ shop });
+});
+
+publicRoutes.get("/shops/:slug/availability", async (c) => {
+  const { slug } = parseParams(c, shopSlugParamSchema);
+  const query = parseQuery(c, availabilityQuerySchema);
+  const { db } = c.get("db");
+  const shopWithSettings = await loadShopOr404(db, slug);
+  if (shopWithSettings.shop.status !== "active") {
+    throw conflict("shop_suspended", "This shop is not taking bookings right now.");
+  }
+  const { slots } = await getDaySlots(
+    db,
+    shopWithSettings,
+    query.serviceId,
+    query.date,
+    query.staffId ?? null,
+  );
+  return c.json({
+    date: query.date,
+    timeZone: shopWithSettings.shop.timezone,
+    slots,
+  });
+});
+
+publicRoutes.get("/shops/:slug/availability/days", async (c) => {
+  const { slug } = parseParams(c, shopSlugParamSchema);
+  const query = parseQuery(c, availabilityDaysQuerySchema);
+  const { db } = c.get("db");
+  const shopWithSettings = await loadShopOr404(db, slug);
+  if (shopWithSettings.shop.status !== "active") {
+    throw conflict("shop_suspended", "This shop is not taking bookings right now.");
+  }
+  const dates = await getMonthAvailability(
+    db,
+    shopWithSettings,
+    query.serviceId,
+    query.month,
+    query.staffId ?? null,
+  );
+  return c.json({ month: query.month, dates });
+});
+
+publicRoutes.post("/shops/:slug/bookings", async (c) => {
+  const { slug } = parseParams(c, shopSlugParamSchema);
+  const input = await parseJson(c, createBookingSchema);
+  const { db } = c.get("db");
+  const shopWithSettings = await loadShopOr404(db, slug);
+  if (shopWithSettings.shop.status !== "active") {
+    throw conflict("shop_suspended", "This shop is not taking bookings right now.");
+  }
+
+  await verifyTurnstile(input.turnstileToken, c.env, clientIp(c.req.raw.headers));
+
+  const phone = normalizeSriLankanPhone(input.customerPhone);
+  if (!phone) throw validationError("Enter a valid Sri Lankan phone number.");
+
+  const idempotencyKey = c.req.header("Idempotency-Key")?.slice(0, 200) ?? null;
+  const result = await createBooking(db, shopWithSettings, {
+    serviceId: input.serviceId,
+    staffId: input.staffId ?? null,
+    startsAt: new Date(input.startsAt),
+    customerName: input.customerName,
+    customerPhoneE164: phone,
+    customerNote: input.customerNote ?? null,
+    idempotencyKey,
+    source: "online",
+    enforcePolicy: true,
+  });
+
+  const record = await findBookingById(
+    db,
+    shopWithSettings.shop.id,
+    result.booking.id,
+  );
+  if (!record) throw notFound("Booking not found.");
+
+  return c.json(
+    {
+      reference: result.booking.reference,
+      manageToken: result.manageToken ?? null,
+      reused: result.reused,
+      booking: toBookingView(record),
+    },
+    201,
+  );
+});
+
+async function loadByToken(c: {
+  get: (key: "db") => AppContext["Variables"]["db"];
+}, token: string) {
+  const hash = await sha256Hex(token);
+  const record = await findBookingByTokenHash(c.get("db").db, hash);
+  if (!record) throw notFound("Booking not found.");
+  assertTokenFresh(record);
+  return record;
+}
+
+publicRoutes.get("/bookings/:token", async (c) => {
+  const { token } = parseParams(c, tokenParamSchema);
+  const record = await loadByToken(c, token);
+  return c.json({ booking: toBookingView(record) });
+});
+
+function cancellationBlocker(
+  record: BookingRecord,
+  action: "cancel" | "reschedule",
+): void {
+  const view = canCustomerManage(record.booking, record.settings);
+  const allowed = action === "cancel" ? view.canCancel : view.canReschedule;
+  if (allowed) return;
+
+  if (record.booking.status !== "pending" && record.booking.status !== "confirmed") {
+    throw conflict(
+      "conflict",
+      `This booking is ${record.booking.status.replace("_", " ")} and can no longer be changed online.`,
+    );
+  }
+  const enabled =
+    action === "cancel"
+      ? record.settings.allowCustomerCancel
+      : record.settings.allowCustomerReschedule;
+  if (!enabled) {
+    throw conflict(
+      "conflict",
+      `The shop does not allow online ${action === "cancel" ? "cancellation" : "rescheduling"}. Please call the shop.`,
+    );
+  }
+  throw conflict(
+    "conflict",
+    `The online ${action === "cancel" ? "cancellation" : "rescheduling"} window has passed. Please call the shop.`,
+  );
+}
+
+publicRoutes.post("/bookings/:token/cancel", async (c) => {
+  const { token } = parseParams(c, tokenParamSchema);
+  const input = await parseJson(c, cancelBookingSchema);
+  const record = await loadByToken(c, token);
+  cancellationBlocker(record, "cancel");
+  const { db } = c.get("db");
+  await cancelBookingByCustomer(
+    db,
+    { shop: record.shop, settings: record.settings },
+    record.booking,
+    input.reason ?? null,
+  );
+  const fresh = await findBookingByTokenHash(db, await sha256Hex(token));
+  if (!fresh) throw notFound("Booking not found.");
+  return c.json({ booking: toBookingView(fresh) });
+});
+
+publicRoutes.post("/bookings/:token/reschedule", async (c) => {
+  const { token } = parseParams(c, tokenParamSchema);
+  const input = await parseJson(c, rescheduleBookingSchema);
+  const record = await loadByToken(c, token);
+  cancellationBlocker(record, "reschedule");
+  const { db } = c.get("db");
+  await rescheduleBooking(
+    db,
+    { shop: record.shop, settings: record.settings },
+    record.booking,
+    new Date(input.startsAt),
+    input.staffId ?? undefined,
+    { enforcePolicy: true, actorKind: "customer" },
+  );
+  const fresh = await findBookingByTokenHash(db, await sha256Hex(token));
+  if (!fresh) throw notFound("Booking not found.");
+  return c.json({ booking: toBookingView(fresh) });
+});
+
+publicRoutes.post(
+  "/bookings/lookup",
+  rateLimit({ name: "lookup", limit: 8, windowMs: 10 * 60_000 }),
+  async (c) => {
+    const input = await parseJson(c, lookupBookingSchema);
+    await verifyTurnstile(input.turnstileToken, c.env, clientIp(c.req.raw.headers));
+    const { db } = c.get("db");
+    const shopWithSettings = await loadShopOr404(db, input.slug);
+    const phone = normalizeSriLankanPhone(input.phone);
+    if (!phone) throw notFound("We could not find a booking with those details.");
+
+    const record = await findBookingByReference(
+      db,
+      shopWithSettings.shop.id,
+      normalizeReference(input.reference),
+    );
+    if (
+      !record ||
+      !constantTimeEqual(record.booking.customerPhoneE164, phone)
+    ) {
+      throw notFound("We could not find a booking with those details.");
+    }
+
+    const token = randomToken(32);
+    await db
+      .update(bookings)
+      .set({ manageTokenHash: await sha256Hex(token), updatedAt: new Date() })
+      .where(
+        and(
+          eq(bookings.shopId, shopWithSettings.shop.id),
+          eq(bookings.id, record.booking.id),
+        ),
+      );
+
+    const fresh = await findBookingByTokenHash(db, await sha256Hex(token));
+    if (!fresh) throw notFound("Booking not found.");
+    return c.json({ manageToken: token, booking: toBookingView(fresh) });
+  },
+);
+
+export default publicRoutes;

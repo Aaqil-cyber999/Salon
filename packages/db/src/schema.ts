@@ -534,3 +534,6 @@ export type BookingRow = typeof bookings.$inferSelect;
 export type CustomerRow = typeof customers.$inferSelect;
 export type ShopMemberRow = typeof shopMembers.$inferSelect;
 export type ProfileRow = typeof profiles.$inferSelect;
+export type WorkingHourRow = typeof workingHours.$inferSelect;
+export type ShopClosureRow = typeof shopClosures.$inferSelect;
+export type TimeBlockRow = typeof timeBlocks.$inferSelect;

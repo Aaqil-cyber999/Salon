@@ -1,0 +1,128 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import { and, eq } from "drizzle-orm";
+import {
+  platformAdmins,
+  profiles,
+  shopMembers,
+  shops,
+  staff,
+  type ProfileRow,
+} from "@barberbook/db";
+import type { MeResponse } from "@barberbook/shared";
+import type { AppContext } from "../context";
+import { isSelfSignupEnabled } from "../env";
+import { forbidden } from "../errors";
+import { parseJson } from "../lib/validate";
+import { requireAuth } from "../middleware";
+import { createAdminShop } from "../repos/admin";
+
+const userRoutes = new Hono<AppContext>();
+
+export async function upsertProfile(c: {
+  get: <K extends "db" | "userId" | "userEmail">(
+    key: K,
+  ) => AppContext["Variables"][K];
+}): Promise<ProfileRow> {
+  const { db } = c.get("db");
+  const userId = c.get("userId");
+  const email = c.get("userEmail");
+  const [existing] = await db
+    .select()
+    .from(profiles)
+    .where(eq(profiles.id, userId))
+    .limit(1);
+
+  if (!existing) {
+    const [created] = await db
+      .insert(profiles)
+      .values({ id: userId, email: email ?? `${userId}@unknown.local` })
+      .returning();
+    if (!created) throw new Error("Failed to create profile");
+    return created;
+  }
+  if (email && existing.email !== email) {
+    const [updated] = await db
+      .update(profiles)
+      .set({ email })
+      .where(eq(profiles.id, userId))
+      .returning();
+    if (updated) return updated;
+  }
+  return existing;
+}
+
+userRoutes.get("/me", requireAuth, async (c) => {
+  const profile = await upsertProfile(c);
+  const { db } = c.get("db");
+
+  const memberships = await db
+    .select({
+      shopId: shopMembers.shopId,
+      shopName: shops.name,
+      shopSlug: shops.slug,
+      role: shopMembers.role,
+      staffId: staff.id,
+    })
+    .from(shopMembers)
+    .innerJoin(shops, eq(shops.id, shopMembers.shopId))
+    .leftJoin(
+      staff,
+      and(
+        eq(staff.shopId, shopMembers.shopId),
+        eq(staff.memberId, shopMembers.id),
+      ),
+    )
+    .where(
+      and(eq(shopMembers.userId, c.get("userId")), eq(shopMembers.isActive, true)),
+    )
+    .orderBy(shops.name);
+
+  const admin = await db
+    .select({ userId: platformAdmins.userId })
+    .from(platformAdmins)
+    .where(eq(platformAdmins.userId, c.get("userId")))
+    .limit(1);
+
+  const response: MeResponse = {
+    profile: {
+      id: profile.id,
+      email: profile.email,
+      fullName: profile.fullName,
+      phone: profile.phone,
+    },
+    memberships: memberships.map((row) => ({
+      shopId: row.shopId,
+      shopName: row.shopName,
+      shopSlug: row.shopSlug,
+      role: row.role,
+      staffId: row.staffId,
+    })),
+    isPlatformAdmin: admin.length > 0,
+  };
+  return c.json(response);
+});
+
+const selfSignupSchema = z
+  .object({
+    name: z.string().trim().min(2).max(80),
+    slug: z.string(),
+  })
+  .strict();
+
+userRoutes.post("/shops", requireAuth, async (c) => {
+  if (!isSelfSignupEnabled(c.env)) {
+    throw forbidden("Self-service signup is not open yet.");
+  }
+  const body = await parseJson(c, selfSignupSchema);
+  const profile = await upsertProfile(c);
+  const { db } = c.get("db");
+  const shop = await createAdminShop(
+    db,
+    { name: body.name, slug: body.slug, ownerEmail: profile.email },
+    profile,
+  );
+  return c.json({ shopId: shop.id, slug: shop.slug }, 201);
+});
+
+export default userRoutes;
