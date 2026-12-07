@@ -1,0 +1,47 @@
+{
+  "name": "barberbook",
+  "private": true,
+  "version": "0.1.0",
+  "description": "BarberBook — multi-tenant barbershop booking SaaS for Sri Lanka",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "tsx watch apps/api/src/server.ts",
+    "dev:web": "npm run dev --workspace @barberbook/web",
+    "build": "npm run build --workspace @barberbook/web",
+    "preview": "npm run preview --workspace @barberbook/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspace @barberbook/api",
+    "test:watch": "npm run test:watch --workspace @barberbook/api",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "tsx packages/db/src/seed.ts",
+    "db:attach-owner": "tsx packages/db/src/attach-owner.ts",
+    "db:studio": "drizzle-kit studio",
+    "deploy": "npm run build && wrangler pages deploy"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "dotenv": "^16.4.7",
+    "drizzle-kit": "^0.31.4",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "wrangler": "^3.99.0"
+  },
+  "allowScripts": {
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true,
+    "esbuild@0.21.5": true,
+    "esbuild@0.17.19": true,
+    "sharp@0.33.5": true,
+    "workerd@1.20250718.0": true
+  }
+}
