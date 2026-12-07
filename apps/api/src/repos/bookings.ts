@@ -17,7 +17,6 @@ import {
   endOfLocalDayUtc,
   localDateOf,
   startOfLocalDayUtc,
-  type AvailabilitySlot,
   type BookingStatus,
   type BookingView,
 } from "@barberbook/shared";
@@ -385,5 +384,3 @@ export async function findServiceRow(
     .limit(1);
   return row ?? null;
 }
-
-export type { AvailabilitySlot };
