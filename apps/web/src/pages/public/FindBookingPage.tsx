@@ -1,0 +1,195 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { normalizeSriLankanPhone } from "@barberbook/shared";
+import { api, ApiError } from "../../lib/api";
+import type { LookupResponse } from "../../types";
+import { Logo } from "../../components/brand";
+import { Turnstile } from "../../components/Turnstile";
+import { Button, Card, ErrorState, Field, Input } from "../../components/ui";
+import { ChevronLeftIcon, ClockIcon, LockIcon } from "../../components/icons";
+
+const schema = z.object({
+  slug: z
+    .string()
+    .trim()
+    .min(3, "Enter the shop link.")
+    .transform((value) =>
+      value
+        .toLowerCase()
+        .replace(/^https?:\/\/[^/]+\//, "")
+        .replace(/^s\//, "")
+        .replace(/\/+$/, ""),
+    ),
+  reference: z.string().trim().min(4, "Enter your booking reference.").max(20),
+  phone: z
+    .string()
+    .trim()
+    .refine(
+      (value) => normalizeSriLankanPhone(value) !== null,
+      "Enter the phone number used for the booking.",
+    ),
+});
+
+type FormValues = z.input<typeof schema>;
+
+export default function FindBookingPage() {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [formError, setFormError] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | undefined>();
+  const [turnstileKey, setTurnstileKey] = useState(0);
+
+  const form = useForm<FormValues, unknown, z.output<typeof schema>>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      slug: params.get("shop") ?? "",
+      reference: params.get("reference") ?? "",
+      phone: "",
+    },
+  });
+
+  async function onSubmit(values: z.output<typeof schema>) {
+    setFormError(null);
+    try {
+      const response = await api.post<LookupResponse>("/public/bookings/lookup", {
+        slug: values.slug,
+        reference: values.reference,
+        phone: values.phone,
+        turnstileToken,
+      });
+      navigate(`/b/${response.manageToken}`, { replace: true });
+    } catch (error) {
+      setFormError(
+        error instanceof ApiError
+          ? error.message
+          : "We could not find that booking. Check the details and try again.",
+      );
+      if (error instanceof ApiError && error.code === "turnstile_failed") {
+        setTurnstileKey((key) => key + 1);
+      }
+    }
+  }
+
+  useEffect(() => {
+    document.title = "Find your booking · BarberBook";
+    return () => {
+      document.title = "BarberBook";
+    };
+  }, []);
+
+  return (
+    <div className="min-h-screen">
+      <header className="border-b border-ink-100 bg-paper/80 backdrop-blur">
+        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
+          <Logo />
+          <Link
+            to="/login"
+            className="text-sm font-medium text-ink-600 hover:text-ink-950"
+          >
+            Shop sign in
+          </Link>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-lg px-4 py-8 sm:py-12">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1 text-sm font-medium text-ink-500 hover:text-ink-900"
+        >
+          <ChevronLeftIcon size={16} /> Home
+        </Link>
+
+        <h1 className="mt-4 text-3xl font-semibold text-ink-950">
+          Find your booking
+        </h1>
+        <p className="mt-2 text-sm leading-relaxed text-ink-500">
+          Enter the shop link and the details you booked with. We will open your
+          booking page where you can cancel or pick a new time.
+        </p>
+
+        <Card className="mt-6 p-5 sm:p-6">
+          <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
+            {formError ? <ErrorState message={formError} /> : null}
+
+            <Field
+              label="Shop link"
+              hint="The part after /s/"
+              error={form.formState.errors.slug?.message}
+              required
+            >
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-400">
+                  /s/
+                </span>
+                <Input
+                  className="pl-9"
+                  placeholder="ceylon-fade"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  {...form.register("slug")}
+                />
+              </div>
+            </Field>
+
+            <Field
+              label="Booking reference"
+              hint="Looks like BK-ABC123"
+              error={form.formState.errors.reference?.message}
+              required
+            >
+              <Input
+                placeholder="BK-ABC123"
+                autoCapitalize="characters"
+                {...form.register("reference")}
+              />
+            </Field>
+
+            <Field
+              label="Phone number"
+              hint="Used for the booking"
+              error={form.formState.errors.phone?.message}
+              required
+            >
+              <Input
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="077 123 4567"
+                {...form.register("phone")}
+              />
+            </Field>
+
+            <Turnstile onToken={setTurnstileToken} resetKey={turnstileKey} />
+
+            <Button
+              type="submit"
+              variant="accent"
+              className="w-full"
+              loading={form.formState.isSubmitting}
+            >
+              Find my booking
+            </Button>
+          </form>
+        </Card>
+
+        <div className="mt-5 flex items-start gap-3 rounded-2xl border border-ink-100 bg-paper/60 p-4 text-xs leading-relaxed text-ink-500">
+          <ClockIcon size={16} className="mt-0.5 shrink-0 text-ink-400" />
+          <p>
+            Your booking link is the easiest way back. If you saved it, open it
+            directly. Booking links expire 30 days after the appointment.
+          </p>
+        </div>
+
+        <div className="mt-3 flex items-start gap-3 rounded-2xl border border-ink-100 bg-paper/60 p-4 text-xs leading-relaxed text-ink-500">
+          <LockIcon size={16} className="mt-0.5 shrink-0 text-ink-400" />
+          <p>
+            We only show a booking when the reference and phone number match.
+            The shop never sees this search.
+          </p>
+        </div>
+      </main>
+    </div>
+  );
+}
