@@ -1,6 +1,9 @@
+import { useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, NavLink, Outlet } from "react-router-dom";
 import { useMe } from "../../lib/shop";
 import { useAuth } from "../../lib/auth";
+import { prefetchAdminDashboard } from "../../lib/dashboard";
 import { cn } from "../../lib/cn";
 import { Logo } from "../../components/brand";
 import { Badge, Card, Skeleton, Spinner } from "../../components/ui";
@@ -21,6 +24,30 @@ const adminNav = [
 export default function AdminLayout() {
   const me = useMe();
   const { user, signOut } = useAuth();
+  const queryClient = useQueryClient();
+  const prefetched = useRef(false);
+  const isAdmin = Boolean(me.data?.isPlatformAdmin);
+
+  /* Warm the admin overview and shop list as soon as access is confirmed so
+   * tab switches render from cache instead of showing skeletons. */
+  useEffect(() => {
+    if (!isAdmin || prefetched.current) return;
+    prefetched.current = true;
+
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(
+        () => prefetchAdminDashboard(queryClient),
+        { timeout: 1200 },
+      );
+      return () => window.cancelIdleCallback(id);
+    }
+
+    const timer = window.setTimeout(
+      () => prefetchAdminDashboard(queryClient),
+      200,
+    );
+    return () => window.clearTimeout(timer);
+  }, [isAdmin, queryClient]);
 
   if (me.isLoading) {
     return (

@@ -4,7 +4,10 @@ import { ApiError } from "./api";
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 30_000,
+      // Keep loaded screens warm so navigating between dashboard tabs renders
+      // instantly. Background refetches still happen once data is stale.
+      staleTime: 5 * 60_000,
+      gcTime: 30 * 60_000,
       refetchOnWindowFocus: false,
       retry: (failureCount, error) => {
         if (error instanceof ApiError && error.status >= 400 && error.status < 500) {

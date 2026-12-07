@@ -1,8 +1,9 @@
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link, Navigate, NavLink, Outlet } from "react-router-dom";
-import type { ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../lib/auth";
 import { useActiveShop } from "../../lib/shop";
-import { useShopHome } from "../../lib/dashboard";
+import { prefetchShopDashboard, useShopHome } from "../../lib/dashboard";
 import { accentVars } from "../../lib/theme";
 import { cn } from "../../lib/cn";
 import { Logo, ShopMark } from "../../components/brand";
@@ -40,6 +41,46 @@ export default function DashboardLayout() {
   const shop = home.data?.shop;
   const role = home.data?.membership.role ?? active?.role;
   const style = accentVars(shop?.accentColor);
+  const queryClient = useQueryClient();
+  const prefetchedShop = useRef<string | null>(null);
+  const homeData = home.data;
+
+  /* Once the shell knows the shop and role, warm every dashboard screen in
+   * the background. Pages then render straight from cache, and React Query
+   * only revalidates quietly when something has actually gone stale. */
+  useEffect(() => {
+    if (!active?.shopId || !homeData) return;
+    const { shopId } = active;
+    const { timezone: timeZone } = homeData.shop;
+    const isOwner = homeData.membership.role === "owner";
+    const staffId = homeData.membership.staffId;
+
+    let cancelled = false;
+    const run = () => {
+      if (cancelled || prefetchedShop.current === shopId) return;
+      prefetchedShop.current = shopId;
+      void prefetchShopDashboard(queryClient, {
+        shopId,
+        timeZone,
+        isOwner,
+        staffId,
+      });
+    };
+
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(run, { timeout: 1200 });
+      return () => {
+        cancelled = true;
+        window.cancelIdleCallback(id);
+      };
+    }
+
+    const timer = window.setTimeout(run, 200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [active, homeData, queryClient]);
 
   if (isLoading) {
     return (
