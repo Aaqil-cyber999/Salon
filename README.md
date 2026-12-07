@@ -72,7 +72,7 @@ Never commit `.env` or real credentials. Only `.env.example` is tracked.
 1. **Authentication → URL Configuration**: set the Site URL to your web origin and add redirect URLs:
    - `http://localhost:5173/**`
    - `https://your-domain/**`
-2. Password recovery links redirect to `/login`; the user then lands on `/reset-password` with the recovery session and sets a new password.
+2. Password recovery links redirect to `/reset-password`, where the user sets a new password with the recovery session.
 3. Sign up once with the email that should own a shop. This creates the `profiles` row.
 
 ### Owner and admin access
