@@ -56,9 +56,27 @@ export async function fetchMe(): Promise<MeResponse> {
     throw new ApiError(500, "static_query_failed", firstError.message);
   }
 
-  const profile = profileRes.data as
+  let profile = profileRes.data as
     | { id: string; email: string; full_name: string | null; phone: string | null }
     | null;
+
+  /* The API used to upsert profiles on /me; the static build must do it too. */
+  if (!profile) {
+    const fullName =
+      typeof user.user_metadata?.full_name === "string"
+        ? user.user_metadata.full_name
+        : null;
+    const created = await supabase
+      .from("profiles")
+      .insert({
+        id: user.id,
+        email: user.email ?? `${user.id}@unknown.local`,
+        full_name: fullName,
+      })
+      .select("id,email,full_name,phone")
+      .maybeSingle();
+    profile = created.data as typeof profile;
+  }
 
   const memberships = ((memberRes.data ?? []) as unknown as MemberRow[])
     .filter((row) => row.shops)

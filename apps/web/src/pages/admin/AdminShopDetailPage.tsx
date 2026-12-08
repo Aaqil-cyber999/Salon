@@ -128,8 +128,8 @@ export default function AdminShopDetailPage() {
       </div>
 
       <p className="text-center text-[11px] text-ink-400">
-        Shop data is protected by Row Level Security. Platform admins use the
-        service role only through this server API.
+        Shop data is protected by Row Level Security, and every admin action is
+        checked against your platform-admin account.
       </p>
 
       {pending ? null : (

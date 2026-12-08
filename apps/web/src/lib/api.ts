@@ -1,20 +1,14 @@
 import { getAccessToken } from "./auth-token";
+import { ApiError } from "./api-error";
+import { staticApiRequest } from "./static-api";
+
+export { ApiError };
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? "/api/v1";
 
-export class ApiError extends Error {
-  readonly status: number;
-  readonly code: string;
-  readonly details?: unknown;
-
-  constructor(status: number, code: string, message: string, details?: unknown) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.code = code;
-    this.details = details;
-  }
-}
+/* Hosted builds have no server; those requests are answered by Supabase. */
+const STATIC_MODE =
+  (import.meta.env.VITE_PUBLIC_DATA_MODE as string | undefined) === "supabase";
 
 type RequestOptions = {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
@@ -26,6 +20,16 @@ type RequestOptions = {
 };
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  if (STATIC_MODE && !path.startsWith("/public")) {
+    if (options.auth) {
+      const token = await getAccessToken();
+      if (!token) {
+        throw new ApiError(401, "unauthorized", "Please sign in again.");
+      }
+    }
+    return staticApiRequest<T>(options.method ?? "GET", path, options.body);
+  }
+
   const headers: Record<string, string> = {
     Accept: "application/json",
     ...options.headers,

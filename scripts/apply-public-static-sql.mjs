@@ -623,6 +623,586 @@ const statements = [
      ))`,
 
   /* ---------------------------------------------------------------- */
+  /* Signed-in shop staff and platform admins: dashboard/admin access  */
+  /* ---------------------------------------------------------------- */
+  `CREATE OR REPLACE FUNCTION public.static_is_admin()
+   RETURNS boolean
+   LANGUAGE sql STABLE SECURITY DEFINER
+   SET search_path = public, pg_temp
+   AS $$
+     SELECT EXISTS (
+       SELECT 1 FROM public.platform_admins WHERE user_id = auth.uid()
+     )
+   $$`,
+
+  `CREATE OR REPLACE FUNCTION public.static_is_member(p_shop uuid)
+   RETURNS boolean
+   LANGUAGE sql STABLE SECURITY DEFINER
+   SET search_path = public, pg_temp
+   AS $$
+     SELECT EXISTS (
+       SELECT 1 FROM public.shop_members
+       WHERE shop_id = p_shop AND user_id = auth.uid() AND is_active
+     )
+   $$`,
+
+  `CREATE OR REPLACE FUNCTION public.static_is_owner(p_shop uuid)
+   RETURNS boolean
+   LANGUAGE sql STABLE SECURITY DEFINER
+   SET search_path = public, pg_temp
+   AS $$
+     SELECT EXISTS (
+       SELECT 1 FROM public.shop_members
+       WHERE shop_id = p_shop AND user_id = auth.uid()
+         AND is_active AND role = 'owner'
+     )
+   $$`,
+
+  `CREATE OR REPLACE FUNCTION public.static_staff_id(p_shop uuid)
+   RETURNS uuid
+   LANGUAGE sql STABLE SECURITY DEFINER
+   SET search_path = public, pg_temp
+   AS $$
+     SELECT st.id
+     FROM public.shop_members m
+     JOIN public.staff st ON st.shop_id = m.shop_id AND st.member_id = m.id
+     WHERE m.shop_id = p_shop AND m.user_id = auth.uid() AND m.is_active
+     LIMIT 1
+   $$`,
+
+  `GRANT INSERT ON TABLE public.profiles TO authenticated`,
+
+  `DROP POLICY IF EXISTS self_insert_profile ON public.profiles;
+   CREATE POLICY self_insert_profile ON public.profiles
+     FOR INSERT TO authenticated
+     WITH CHECK (id = auth.uid())`,
+
+  `DROP POLICY IF EXISTS admin_read_profiles ON public.profiles;
+   CREATE POLICY admin_read_profiles ON public.profiles
+     FOR SELECT TO authenticated
+     USING (public.static_is_admin())`,
+
+  `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+     public.shops, public.shop_settings, public.shop_members, public.staff,
+     public.services, public.staff_services, public.working_hours,
+     public.shop_closures, public.time_blocks, public.bookings,
+     public.customers, public.booking_status_history
+   TO authenticated`,
+
+  `DROP POLICY IF EXISTS admin_all_shops ON public.shops;
+   CREATE POLICY admin_all_shops ON public.shops
+     FOR ALL TO authenticated
+     USING (public.static_is_admin()) WITH CHECK (public.static_is_admin())`,
+
+  `DROP POLICY IF EXISTS owner_update_shop ON public.shops;
+   CREATE POLICY owner_update_shop ON public.shops
+     FOR UPDATE TO authenticated
+     USING (public.static_is_owner(id))
+     WITH CHECK (public.static_is_owner(id))`,
+
+  `DROP POLICY IF EXISTS admin_all_shop_settings ON public.shop_settings;
+   CREATE POLICY admin_all_shop_settings ON public.shop_settings
+     FOR ALL TO authenticated
+     USING (public.static_is_admin()) WITH CHECK (public.static_is_admin())`,
+
+  `DROP POLICY IF EXISTS member_read_shop_settings ON public.shop_settings;
+   CREATE POLICY member_read_shop_settings ON public.shop_settings
+     FOR SELECT TO authenticated
+     USING (public.static_is_member(shop_id))`,
+
+  `DROP POLICY IF EXISTS owner_update_shop_settings ON public.shop_settings;
+   CREATE POLICY owner_update_shop_settings ON public.shop_settings
+     FOR UPDATE TO authenticated
+     USING (public.static_is_owner(shop_id))
+     WITH CHECK (public.static_is_owner(shop_id))`,
+
+  `DROP POLICY IF EXISTS admin_all_shop_members ON public.shop_members;
+   CREATE POLICY admin_all_shop_members ON public.shop_members
+     FOR ALL TO authenticated
+     USING (public.static_is_admin()) WITH CHECK (public.static_is_admin())`,
+
+  `DROP POLICY IF EXISTS admin_all_staff ON public.staff;
+   CREATE POLICY admin_all_staff ON public.staff
+     FOR ALL TO authenticated
+     USING (public.static_is_admin()) WITH CHECK (public.static_is_admin())`,
+
+  `DROP POLICY IF EXISTS owner_all_staff ON public.staff;
+   CREATE POLICY owner_all_staff ON public.staff
+     FOR ALL TO authenticated
+     USING (public.static_is_owner(shop_id))
+     WITH CHECK (public.static_is_owner(shop_id))`,
+
+  `DROP POLICY IF EXISTS member_read_services ON public.services;
+   CREATE POLICY member_read_services ON public.services
+     FOR SELECT TO authenticated
+     USING (public.static_is_member(shop_id))`,
+
+  `DROP POLICY IF EXISTS admin_all_services ON public.services;
+   CREATE POLICY admin_all_services ON public.services
+     FOR ALL TO authenticated
+     USING (public.static_is_admin()) WITH CHECK (public.static_is_admin())`,
+
+  `DROP POLICY IF EXISTS owner_all_services ON public.services;
+   CREATE POLICY owner_all_services ON public.services
+     FOR ALL TO authenticated
+     USING (public.static_is_owner(shop_id))
+     WITH CHECK (public.static_is_owner(shop_id))`,
+
+  `DROP POLICY IF EXISTS member_read_staff_services ON public.staff_services;
+   CREATE POLICY member_read_staff_services ON public.staff_services
+     FOR SELECT TO authenticated
+     USING (public.static_is_member(shop_id))`,
+
+  `DROP POLICY IF EXISTS admin_all_staff_services ON public.staff_services;
+   CREATE POLICY admin_all_staff_services ON public.staff_services
+     FOR ALL TO authenticated
+     USING (public.static_is_admin()) WITH CHECK (public.static_is_admin())`,
+
+  `DROP POLICY IF EXISTS owner_all_staff_services ON public.staff_services;
+   CREATE POLICY owner_all_staff_services ON public.staff_services
+     FOR ALL TO authenticated
+     USING (public.static_is_owner(shop_id))
+     WITH CHECK (public.static_is_owner(shop_id))`,
+
+  `DROP POLICY IF EXISTS member_read_working_hours ON public.working_hours;
+   CREATE POLICY member_read_working_hours ON public.working_hours
+     FOR SELECT TO authenticated
+     USING (public.static_is_member(shop_id))`,
+
+  `DROP POLICY IF EXISTS admin_all_working_hours ON public.working_hours;
+   CREATE POLICY admin_all_working_hours ON public.working_hours
+     FOR ALL TO authenticated
+     USING (public.static_is_admin()) WITH CHECK (public.static_is_admin())`,
+
+  `DROP POLICY IF EXISTS owner_all_working_hours ON public.working_hours;
+   CREATE POLICY owner_all_working_hours ON public.working_hours
+     FOR ALL TO authenticated
+     USING (public.static_is_owner(shop_id))
+     WITH CHECK (public.static_is_owner(shop_id))`,
+
+  `DROP POLICY IF EXISTS staff_insert_working_hours ON public.working_hours;
+   CREATE POLICY staff_insert_working_hours ON public.working_hours
+     FOR INSERT TO authenticated
+     WITH CHECK (staff_id = public.static_staff_id(shop_id))`,
+
+  `DROP POLICY IF EXISTS staff_delete_working_hours ON public.working_hours;
+   CREATE POLICY staff_delete_working_hours ON public.working_hours
+     FOR DELETE TO authenticated
+     USING (staff_id = public.static_staff_id(shop_id))`,
+
+  `DROP POLICY IF EXISTS member_read_closures ON public.shop_closures;
+   CREATE POLICY member_read_closures ON public.shop_closures
+     FOR SELECT TO authenticated
+     USING (public.static_is_member(shop_id))`,
+
+  `DROP POLICY IF EXISTS admin_all_closures ON public.shop_closures;
+   CREATE POLICY admin_all_closures ON public.shop_closures
+     FOR ALL TO authenticated
+     USING (public.static_is_admin()) WITH CHECK (public.static_is_admin())`,
+
+  `DROP POLICY IF EXISTS owner_all_closures ON public.shop_closures;
+   CREATE POLICY owner_all_closures ON public.shop_closures
+     FOR ALL TO authenticated
+     USING (public.static_is_owner(shop_id))
+     WITH CHECK (public.static_is_owner(shop_id))`,
+
+  `DROP POLICY IF EXISTS member_read_time_blocks ON public.time_blocks;
+   CREATE POLICY member_read_time_blocks ON public.time_blocks
+     FOR SELECT TO authenticated
+     USING (public.static_is_member(shop_id))`,
+
+  `DROP POLICY IF EXISTS admin_all_time_blocks ON public.time_blocks;
+   CREATE POLICY admin_all_time_blocks ON public.time_blocks
+     FOR ALL TO authenticated
+     USING (public.static_is_admin()) WITH CHECK (public.static_is_admin())`,
+
+  `DROP POLICY IF EXISTS owner_all_time_blocks ON public.time_blocks;
+   CREATE POLICY owner_all_time_blocks ON public.time_blocks
+     FOR ALL TO authenticated
+     USING (public.static_is_owner(shop_id))
+     WITH CHECK (public.static_is_owner(shop_id))`,
+
+  `DROP POLICY IF EXISTS staff_insert_time_blocks ON public.time_blocks;
+   CREATE POLICY staff_insert_time_blocks ON public.time_blocks
+     FOR INSERT TO authenticated
+     WITH CHECK (staff_id = public.static_staff_id(shop_id))`,
+
+  `DROP POLICY IF EXISTS staff_delete_time_blocks ON public.time_blocks;
+   CREATE POLICY staff_delete_time_blocks ON public.time_blocks
+     FOR DELETE TO authenticated
+     USING (staff_id = public.static_staff_id(shop_id))`,
+
+  `DROP POLICY IF EXISTS admin_all_bookings ON public.bookings;
+   CREATE POLICY admin_all_bookings ON public.bookings
+     FOR ALL TO authenticated
+     USING (public.static_is_admin()) WITH CHECK (public.static_is_admin())`,
+
+  `DROP POLICY IF EXISTS owner_all_bookings ON public.bookings;
+   CREATE POLICY owner_all_bookings ON public.bookings
+     FOR ALL TO authenticated
+     USING (public.static_is_owner(shop_id))
+     WITH CHECK (public.static_is_owner(shop_id))`,
+
+  `DROP POLICY IF EXISTS staff_read_bookings ON public.bookings;
+   CREATE POLICY staff_read_bookings ON public.bookings
+     FOR SELECT TO authenticated
+     USING (staff_id = public.static_staff_id(shop_id))`,
+
+  `DROP POLICY IF EXISTS staff_insert_bookings ON public.bookings;
+   CREATE POLICY staff_insert_bookings ON public.bookings
+     FOR INSERT TO authenticated
+     WITH CHECK (staff_id = public.static_staff_id(shop_id))`,
+
+  `DROP POLICY IF EXISTS staff_update_bookings ON public.bookings;
+   CREATE POLICY staff_update_bookings ON public.bookings
+     FOR UPDATE TO authenticated
+     USING (staff_id = public.static_staff_id(shop_id))
+     WITH CHECK (staff_id = public.static_staff_id(shop_id))`,
+
+  `DROP POLICY IF EXISTS member_read_customers ON public.customers;
+   CREATE POLICY member_read_customers ON public.customers
+     FOR SELECT TO authenticated
+     USING (public.static_is_owner(shop_id))`,
+
+  `DROP POLICY IF EXISTS admin_all_customers ON public.customers;
+   CREATE POLICY admin_all_customers ON public.customers
+     FOR ALL TO authenticated
+     USING (public.static_is_admin()) WITH CHECK (public.static_is_admin())`,
+
+  `DROP POLICY IF EXISTS admin_all_status_history ON public.booking_status_history;
+   CREATE POLICY admin_all_status_history ON public.booking_status_history
+     FOR ALL TO authenticated
+     USING (public.static_is_admin()) WITH CHECK (public.static_is_admin())`,
+
+  /* ---------------------------------------------------------------- */
+  /* Dashboard RPCs                                                    */
+  /* ---------------------------------------------------------------- */
+  `CREATE OR REPLACE FUNCTION public.admin_create_shop(
+     p_name text, p_slug text, p_owner_email text,
+     p_timezone text DEFAULT 'Asia/Colombo', p_currency text DEFAULT 'LKR',
+     p_phone text DEFAULT NULL, p_city text DEFAULT NULL,
+     p_address_line text DEFAULT NULL, p_fee_cents integer DEFAULT 0
+   )
+   RETURNS jsonb
+   LANGUAGE plpgsql SECURITY DEFINER
+   SET search_path = public, pg_temp
+   AS $$
+   DECLARE
+     v_owner public.profiles;
+     v_shop public.shops;
+     v_member public.shop_members;
+     v_slug text := lower(btrim(p_slug));
+   BEGIN
+     IF NOT public.static_is_admin() THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'forbidden', 'message', 'Platform admin access is required.'));
+     END IF;
+     IF EXISTS (SELECT 1 FROM public.shops WHERE slug = v_slug) THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'conflict', 'message', 'That booking link is already taken.'));
+     END IF;
+     SELECT * INTO v_owner FROM public.profiles
+       WHERE email = lower(btrim(p_owner_email)) LIMIT 1;
+     IF NOT FOUND THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'validation_error',
+         'message', 'That owner email has not signed up yet. Ask them to sign in once, then try again.'));
+     END IF;
+
+     INSERT INTO public.shops (
+       slug, name, status, timezone, currency, phone, city, address_line
+     ) VALUES (
+       v_slug, btrim(p_name), 'active',
+       COALESCE(NULLIF(btrim(p_timezone), ''), 'Asia/Colombo'),
+       COALESCE(NULLIF(btrim(p_currency), ''), 'LKR'),
+       NULLIF(btrim(p_phone), ''), NULLIF(btrim(p_city), ''),
+       NULLIF(btrim(p_address_line), '')
+     ) RETURNING * INTO v_shop;
+
+     INSERT INTO public.shop_settings (shop_id, appointment_fee_cents)
+       VALUES (v_shop.id, GREATEST(COALESCE(p_fee_cents, 0), 0));
+
+     INSERT INTO public.shop_members (shop_id, user_id, role)
+       VALUES (v_shop.id, v_owner.id, 'owner') RETURNING * INTO v_member;
+
+     INSERT INTO public.staff (shop_id, member_id, display_name, sort_order)
+       VALUES (
+         v_shop.id, v_member.id,
+         COALESCE(NULLIF(btrim(v_owner.full_name), ''), btrim(p_name)), 0
+       );
+
+     RETURN jsonb_build_object('shop', to_jsonb(v_shop));
+   END;
+   $$`,
+
+  `CREATE OR REPLACE FUNCTION public.self_create_shop(
+     p_name text, p_slug text, p_timezone text DEFAULT 'Asia/Colombo'
+   )
+   RETURNS jsonb
+   LANGUAGE plpgsql SECURITY DEFINER
+   SET search_path = public, pg_temp
+   AS $$
+   DECLARE
+     v_uid uuid := auth.uid();
+     v_owner public.profiles;
+     v_shop public.shops;
+     v_member public.shop_members;
+     v_slug text := lower(btrim(p_slug));
+   BEGIN
+     IF v_uid IS NULL THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'unauthorized', 'message', 'Please sign in again.'));
+     END IF;
+
+     SELECT * INTO v_owner FROM public.profiles WHERE id = v_uid;
+     IF NOT FOUND THEN
+       INSERT INTO public.profiles (id, email)
+       SELECT au.id, COALESCE(au.email, v_uid::text || '@unknown.local')
+       FROM auth.users au WHERE au.id = v_uid
+       RETURNING * INTO v_owner;
+     END IF;
+     IF v_owner.id IS NULL THEN
+       INSERT INTO public.profiles (id, email)
+         VALUES (v_uid, v_uid::text || '@unknown.local')
+         RETURNING * INTO v_owner;
+     END IF;
+
+     IF EXISTS (SELECT 1 FROM public.shops WHERE slug = v_slug) THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'conflict', 'message', 'That booking link is already taken.'));
+     END IF;
+
+     INSERT INTO public.shops (slug, name, status, timezone)
+     VALUES (
+       v_slug, btrim(p_name), 'pending',
+       COALESCE(NULLIF(btrim(p_timezone), ''), 'Asia/Colombo')
+     ) RETURNING * INTO v_shop;
+
+     INSERT INTO public.shop_settings (shop_id) VALUES (v_shop.id);
+
+     INSERT INTO public.shop_members (shop_id, user_id, role)
+       VALUES (v_shop.id, v_owner.id, 'owner') RETURNING * INTO v_member;
+
+     INSERT INTO public.staff (shop_id, member_id, display_name, sort_order)
+       VALUES (
+         v_shop.id, v_member.id,
+         COALESCE(NULLIF(btrim(v_owner.full_name), ''), btrim(p_name)), 0
+       );
+
+     RETURN jsonb_build_object(
+       'shopId', v_shop.id, 'slug', v_shop.slug, 'status', v_shop.status);
+   END;
+   $$`,
+
+  `CREATE OR REPLACE FUNCTION public.shop_create_booking(
+     p_shop_id uuid, p_service_id uuid, p_staff_id uuid,
+     p_starts_at timestamptz, p_customer_name text, p_customer_phone text,
+     p_note text, p_now boolean
+   )
+   RETURNS jsonb
+   LANGUAGE plpgsql SECURITY DEFINER
+   SET search_path = public, pg_temp
+   AS $$
+   DECLARE
+     v_shop public.shops;
+     v_settings public.shop_settings;
+     v_service public.services;
+     v_member public.shop_members;
+     v_ends timestamptz;
+     v_occ timestamptz;
+     v_customer_id uuid;
+     v_phone text;
+     v_status public.booking_status;
+     v_fee int;
+     v_ref text;
+     v_booking public.bookings;
+     v_attempt int := 0;
+     v_alphabet constant text := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+   BEGIN
+     IF NOT public.static_is_member(p_shop_id) THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'not_found', 'message', 'Shop not found.'));
+     END IF;
+     SELECT * INTO v_member FROM public.shop_members
+       WHERE shop_id = p_shop_id AND user_id = auth.uid() AND is_active LIMIT 1;
+     IF v_member.role = 'staff'
+        AND public.static_staff_id(p_shop_id) IS DISTINCT FROM p_staff_id THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'forbidden', 'message', 'You can only add bookings to your own column.'));
+     END IF;
+
+     SELECT * INTO v_shop FROM public.shops WHERE id = p_shop_id;
+     IF NOT FOUND THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'not_found', 'message', 'Shop not found.'));
+     END IF;
+     IF v_shop.status <> 'active' THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'shop_suspended', 'message', 'This shop is not accepting bookings.'));
+     END IF;
+     SELECT * INTO v_settings FROM public.shop_settings WHERE shop_id = p_shop_id;
+     SELECT * INTO v_service FROM public.services
+       WHERE id = p_service_id AND shop_id = p_shop_id AND is_active;
+     IF NOT FOUND THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'not_found', 'message', 'Service not found.'));
+     END IF;
+     IF NOT EXISTS (
+       SELECT 1 FROM public.staff_services
+       WHERE shop_id = p_shop_id AND staff_id = p_staff_id AND service_id = p_service_id
+     ) THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'slot_unavailable', 'message', 'That barber does not offer this service.'));
+     END IF;
+     IF p_customer_name IS NULL OR length(btrim(p_customer_name)) < 1 THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'validation_error', 'message', 'Enter the customer name.'));
+     END IF;
+
+     v_ends := p_starts_at + make_interval(mins => v_service.duration_minutes);
+     v_occ := v_ends + make_interval(mins => v_settings.buffer_minutes);
+     v_phone := NULLIF(btrim(COALESCE(p_customer_phone, '')), '');
+     IF v_phone IS NULL THEN
+       v_phone := 'walkin:' || gen_random_uuid()::text;
+     END IF;
+
+     INSERT INTO public.customers (shop_id, full_name, phone_e164, last_booking_at)
+     VALUES (p_shop_id, btrim(p_customer_name), v_phone, p_starts_at)
+     ON CONFLICT (shop_id, phone_e164)
+     DO UPDATE SET full_name = EXCLUDED.full_name,
+                   last_booking_at = EXCLUDED.last_booking_at
+     RETURNING id INTO v_customer_id;
+
+     v_fee := COALESCE(v_service.appointment_fee_cents, v_settings.appointment_fee_cents);
+     v_status := CASE WHEN p_now THEN 'arrived'::public.booking_status
+                      ELSE 'confirmed'::public.booking_status END;
+
+     LOOP
+       v_attempt := v_attempt + 1;
+       v_ref := 'BK-' || substr(v_alphabet, 1 + floor(random() * 32)::int, 1)
+                       || substr(v_alphabet, 1 + floor(random() * 32)::int, 1)
+                       || substr(v_alphabet, 1 + floor(random() * 32)::int, 1)
+                       || substr(v_alphabet, 1 + floor(random() * 32)::int, 1)
+                       || substr(v_alphabet, 1 + floor(random() * 32)::int, 1)
+                       || substr(v_alphabet, 1 + floor(random() * 32)::int, 1);
+       BEGIN
+         INSERT INTO public.bookings (
+           shop_id, reference, staff_id, service_id, customer_id,
+           customer_name, customer_phone_e164, starts_at, ends_at, occupies_until,
+           status, source, service_name, duration_minutes,
+           service_price_cents, appointment_fee_cents, total_cents,
+           customer_note, created_by_user_id
+         ) VALUES (
+           p_shop_id, v_ref, p_staff_id, v_service.id, v_customer_id,
+           btrim(p_customer_name), v_phone, p_starts_at, v_ends, v_occ,
+           v_status, 'walk_in', v_service.name, v_service.duration_minutes,
+           v_service.price_cents, v_fee, v_service.price_cents + v_fee,
+           NULLIF(btrim(COALESCE(p_note, '')), ''), auth.uid()
+         ) RETURNING * INTO v_booking;
+
+         INSERT INTO public.booking_status_history (
+           shop_id, booking_id, from_status, to_status,
+           changed_by_kind, changed_by_user_id, note
+         ) VALUES (
+           p_shop_id, v_booking.id, NULL, v_status, 'shop_user', auth.uid(),
+           CASE WHEN p_now THEN 'Walk-in started now' ELSE 'Walk-in added at the shop' END
+         );
+
+         RETURN jsonb_build_object(
+           'booking', public.booking_view_json(v_booking.id));
+       EXCEPTION
+         WHEN exclusion_violation THEN
+           RETURN jsonb_build_object('error', jsonb_build_object(
+             'code', 'slot_unavailable',
+             'message', 'That barber already has a booking then. Pick another time.'));
+         WHEN unique_violation THEN
+           IF v_attempt >= 6 THEN RAISE; END IF;
+       END;
+     END LOOP;
+   END;
+   $$`,
+
+  `CREATE OR REPLACE FUNCTION public.shop_update_booking_status(
+     p_booking_id uuid, p_to public.booking_status, p_reason text
+   )
+   RETURNS jsonb
+   LANGUAGE plpgsql SECURITY DEFINER
+   SET search_path = public, pg_temp
+   AS $$
+   DECLARE
+     v_booking public.bookings;
+     v_member public.shop_members;
+     v_allowed boolean;
+   BEGIN
+     SELECT * INTO v_booking FROM public.bookings WHERE id = p_booking_id;
+     IF NOT FOUND OR NOT public.static_is_member(v_booking.shop_id) THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'not_found', 'message', 'Booking not found.'));
+     END IF;
+     SELECT * INTO v_member FROM public.shop_members
+       WHERE shop_id = v_booking.shop_id AND user_id = auth.uid() AND is_active LIMIT 1;
+     IF v_member.role = 'staff'
+        AND v_booking.staff_id IS DISTINCT FROM public.static_staff_id(v_booking.shop_id) THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'not_found', 'message', 'Booking not found.'));
+     END IF;
+
+     v_allowed := CASE v_booking.status
+       WHEN 'pending' THEN p_to IN ('confirmed', 'rejected', 'cancelled')
+       WHEN 'confirmed' THEN p_to IN ('arrived', 'in_progress', 'no_show', 'cancelled')
+       WHEN 'arrived' THEN p_to IN ('in_progress', 'cancelled')
+       WHEN 'in_progress' THEN p_to = 'completed'
+       ELSE false
+     END;
+
+     IF NOT v_allowed THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'invalid_transition',
+         'message', format(
+           'A %s booking cannot be moved to %s.',
+           replace(v_booking.status::text, '_', ' '),
+           replace(p_to::text, '_', ' '))));
+     END IF;
+
+     UPDATE public.bookings
+       SET status = p_to,
+           updated_at = now(),
+           cancelled_by = CASE WHEN p_to = 'cancelled' THEN 'shop' ELSE cancelled_by END,
+           cancel_reason = CASE WHEN p_to = 'cancelled'
+                                THEN NULLIF(btrim(COALESCE(p_reason, '')), '')
+                                ELSE cancel_reason END
+       WHERE id = p_booking_id;
+
+     INSERT INTO public.booking_status_history (
+       shop_id, booking_id, from_status, to_status,
+       changed_by_kind, changed_by_user_id, note
+     ) VALUES (
+       v_booking.shop_id, p_booking_id, v_booking.status, p_to, 'shop_user',
+       auth.uid(), NULLIF(btrim(COALESCE(p_reason, '')), '')
+     );
+
+     RETURN jsonb_build_object('booking', public.booking_view_json(p_booking_id));
+   END;
+   $$`,
+
+  `REVOKE ALL ON FUNCTION public.static_is_admin() FROM PUBLIC, anon;
+   REVOKE ALL ON FUNCTION public.static_is_member(uuid) FROM PUBLIC, anon;
+   REVOKE ALL ON FUNCTION public.static_is_owner(uuid) FROM PUBLIC, anon;
+   REVOKE ALL ON FUNCTION public.static_staff_id(uuid) FROM PUBLIC, anon;
+   GRANT EXECUTE ON FUNCTION public.static_is_admin() TO authenticated;
+   GRANT EXECUTE ON FUNCTION public.static_is_member(uuid) TO authenticated;
+   GRANT EXECUTE ON FUNCTION public.static_is_owner(uuid) TO authenticated;
+   GRANT EXECUTE ON FUNCTION public.static_staff_id(uuid) TO authenticated;
+   REVOKE ALL ON FUNCTION public.admin_create_shop(text, text, text, text, text, text, text, text, integer) FROM PUBLIC, anon;
+   REVOKE ALL ON FUNCTION public.self_create_shop(text, text, text) FROM PUBLIC, anon;
+   REVOKE ALL ON FUNCTION public.shop_create_booking(uuid, uuid, uuid, timestamptz, text, text, text, boolean) FROM PUBLIC, anon;
+   REVOKE ALL ON FUNCTION public.shop_update_booking_status(uuid, public.booking_status, text) FROM PUBLIC, anon;
+   GRANT EXECUTE ON FUNCTION public.admin_create_shop(text, text, text, text, text, text, text, text, integer) TO authenticated;
+   GRANT EXECUTE ON FUNCTION public.self_create_shop(text, text, text) TO authenticated;
+   GRANT EXECUTE ON FUNCTION public.shop_create_booking(uuid, uuid, uuid, timestamptz, text, text, text, boolean) TO authenticated;
+   GRANT EXECUTE ON FUNCTION public.shop_update_booking_status(uuid, public.booking_status, text) TO authenticated`,
+
+  /* ---------------------------------------------------------------- */
   /* Function privileges                                               */
   /* ---------------------------------------------------------------- */
   `REVOKE ALL ON FUNCTION public.booking_view_json(uuid) FROM PUBLIC, anon, authenticated;

@@ -12,6 +12,7 @@ import {
   ChartIcon,
   ChevronLeftIcon,
   GlobeIcon,
+  HomeIcon,
   PlusIcon,
   ShieldIcon,
 } from "../../components/icons";
@@ -76,6 +77,12 @@ export default function AdminLayout() {
                 {user.email}
               </span>
             ) : null}
+            <Link
+              to="/"
+              className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-ink-600 transition hover:bg-ink-100 hover:text-ink-950"
+            >
+              <HomeIcon size={15} /> Home
+            </Link>
             <Link
               to="/dashboard/today"
               className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-ink-600 transition hover:bg-ink-100 hover:text-ink-950"
