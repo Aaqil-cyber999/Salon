@@ -1,3 +1,4 @@
+# Static build of apps/web deployed to GitHub Pages under /Salon/.
 name: Deploy web to GitHub Pages
 
 on:
