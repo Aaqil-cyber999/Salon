@@ -11,7 +11,7 @@ import {
   SparkleIcon,
 } from "../../../components/icons";
 
-const slots = ["9:30", "10:15", "11:00", "1:30", "2:15", "4:45"];
+const slots = ["8:00", "8:45", "9:30", "10:15", "11:00", "11:45"];
 
 const guarantees = ["Live availability", "Pay at the shop", "No app needed"];
 
