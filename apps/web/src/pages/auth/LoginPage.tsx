@@ -3,9 +3,8 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import type { MeResponse } from "@barberbook/shared";
 import { useAuth } from "../../lib/auth";
-import { api } from "../../lib/api";
+import { fetchMe } from "../../lib/me";
 import { Button, ErrorState, Field, Input, useToast } from "../../components/ui";
 import { AuthShell } from "./AuthShell";
 
@@ -33,7 +32,7 @@ export default function LoginPage() {
     setFormError(null);
     try {
       await signIn(values.email, values.password);
-      const me = await api.get<MeResponse>("/me", { auth: true });
+      const me = await fetchMe();
       toast.push({ tone: "success", title: "Welcome back." });
       navigate(me.isPlatformAdmin ? "/admin" : next, { replace: true });
     } catch (error) {

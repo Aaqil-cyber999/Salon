@@ -8,7 +8,7 @@ import {
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { MeResponse } from "@barberbook/shared";
-import { api } from "./api";
+import { fetchMe } from "./me";
 import { useAuth } from "./auth";
 
 const STORAGE_KEY = "barberbook.activeShopId";
@@ -17,7 +17,7 @@ export function useMe() {
   const { user } = useAuth();
   return useQuery({
     queryKey: ["me", user?.id],
-    queryFn: () => api.get<MeResponse>("/me", { auth: true }),
+    queryFn: () => fetchMe(),
     enabled: Boolean(user),
   });
 }

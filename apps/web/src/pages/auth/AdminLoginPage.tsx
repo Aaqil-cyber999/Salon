@@ -3,9 +3,9 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import type { MeResponse } from "@barberbook/shared";
 import { useAuth } from "../../lib/auth";
-import { api, ApiError } from "../../lib/api";
+import { ApiError } from "../../lib/api";
+import { fetchMe } from "../../lib/me";
 import { Logo } from "../../components/brand";
 import { Button, Card, ErrorState, Field, Input } from "../../components/ui";
 import { ShieldIcon } from "../../components/icons";
@@ -34,7 +34,7 @@ export default function AdminLoginPage() {
     setFormError(null);
     try {
       await signIn(values.email, values.password);
-      const me = await api.get<MeResponse>("/me", { auth: true });
+      const me = await fetchMe();
       if (!me.isPlatformAdmin) {
         await signOut();
         setFormError(
