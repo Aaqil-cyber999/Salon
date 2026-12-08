@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useParams,
+} from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/query";
 import { AuthProvider } from "./lib/auth";
@@ -49,6 +55,12 @@ function Protected({ children }: { children: ReactNode }) {
   );
 }
 
+/** Old public shop links keep working after the `/shop/:slug` rename. */
+function LegacyShopRedirect() {
+  const { slug = "" } = useParams();
+  return <Navigate to={`/shop/${slug}`} replace />;
+}
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -58,7 +70,8 @@ export default function App() {
             <Routes>
               {/* Public */}
               <Route path="/" element={<HomePage />} />
-              <Route path="/s/:slug" element={<ShopPage />} />
+              <Route path="/shop/:slug" element={<ShopPage />} />
+              <Route path="/s/:slug" element={<LegacyShopRedirect />} />
               <Route path="/b/:token" element={<BookingPage />} />
               <Route path="/find-booking" element={<FindBookingPage />} />
 
@@ -89,7 +102,11 @@ export default function App() {
               >
                 <Route index element={<Navigate to="/dashboard/today" replace />} />
                 <Route path="today" element={<TodayPage />} />
-                <Route path="upcoming" element={<UpcomingPage />} />
+                <Route path="bookings" element={<UpcomingPage />} />
+                <Route
+                  path="upcoming"
+                  element={<Navigate to="/dashboard/bookings" replace />}
+                />
                 <Route path="add" element={<AddBookingPage />} />
                 <Route path="services" element={<ServicesPage />} />
                 <Route path="staff" element={<StaffPage />} />

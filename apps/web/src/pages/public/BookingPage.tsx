@@ -206,7 +206,7 @@ export default function BookingPage() {
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
           <Logo to="/" />
           <Link
-            to={`/s/${shop.slug}`}
+            to={`/shop/${shop.slug}`}
             className="text-sm font-medium text-ink-600 hover:text-ink-950"
           >
             Visit shop
@@ -260,7 +260,7 @@ export default function BookingPage() {
               <ShopMark name={shop.name} logoUrl={shop.logoUrl} size={44} />
               <div className="min-w-0 flex-1">
                 <Link
-                  to={`/s/${shop.slug}`}
+                  to={`/shop/${shop.slug}`}
                   className="font-semibold text-ink-950 underline-offset-4 hover:underline"
                 >
                   {shop.name}

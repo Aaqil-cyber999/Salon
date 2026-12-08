@@ -134,7 +134,7 @@ export default function AccountPage() {
                       {isActive ? <Badge tone="success">Current</Badge> : null}
                     </span>
                     <span className="block text-xs capitalize text-ink-500">
-                      {membership.role} · /s/{membership.shopSlug}
+                      {membership.role} · /shop/{membership.shopSlug}
                     </span>
                   </span>
                   <div className="flex shrink-0 items-center gap-1.5">
@@ -152,7 +152,7 @@ export default function AccountPage() {
                       </Button>
                     ) : null}
                     <Link
-                      to={`/s/${membership.shopSlug}`}
+                      to={`/shop/${membership.shopSlug}`}
                       className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-400 transition hover:bg-ink-100 hover:text-ink-800"
                       aria-label={`View ${membership.shopName} public page`}
                     >

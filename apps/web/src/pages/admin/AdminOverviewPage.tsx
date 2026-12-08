@@ -129,7 +129,7 @@ export default function AdminOverviewPage() {
                     {record.shop.name}
                   </span>
                   <span className="block truncate text-xs text-ink-500">
-                    /s/{record.shop.slug}
+                    /shop/{record.shop.slug}
                     {record.ownerEmail ? ` · ${record.ownerEmail}` : ""}
                   </span>
                 </span>

@@ -3,11 +3,18 @@ import type {
   BookingView,
   FeePolicy,
   PublicShop,
+  PublicShopSummary,
 } from "@barberbook/shared";
 
-export type { AvailabilitySlot, BookingView, PublicShop };
+export type {
+  AvailabilitySlot,
+  BookingView,
+  PublicShop,
+  PublicShopSummary,
+};
 
 export type PublicShopResponse = { shop: PublicShop };
+export type ShopDirectoryResponse = { shops: PublicShopSummary[] };
 export type AvailabilityResponse = {
   date: string;
   timeZone: string;

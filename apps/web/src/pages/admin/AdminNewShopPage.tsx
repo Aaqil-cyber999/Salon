@@ -161,7 +161,7 @@ export default function AdminNewShopPage() {
                 required
                 hint={
                   <span className="inline-flex items-center gap-1">
-                    <GlobeIcon size={12} /> /s/{slug || "your-shop"}
+                    <GlobeIcon size={12} /> /shop/{slug || "your-shop"}
                   </span>
                 }
               >

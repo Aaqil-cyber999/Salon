@@ -3,8 +3,10 @@ import {
   services,
   staff,
   staffServices,
+  workingHours,
   type DbClient,
 } from "@barberbook/db";
+import { isNull } from "drizzle-orm";
 import type { PublicShop } from "@barberbook/shared";
 import type { ShopWithSettings } from "./shop";
 
@@ -17,7 +19,7 @@ export async function buildPublicShop(
   db: DbClient,
   { shop, settings }: ShopWithSettings,
 ): Promise<PublicShop> {
-  const [serviceRows, staffRows, linkRows] = await Promise.all([
+  const [serviceRows, staffRows, linkRows, hourRows] = await Promise.all([
     db
       .select()
       .from(services)
@@ -29,6 +31,20 @@ export async function buildPublicShop(
       .where(and(eq(staff.shopId, shop.id), eq(staff.isActive, true)))
       .orderBy(staff.sortOrder, staff.displayName),
     db.select().from(staffServices).where(eq(staffServices.shopId, shop.id)),
+    db
+      .select({
+        weekday: workingHours.weekday,
+        startMinute: workingHours.startMinute,
+        endMinute: workingHours.endMinute,
+      })
+      .from(workingHours)
+      .where(
+        and(
+          eq(workingHours.shopId, shop.id),
+          isNull(workingHours.staffId),
+        ),
+      )
+      .orderBy(workingHours.weekday, workingHours.startMinute),
   ]);
 
   const activeStaffIds = new Set(staffRows.map((row) => row.id));
@@ -88,5 +104,6 @@ export async function buildPublicShop(
       photoUrl: barber.photoUrl,
       sortOrder: barber.sortOrder,
     })),
+    workingHours: hourRows,
   };
 }

@@ -109,7 +109,7 @@ export default function AdminShopDetailPage() {
     <div className="space-y-5">
       <PageHeader
         title={shop.name}
-        description={`/s/${shop.slug} · created ${formatDate(shop.createdAt)}`}
+        description={`/shop/${shop.slug} · created ${formatDate(shop.createdAt)}`}
         back={
           <Button
             variant="ghost"
@@ -123,7 +123,7 @@ export default function AdminShopDetailPage() {
         action={
           <div className="flex items-center gap-2">
             <Link
-              to={`/s/${shop.slug}`}
+              to={`/shop/${shop.slug}`}
               className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-ink-200 bg-paper px-3 text-sm font-medium text-ink-800 transition hover:bg-ink-50"
             >
               <GlobeIcon size={16} /> Public page

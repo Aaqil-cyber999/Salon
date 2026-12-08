@@ -16,7 +16,7 @@ import {
 import { CheckIcon, GlobeIcon, LogOutIcon, ScissorsIcon } from "../../components/icons";
 
 const perks = [
-  "A public booking page at /s/your-shop",
+  "A public booking page at /shop/your-shop",
   "Live availability that cannot double-book a barber",
   "Walk-ins, approvals and today's queue on one screen",
   "Share your link on WhatsApp and Instagram",
@@ -172,7 +172,7 @@ export default function OnboardingPage() {
                 required
                 hint={
                   <span className="inline-flex items-center gap-1">
-                    <GlobeIcon size={12} /> barberbook.lk/s/
+                    <GlobeIcon size={12} /> barberbook.lk/shop/
                     <span className="font-medium text-ink-600">
                       {finalSlug || "your-shop"}
                     </span>

@@ -11,7 +11,7 @@ export default function SharePage() {
   const toast = useToast();
 
   const shop = home.data?.shop;
-  const url = shop ? `${window.location.origin}/s/${shop.slug}` : "";
+  const url = shop ? `${window.location.origin}/shop/${shop.slug}` : "";
   const message = shop
     ? `Book your next cut at ${shop.name}: ${url}`
     : "";

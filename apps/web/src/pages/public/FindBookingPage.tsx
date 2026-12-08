@@ -116,13 +116,13 @@ export default function FindBookingPage() {
 
             <Field
               label="Shop link"
-              hint="The part after /s/"
+              hint="The part after /shop/"
               error={form.formState.errors.slug?.message}
               required
             >
               <div className="relative">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-400">
-                  /s/
+                  /shop/
                 </span>
                 <Input
                   className="pl-9"

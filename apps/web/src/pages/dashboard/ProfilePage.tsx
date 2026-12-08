@@ -101,7 +101,7 @@ export default function ProfilePage() {
       }),
   });
 
-  const publicUrl = shop ? `${window.location.origin}/s/${shop.slug}` : "";
+  const publicUrl = shop ? `${window.location.origin}/shop/${shop.slug}` : "";
 
   if (!isOwner) {
     return (
@@ -271,7 +271,7 @@ export default function ProfilePage() {
             >
               <CopyIcon size={15} /> Copy
             </Button>
-            <Link to={`/s/${shop?.slug ?? ""}`} target="_blank">
+            <Link to={`/shop/${shop?.slug ?? ""}`} target="_blank">
               <Button variant="ghost">
                 <MapPinIcon size={15} /> View
               </Button>

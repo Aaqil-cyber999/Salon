@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { z } from "zod";
 import {
   availabilityDaysQuerySchema,
   availabilityQuerySchema,
@@ -10,8 +11,8 @@ import {
   shopSlugParamSchema,
   tokenParamSchema,
 } from "@barberbook/shared";
-import { and, eq } from "drizzle-orm";
-import { bookings, type DbClient } from "@barberbook/db";
+import { and, eq, ilike, or } from "drizzle-orm";
+import { bookings, shops, type DbClient } from "@barberbook/db";
 import type { AppContext } from "../context";
 import { conflict, notFound, validationError } from "../errors";
 import {
@@ -41,6 +42,9 @@ import {
 } from "../services/booking";
 
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const shopDirectoryQuerySchema = z
+  .object({ q: z.string().trim().max(80).optional() })
+  .strict();
 
 const publicRoutes = new Hono<AppContext>();
 
@@ -48,6 +52,10 @@ publicRoutes.use(
   "*",
   rateLimit({ name: "public", limit: 240, windowMs: 60_000 }),
 );
+
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
 
 async function loadShopOr404(db: DbClient, slug: string) {
   const found = await findShopBySlug(db, slug);
@@ -61,6 +69,36 @@ function assertTokenFresh(record: BookingRecord): void {
     throw notFound("This booking link has expired. Ask the shop for help.");
   }
 }
+
+publicRoutes.get("/shops", async (c) => {
+  const { q } = parseQuery(c, shopDirectoryQuerySchema);
+  const { db } = c.get("db");
+  const search = q ? `%${escapeLike(q)}%` : null;
+  const rows = await db
+    .select({
+      id: shops.id,
+      slug: shops.slug,
+      name: shops.name,
+      description: shops.description,
+      logoUrl: shops.logoUrl,
+      addressLine: shops.addressLine,
+      city: shops.city,
+      phone: shops.phone,
+      currency: shops.currency,
+    })
+    .from(shops)
+    .where(
+      search
+        ? and(
+            eq(shops.status, "active"),
+            or(ilike(shops.name, search), ilike(shops.city, search)),
+          )
+        : eq(shops.status, "active"),
+    )
+    .orderBy(shops.name)
+    .limit(30);
+  return c.json({ shops: rows });
+});
 
 publicRoutes.get("/shops/:slug", async (c) => {
   const { slug } = parseParams(c, shopSlugParamSchema);

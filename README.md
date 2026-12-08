@@ -6,7 +6,7 @@ Customers never install an app and never pay online. They pick a service, barber
 
 ## What is in the box
 
-- **Public booking** — `/s/:slug` three-step flow (service → barber/time → details), live availability, Turnstile on public writes, manage links at `/b/:token`, and lookup at `/find-booking`.
+- **Public booking** — `/shop/:slug` three-step flow (service → barber/time → details), live availability, Turnstile on public writes, manage links at `/b/:token`, and lookup at `/find-booking`.
 - **Availability engine** — working hours, closures, time blocks, buffers, notice windows, service durations and per-barber capacity, computed in `Asia/Colombo`.
 - **Dashboard** — today's queue, upcoming list, walk-ins, services, barbers, customers, stats, working hours, holidays/time off, shop profile, booking rules, share/QR, account security.
 - **Roles** — owner and staff. Staff only see their own schedule and can move bookings through the lifecycle.
@@ -48,7 +48,7 @@ npm run db:seed           # optional demo shop: Ceylon Fade Studio
 npm run dev               # API on :8787, web on :5173
 ```
 
-Open <http://localhost:5173>. The demo shop is at `/s/ceylon-fade`.
+Open <http://localhost:5173>. The demo shop is at `/shop/ceylon-fade`.
 
 ### Environment
 

@@ -23,7 +23,7 @@ import {
 
 const primaryNav = [
   { to: "/dashboard/today", label: "Today", icon: HomeIcon },
-  { to: "/dashboard/upcoming", label: "Upcoming", icon: ListIcon },
+  { to: "/dashboard/bookings", label: "Upcoming", icon: ListIcon },
   { to: "/dashboard/add", label: "Add", icon: PlusIcon },
   { to: "/dashboard/services", label: "Services", icon: ScissorsIcon },
   { to: "/dashboard/more", label: "More", icon: MoreIcon },
@@ -164,7 +164,7 @@ export default function DashboardLayout() {
 
         <div className="mt-auto space-y-2 pt-5">
           <Link
-            to={`/s/${active.shopSlug}`}
+            to={`/shop/${active.shopSlug}`}
             className="flex h-10 items-center justify-center gap-2 rounded-xl border border-ink-200 bg-paper text-sm font-medium text-ink-800 hover:bg-ink-50"
           >
             <CalendarIcon size={16} /> View public page

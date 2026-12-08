@@ -7,7 +7,7 @@ import { z } from "zod";
 import { normalizeSriLankanPhone } from "@barberbook/shared";
 import { api, ApiError } from "../../lib/api";
 import { accentVars } from "../../lib/theme";
-import { formatDuration, formatMoney, formatTime, mapsLink, upcomingDates, whatsappLink } from "../../lib/format";
+import { formatDuration, formatMoney, formatTime, mapsLink, minutesToTime, upcomingDates, whatsappLink } from "../../lib/format";
 import type {
   AvailabilityDaysResponse,
   AvailabilityResponse,
@@ -53,6 +53,7 @@ const detailsSchema = z.object({
 });
 
 type DetailsForm = z.infer<typeof detailsSchema>;
+const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 export default function ShopPage() {
   const { slug = "" } = useParams();
@@ -246,6 +247,24 @@ export default function ShopPage() {
 
   const suspended = shop.status !== "active";
   const address = [shop.addressLine, shop.city].filter(Boolean).join(", ");
+  const todayName = new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    timeZone: shop.timezone,
+  }).format(new Date());
+  const todayWeekday = weekdays.indexOf(todayName) + 1;
+  const todayHours = shop.workingHours.filter(
+    (hours) => hours.weekday === todayWeekday,
+  );
+  const todayHoursLabel = todayHours.length
+    ? todayHours
+        .map(
+          (hours) =>
+            `${minutesToTime(hours.startMinute)}–${minutesToTime(hours.endMinute)}`,
+        )
+        .join(", ")
+    : shop.workingHours.length
+      ? "Closed today"
+      : "Hours not listed";
   const anyBarbers = shop.services.find((entry) => entry.id === serviceId)?.staffIds ?? [];
   const selectableStaff = shop.staff.filter(
     (barber) => anyBarbers.length === 0 || anyBarbers.includes(barber.id),
@@ -332,10 +351,7 @@ export default function ShopPage() {
 
           <div className="relative mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-paper/60">
             <span className="inline-flex items-center gap-1.5">
-              <ClockIcon size={14} /> Opens {formatTime(
-                new Date(`${dates[0]}T09:00:00+05:30`),
-                shop.timezone,
-              )} · Asia/Colombo
+              <ClockIcon size={14} /> Today · {todayHoursLabel}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <CalendarIcon size={14} /> Book up to {shop.maxAdvanceDays} days ahead
@@ -344,6 +360,38 @@ export default function ShopPage() {
               <WalletNote /> Pay at the shop · {shop.currency}
             </span>
           </div>
+        </section>
+
+        <section className="mt-5">
+          <Card className="p-5">
+            <h2 className="font-semibold text-ink-950">Opening hours</h2>
+            <ul className="mt-3 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+              {weekdays.map((weekday, index) => {
+                const hours = shop.workingHours.filter(
+                  (entry) => entry.weekday === index + 1,
+                );
+                const label = hours.length
+                  ? hours
+                      .map(
+                        (entry) =>
+                          `${minutesToTime(entry.startMinute)}–${minutesToTime(entry.endMinute)}`,
+                      )
+                      .join(", ")
+                  : shop.workingHours.length
+                    ? "Closed"
+                    : "Not listed";
+                return (
+                  <li
+                    key={weekday}
+                    className="flex items-center justify-between gap-3 text-ink-600"
+                  >
+                    <span>{weekday}</span>
+                    <span className="font-medium text-ink-900">{label}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
         </section>
 
         <section className="mt-8">

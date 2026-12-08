@@ -48,6 +48,25 @@ export type PublicStaff = {
   sortOrder: number;
 };
 
+export type PublicWorkingHour = {
+  weekday: number;
+  startMinute: number;
+  endMinute: number;
+};
+
+export type PublicShopSummary = Pick<
+  PublicShop,
+  | "id"
+  | "slug"
+  | "name"
+  | "description"
+  | "logoUrl"
+  | "addressLine"
+  | "city"
+  | "phone"
+  | "currency"
+>;
+
 export type PublicShop = {
   id: string;
   slug: string;
@@ -78,6 +97,7 @@ export type PublicShop = {
   rescheduleCutoffMinutes: number;
   services: PublicService[];
   staff: PublicStaff[];
+  workingHours: PublicWorkingHour[];
 };
 
 export type AvailabilitySlot = {
