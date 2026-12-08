@@ -156,6 +156,7 @@ export async function createAdminShop(
   db: DbClient,
   input: AdminShopCreateInput,
   owner: ProfileRow,
+  options: { status?: ShopStatus } = {},
 ): Promise<Shop> {
   const [existing] = await db
     .select({ id: shops.id })
@@ -172,6 +173,7 @@ export async function createAdminShop(
       .values({
         slug: input.slug,
         name: input.name,
+        status: options.status ?? "active",
         timezone: input.timezone ?? "Asia/Colombo",
         currency: input.currency ?? "LKR",
         phone: input.phone ?? null,
@@ -231,6 +233,7 @@ export type AdminStats = {
   shops: number;
   activeShops: number;
   suspendedShops: number;
+  pendingShops: number;
   bookingsToday: number;
   bookingsUpcoming: number;
 };
@@ -266,11 +269,13 @@ export async function getAdminStats(db: DbClient): Promise<AdminStats> {
 
   const activeShops = byStatus.get("active") ?? 0;
   const suspendedShops = byStatus.get("suspended") ?? 0;
+  const pendingShops = byStatus.get("pending") ?? 0;
 
   return {
-    shops: activeShops + suspendedShops,
+    shops: activeShops + suspendedShops + pendingShops,
     activeShops,
     suspendedShops,
+    pendingShops,
     bookingsToday: Number(todayBookings?.total ?? 0),
     bookingsUpcoming: Number(upcoming?.total ?? 0),
   };

@@ -85,12 +85,6 @@ export default function FindBookingPage() {
       <header className="border-b border-ink-100 bg-paper/80 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
           <Logo />
-          <Link
-            to="/login"
-            className="text-sm font-medium text-ink-600 hover:text-ink-950"
-          >
-            Shop sign in
-          </Link>
         </div>
       </header>
 

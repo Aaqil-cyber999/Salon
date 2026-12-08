@@ -9,12 +9,20 @@ export function HomeFooter() {
         <p className="text-xs text-ink-400">
           Live availability · Pay at the shop · Made for Sri Lankan barbershops
         </p>
-        <Link
-          to="/find-booking"
-          className="text-xs font-medium text-ink-500 hover:text-ink-900"
-        >
-          Find my booking
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link
+            to="/find-booking"
+            className="text-xs font-medium text-ink-500 hover:text-ink-900"
+          >
+            Find my booking
+          </Link>
+          <Link
+            to="/login"
+            className="text-xs font-medium text-ink-500 hover:text-ink-900"
+          >
+            Shop sign in
+          </Link>
+        </div>
       </div>
     </footer>
   );

@@ -3,7 +3,7 @@ import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
 import type { AppContext } from "./context";
 import { ApiError } from "./errors";
-import { appUrl } from "./env";
+import { appOrigins } from "./env";
 import { isExclusionViolation, isUniqueViolation } from "./lib/pg";
 import {
   requestContext,
@@ -22,12 +22,12 @@ app.use(
   cors({
     origin: (origin, c) => {
       if (!origin) return "";
-      const allowed = appUrl(c.env);
-      if (origin === allowed) return origin;
+      const allowed = appOrigins(c.env);
+      if (allowed.includes(origin)) return origin;
       if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
         return origin;
       }
-      return allowed;
+      return allowed[0] ?? "";
     },
     allowHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
     allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],

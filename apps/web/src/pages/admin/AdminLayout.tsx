@@ -1,12 +1,13 @@
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, Navigate, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import { useMe } from "../../lib/shop";
 import { useAuth } from "../../lib/auth";
 import { prefetchAdminDashboard } from "../../lib/dashboard";
 import { cn } from "../../lib/cn";
 import { Logo } from "../../components/brand";
-import { Badge, Card, Skeleton, Spinner } from "../../components/ui";
+import { Badge, Skeleton, Spinner } from "../../components/ui";
+import { AdminForbidden } from "./AdminForbidden";
 import {
   ChartIcon,
   ChevronLeftIcon,
@@ -58,7 +59,7 @@ export default function AdminLayout() {
   }
 
   if (!me.data?.isPlatformAdmin) {
-    return <Navigate to="/dashboard/today" replace />;
+    return <AdminForbidden />;
   }
 
   return (
@@ -116,20 +117,6 @@ export default function AdminLayout() {
         <Outlet />
       </main>
     </div>
-  );
-}
-
-export function AdminForbidden() {
-  return (
-    <Card className="p-6">
-      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
-        <ShieldIcon size={20} />
-      </div>
-      <h1 className="mt-4 text-xl font-semibold text-ink-950">Admins only</h1>
-      <p className="mt-2 text-sm text-ink-500">
-        Your account does not have platform administrator access.
-      </p>
-    </Card>
   );
 }
 

@@ -114,6 +114,9 @@ export const loadShopMembership: MiddlewareHandler<AppContext> = async (
     .limit(1);
 
   if (!row || !row.settings) throw notFound("Shop not found.");
+  if (row.shop.status === "pending") {
+    throw forbidden("This shop is waiting for platform approval.");
+  }
 
   c.set("shop", row.shop);
   c.set("settings", row.settings);

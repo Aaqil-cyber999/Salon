@@ -43,8 +43,10 @@ export function ActiveShopProvider({ children }: { children: ReactNode }) {
     }
   });
 
+  /* Prefer the remembered shop, then any approved shop, then a pending one. */
   const active =
     memberships.find((membership) => membership.shopId === storedId) ??
+    memberships.find((membership) => membership.shopStatus === "active") ??
     memberships[0];
 
   useEffect(() => {

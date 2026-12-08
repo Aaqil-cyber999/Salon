@@ -87,13 +87,16 @@ This promotes the placeholder owner membership to your real Supabase user and at
 
 For self-service onboarding, set `SELF_SIGNUP_ENABLED=true` and visit `/onboarding` after signing up.
 
-Grant platform admin in the SQL editor:
+Grant platform admin access to an existing account (`/admin` is platform-only;
+shop owners manage their shop under `/dashboard`):
 
-```sql
-insert into public.platform_admins (user_id)
-select id from public.profiles where email = 'you@example.com'
-on conflict do nothing;
+```bash
+npm run db:grant-admin -- you@example.com
 ```
+
+The account must have signed in once so its `profiles` row exists. The script is
+idempotent. Admins are checked against `platform_admins` on every `/admin` API
+request, so revoking a row takes effect immediately.
 
 ## Database and safety invariants
 
@@ -169,6 +172,24 @@ npx wrangler pages deploy apps/web/dist --project-name <your-pages-project>
 `wrangler.toml` sets the output directory and compatibility options. Because the API runs in Functions, `_routes.json` is not required; `/api/*` is handled by `functions/api/[[route]].ts`.
 
 For production Postgres, consider a Cloudflare Hyperdrive binding. `apps/api/src/env.ts` already prefers `env.HYPERDRIVE.connectionString` when present.
+
+## Deploy the frontend to GitHub Pages
+
+GitHub Pages is static hosting only — it can serve the React frontend, but not the Hono API. The API must run somewhere public (Cloudflare Pages above) and the frontend is built to call it via `VITE_API_BASE`.
+
+1. In the API deployment, set `APP_URL` to the Pages origin so CORS allows it. Multiple origins are comma-separated, e.g. `https://barberbook.pages.dev,https://aaqil-cyber999.github.io`.
+2. In the GitHub repo, add **Settings → Secrets and variables → Actions → Variables**:
+   - `VITE_API_BASE` — e.g. `https://<project>.pages.dev/api/v1`
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY` (public publishable key; never the `service_role` key)
+3. In **Settings → Pages**, set **Source: GitHub Actions**.
+4. In Supabase **Authentication → URL Configuration**, add `https://aaqil-cyber999.github.io/Salon/` to the redirect allow list.
+5. Push to `main` (or run the workflow manually). `.github/workflows/deploy-pages.yml` builds with `VITE_BASE=/Salon/`, writes `404.html` + `.nojekyll`, and deploys to `https://aaqil-cyber999.github.io/Salon/`.
+
+Notes:
+- Project Pages URLs include the repo name (`/Salon/`). If you rename the repo, update `VITE_BASE` in the workflow.
+- The build sets the router `basename` from `BASE_URL`, and the PWA manifest uses relative `start_url`/`scope`, so the same code works at `/` (Cloudflare) and under `/Salon/` (GitHub Pages).
+- Without `VITE_API_BASE`, the GH Pages build falls back to `/api/v1` and API calls will 404 — shops and bookings need the deployed API.
 
 ## Known limitations
 

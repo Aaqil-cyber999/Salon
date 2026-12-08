@@ -29,6 +29,11 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+// Base-aware app URL so Supabase email links work under a Pages subpath.
+function appBaseUrl(): string {
+  return `${window.location.origin}${import.meta.env.BASE_URL}`;
+}
+
 function friendlyAuthError(message: string): string {
   const lower = message.toLowerCase();
   if (lower.includes("invalid login credentials")) {
@@ -93,7 +98,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { full_name: fullName } },
+        options: {
+          data: { full_name: fullName },
+          emailRedirectTo: appBaseUrl(),
+        },
       });
       if (error) throw new Error(friendlyAuthError(error.message));
       return { needsConfirmation: !data.session };
@@ -104,7 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resetPassword = useCallback(async (email: string) => {
     if (!supabase) throw new Error("Password reset is not configured yet.");
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
+      redirectTo: `${appBaseUrl()}reset-password`,
     });
     if (error) throw new Error(friendlyAuthError(error.message));
   }, []);

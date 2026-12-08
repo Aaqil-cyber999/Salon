@@ -38,6 +38,9 @@ export function isProduction(env: Bindings): boolean {
   );
 }
 
-export function appUrl(env: Bindings): string {
-  return (env.APP_URL ?? "http://localhost:5173").replace(/\/+$/, "");
+export function appOrigins(env: Bindings): string[] {
+  return (env.APP_URL ?? "http://localhost:5173")
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
 }

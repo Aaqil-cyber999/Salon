@@ -5,7 +5,14 @@ import { Logo } from "../../components/brand";
 import { Card, Spinner } from "../../components/ui";
 import { LockIcon } from "../../components/icons";
 
-export function RequireAuth({ children }: { children: ReactNode }) {
+export function RequireAuth({
+  children,
+  loginPath = "/login",
+}: {
+  children: ReactNode;
+  /** Where to send signed-out visitors; admin routes use /admin/login. */
+  loginPath?: string;
+}) {
   const { configured, loading, session } = useAuth();
   const location = useLocation();
 
@@ -21,7 +28,12 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
   if (!session) {
     const next = `${location.pathname}${location.search}`;
-    return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
+    return (
+      <Navigate
+        to={`${loginPath}?next=${encodeURIComponent(next)}`}
+        replace
+      />
+    );
   }
 
   return <>{children}</>;

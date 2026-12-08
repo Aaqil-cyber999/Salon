@@ -2,23 +2,72 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
+// GitHub Pages project sites are served from /<repo>/. The Pages workflow
+// sets VITE_BASE=/Salon/; local and Cloudflare builds keep "/".
+const base = process.env.VITE_BASE ?? "/";
+
 export default defineConfig({
+  base,
+  // The single source of truth is the repo-root .env, shared with the API.
+  envDir: "../../",
   plugins: [
     react(),
+    {
+      // index.html references public assets with root-absolute paths, which
+      // break under a subpath. Prefix them when VITE_BASE is set.
+      name: "base-aware-icon-hrefs",
+      transformIndexHtml(html) {
+        if (base === "/") return html;
+        const prefix = base.replace(/\/+$/, "");
+        return html
+          .replaceAll('href="/icon.svg"', `href="${prefix}/icon.svg"`)
+          .replaceAll(
+            'href="/pwa-192x192.png"',
+            `href="${prefix}/pwa-192x192.png"`,
+          )
+          .replaceAll(
+            'href="/apple-touch-icon.png"',
+            `href="${prefix}/apple-touch-icon.png"`,
+          );
+      },
+    },
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["icon.svg"],
+      includeAssets: ["icon.svg", "apple-touch-icon.png"],
       manifest: {
-        name: "BarberBook",
+        name: "BarberBook — Barbershop booking",
         short_name: "BarberBook",
         description: "Simple online booking for Sri Lankan barbershops.",
         theme_color: "#171614",
         background_color: "#F7F3EC",
         display: "standalone",
-        start_url: "/",
+        orientation: "portrait",
+        // Relative URLs resolve against the manifest location, so the same
+        // manifest works at "/" and under a GitHub Pages subpath.
+        start_url: "./",
+        scope: "./",
+        categories: ["lifestyle", "business"],
         icons: [
           {
-            src: "/icon.svg",
+            src: "pwa-192x192.png",
+            sizes: "192x192",
+            type: "image/png",
+            purpose: "any",
+          },
+          {
+            src: "pwa-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any",
+          },
+          {
+            src: "pwa-maskable-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+          {
+            src: "icon.svg",
             sizes: "any",
             type: "image/svg+xml",
             purpose: "any",
@@ -26,14 +75,34 @@ export default defineConfig({
         ],
       },
       workbox: {
-        navigateFallback: "/index.html",
+        navigateFallback: "index.html",
         navigateFallbackDenylist: [/^\/api\//],
-        globPatterns: ["**/*.{js,css,html,svg,woff2}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) =>
+              url.pathname.startsWith("/api/") ||
+              url.hostname.endsWith(".supabase.co"),
+            handler: "NetworkOnly",
+          },
+        ],
       },
     }),
   ],
   server: {
     port: 5173,
+    proxy: {
+      "/api": {
+        target: "http://localhost:8787",
+        changeOrigin: true,
+      },
+    },
+  },
+  preview: {
+    port: 4173,
     proxy: {
       "/api": {
         target: "http://localhost:8787",

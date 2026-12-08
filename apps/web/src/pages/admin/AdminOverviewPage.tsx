@@ -18,6 +18,16 @@ import {
   ShieldIcon,
 } from "../../components/icons";
 
+function shopBadge(status: "pending" | "active" | "suspended") {
+  if (status === "pending") {
+    return { tone: "warning" as const, label: "Pending approval" };
+  }
+  if (status === "suspended") {
+    return { tone: "danger" as const, label: "Paused" };
+  }
+  return { tone: "success" as const, label: "Active" };
+}
+
 export default function AdminOverviewPage() {
   const stats = useAdminStats();
   const shops = useAdminShops({});
@@ -56,7 +66,7 @@ export default function AdminOverviewPage() {
           <StatCard
             label="Shops"
             value={String(data.shops)}
-            hint={`${data.activeShops} active · ${data.suspendedShops} paused`}
+            hint={`${data.activeShops} active · ${data.pendingShops} pending · ${data.suspendedShops} paused`}
             icon={<GlobeIcon size={15} />}
           />
           <StatCard
@@ -136,10 +146,8 @@ export default function AdminOverviewPage() {
                 <span className="hidden text-xs text-ink-400 sm:block">
                   {record.bookingCount} bookings
                 </span>
-                <Badge
-                  tone={record.shop.status === "active" ? "success" : "danger"}
-                >
-                  {record.shop.status === "active" ? "Active" : "Paused"}
+                <Badge tone={shopBadge(record.shop.status).tone}>
+                  {shopBadge(record.shop.status).label}
                 </Badge>
                 <ChevronRightIcon size={16} className="text-ink-300" />
               </Link>

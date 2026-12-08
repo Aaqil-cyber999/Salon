@@ -28,11 +28,11 @@ export function useAdminShopStatus(shopId: string) {
     onSuccess: (_result, status) => {
       toast.push({
         tone: "success",
-        title: status === "suspended" ? "Shop paused." : "Shop reactivated.",
+        title: status === "suspended" ? "Shop paused." : "Shop is live.",
         description:
           status === "suspended"
             ? "The public booking page now shows a closed notice."
-            : "Customers can book again.",
+            : "The public booking page is available again.",
       });
       setStatusOpen(false);
       setReason("");

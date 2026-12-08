@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import {
   platformAdmins,
@@ -9,6 +8,7 @@ import {
   staff,
   type ProfileRow,
 } from "@barberbook/db";
+import { selfSignupShopSchema } from "@barberbook/shared";
 import type { MeResponse } from "@barberbook/shared";
 import type { AppContext } from "../context";
 import { isSelfSignupEnabled } from "../env";
@@ -61,6 +61,7 @@ userRoutes.get("/me", requireAuth, async (c) => {
       shopId: shopMembers.shopId,
       shopName: shops.name,
       shopSlug: shops.slug,
+      shopStatus: shops.status,
       role: shopMembers.role,
       staffId: staff.id,
     })
@@ -95,6 +96,7 @@ userRoutes.get("/me", requireAuth, async (c) => {
       shopId: row.shopId,
       shopName: row.shopName,
       shopSlug: row.shopSlug,
+      shopStatus: row.shopStatus,
       role: row.role,
       staffId: row.staffId,
     })),
@@ -103,26 +105,27 @@ userRoutes.get("/me", requireAuth, async (c) => {
   return c.json(response);
 });
 
-const selfSignupSchema = z
-  .object({
-    name: z.string().trim().min(2).max(80),
-    slug: z.string(),
-  })
-  .strict();
-
 userRoutes.post("/shops", requireAuth, async (c) => {
   if (!isSelfSignupEnabled(c.env)) {
     throw forbidden("Self-service signup is not open yet.");
   }
-  const body = await parseJson(c, selfSignupSchema);
+  const body = await parseJson(c, selfSignupShopSchema);
   const profile = await upsertProfile(c);
   const { db } = c.get("db");
   const shop = await createAdminShop(
     db,
-    { name: body.name, slug: body.slug, ownerEmail: profile.email },
+    {
+      name: body.name,
+      slug: body.slug,
+      timezone: body.timezone,
+      ownerEmail: profile.email,
+    },
     profile,
+    // Self-service shops stay hidden and locked until a platform admin
+    // approves them from /admin.
+    { status: "pending" },
   );
-  return c.json({ shopId: shop.id, slug: shop.slug }, 201);
+  return c.json({ shopId: shop.id, slug: shop.slug, status: shop.status }, 201);
 });
 
 export default userRoutes;

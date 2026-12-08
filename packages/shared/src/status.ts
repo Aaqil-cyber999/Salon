@@ -24,7 +24,7 @@ export const feePolicies = [
 ] as const;
 export type FeePolicy = (typeof feePolicies)[number];
 
-export const shopStatuses = ["active", "suspended"] as const;
+export const shopStatuses = ["pending", "active", "suspended"] as const;
 export type ShopStatus = (typeof shopStatuses)[number];
 
 export const memberRoles = ["owner", "staff"] as const;

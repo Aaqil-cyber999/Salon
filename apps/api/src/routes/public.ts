@@ -59,7 +59,10 @@ function escapeLike(value: string): string {
 
 async function loadShopOr404(db: DbClient, slug: string) {
   const found = await findShopBySlug(db, slug);
-  if (!found) throw notFound("Shop not found.");
+  // Shops awaiting approval are invisible to customers.
+  if (!found || found.shop.status === "pending") {
+    throw notFound("Shop not found.");
+  }
   return found;
 }
 

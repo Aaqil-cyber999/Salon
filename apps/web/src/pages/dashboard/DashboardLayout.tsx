@@ -7,6 +7,7 @@ import { prefetchShopDashboard, useShopHome } from "../../lib/dashboard";
 import { accentVars } from "../../lib/theme";
 import { cn } from "../../lib/cn";
 import { Logo, ShopMark } from "../../components/brand";
+import { PendingApproval } from "./PendingApproval";
 import { Badge, Select, Skeleton } from "../../components/ui";
 import {
   CalendarIcon,
@@ -37,7 +38,9 @@ const sideNav = [
 export default function DashboardLayout() {
   const { active, memberships, isLoading, setShopId } = useActiveShop();
   const { user } = useAuth();
-  const home = useShopHome(active?.shopId ?? "");
+  const shopPending = active?.shopStatus === "pending";
+  /* Pending shops cannot read shop data, so skip the request entirely. */
+  const home = useShopHome(shopPending ? "" : (active?.shopId ?? ""));
   const shop = home.data?.shop;
   const role = home.data?.membership.role ?? active?.role;
   const style = accentVars(shop?.accentColor);
@@ -93,6 +96,7 @@ export default function DashboardLayout() {
   }
 
   if (!active) return <Navigate to="/onboarding" replace />;
+  if (shopPending) return <PendingApproval />;
 
   return (
     <div style={style} className="min-h-screen">
@@ -127,6 +131,7 @@ export default function DashboardLayout() {
                 {memberships.map((membership) => (
                   <option key={membership.shopId} value={membership.shopId}>
                     {membership.shopName}
+                    {membership.shopStatus === "pending" ? " (pending)" : ""}
                   </option>
                 ))}
               </Select>
@@ -202,6 +207,7 @@ export default function DashboardLayout() {
                 {memberships.map((membership) => (
                   <option key={membership.shopId} value={membership.shopId}>
                     {membership.shopName}
+                    {membership.shopStatus === "pending" ? " (pending)" : ""}
                   </option>
                 ))}
               </Select>

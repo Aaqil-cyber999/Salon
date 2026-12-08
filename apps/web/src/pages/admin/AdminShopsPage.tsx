@@ -21,11 +21,22 @@ import {
 
 const filters = [
   { value: "all", label: "All shops" },
+  { value: "pending", label: "Pending" },
   { value: "active", label: "Active" },
   { value: "suspended", label: "Paused" },
 ] as const;
 
 type Filter = (typeof filters)[number]["value"];
+
+function shopBadge(status: "pending" | "active" | "suspended") {
+  if (status === "pending") {
+    return { tone: "warning" as const, label: "Pending approval" };
+  }
+  if (status === "suspended") {
+    return { tone: "danger" as const, label: "Paused" };
+  }
+  return { tone: "success" as const, label: "Active" };
+}
 
 export default function AdminShopsPage() {
   const [search, setSearch] = useState("");
@@ -117,10 +128,8 @@ export default function AdminShopsPage() {
                   <span className="truncate text-sm font-semibold text-ink-950">
                     {record.shop.name}
                   </span>
-                  <Badge
-                    tone={record.shop.status === "active" ? "success" : "danger"}
-                  >
-                    {record.shop.status === "active" ? "Active" : "Paused"}
+                  <Badge tone={shopBadge(record.shop.status).tone}>
+                    {shopBadge(record.shop.status).label}
                   </Badge>
                 </span>
                 <span className="block truncate text-xs text-ink-500">

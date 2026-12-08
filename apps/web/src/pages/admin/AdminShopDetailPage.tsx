@@ -54,6 +54,7 @@ export default function AdminShopDetailPage() {
     );
   }
 
+  const pending = shop.status === "pending";
   const suspended = shop.status === "suspended";
   const address = [shop.addressLine, shop.city].filter(Boolean).join(", ");
 
@@ -74,26 +75,40 @@ export default function AdminShopDetailPage() {
         }
         action={
           <div className="flex items-center gap-2">
-            <Link
-              to={`/shop/${shop.slug}`}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-ink-200 bg-paper px-3 text-sm font-medium text-ink-800 transition hover:bg-ink-50"
-            >
-              <GlobeIcon size={16} /> Public page
-            </Link>
-            <Button
-              variant={suspended ? "accent" : "danger"}
-              onClick={controller.open}
-            >
-              {suspended ? <CheckIcon size={16} /> : <BanIcon size={16} />}
-              {suspended ? "Reactivate" : "Pause shop"}
-            </Button>
+            {!pending ? (
+              <Link
+                to={`/shop/${shop.slug}`}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-ink-200 bg-paper px-3 text-sm font-medium text-ink-800 transition hover:bg-ink-50"
+              >
+                <GlobeIcon size={16} /> Public page
+              </Link>
+            ) : null}
+            {pending ? (
+              <Button
+                variant="accent"
+                loading={controller.setStatus.isPending}
+                onClick={() => controller.setStatus.mutate("active")}
+              >
+                <CheckIcon size={16} /> Approve shop
+              </Button>
+            ) : (
+              <Button
+                variant={suspended ? "accent" : "danger"}
+                onClick={controller.open}
+              >
+                {suspended ? <CheckIcon size={16} /> : <BanIcon size={16} />}
+                {suspended ? "Reactivate" : "Pause shop"}
+              </Button>
+            )}
           </div>
         }
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={suspended ? "danger" : "success"}>
-          {suspended ? "Paused" : "Active"}
+        <Badge
+          tone={pending ? "warning" : suspended ? "danger" : "success"}
+        >
+          {pending ? "Awaiting approval" : suspended ? "Paused" : "Active"}
         </Badge>
         {record.ownerEmail ? (
           <Badge tone="neutral">{record.ownerEmail}</Badge>
@@ -117,7 +132,9 @@ export default function AdminShopDetailPage() {
         service role only through this server API.
       </p>
 
-      <StatusSheet shop={shop} suspended={suspended} controller={controller} />
+      {pending ? null : (
+        <StatusSheet shop={shop} suspended={suspended} controller={controller} />
+      )}
     </div>
   );
 }

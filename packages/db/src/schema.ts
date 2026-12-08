@@ -22,7 +22,11 @@ import {
 /* Enums                                                              */
 /* ------------------------------------------------------------------ */
 
-export const shopStatusEnum = pgEnum("shop_status", ["active", "suspended"]);
+export const shopStatusEnum = pgEnum("shop_status", [
+  "active",
+  "suspended",
+  "pending",
+]);
 export const memberRoleEnum = pgEnum("member_role", ["owner", "staff"]);
 export const bookingStatusEnum = pgEnum("booking_status", [
   "pending",

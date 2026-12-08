@@ -65,10 +65,15 @@ export default {
           "0%": { transform: "translateY(100%)" },
           "100%": { transform: "translateY(0)" },
         },
+        marquee: {
+          "0%": { transform: "translateX(0)" },
+          "100%": { transform: "translateX(-50%)" },
+        },
       },
       animation: {
         "fade-up": "fade-up 220ms ease-out both",
         "sheet-up": "sheet-up 240ms cubic-bezier(0.2,0.8,0.2,1) both",
+        marquee: "marquee 20s linear infinite",
       },
     },
   },

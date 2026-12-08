@@ -34,7 +34,7 @@ export type ShopRecord = {
   id: string;
   slug: string;
   name: string;
-  status: "active" | "suspended";
+  status: "pending" | "active" | "suspended";
   description: string | null;
   logoUrl: string | null;
   accentColor: string | null;
@@ -178,6 +178,7 @@ export type AdminStatsRecord = {
   shops: number;
   activeShops: number;
   suspendedShops: number;
+  pendingShops: number;
   bookingsToday: number;
   bookingsUpcoming: number;
 };

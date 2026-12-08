@@ -3,7 +3,9 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import type { MeResponse } from "@barberbook/shared";
 import { useAuth } from "../../lib/auth";
+import { api } from "../../lib/api";
 import { Button, ErrorState, Field, Input, useToast } from "../../components/ui";
 import { AuthShell } from "./AuthShell";
 
@@ -31,8 +33,9 @@ export default function LoginPage() {
     setFormError(null);
     try {
       await signIn(values.email, values.password);
+      const me = await api.get<MeResponse>("/me", { auth: true });
       toast.push({ tone: "success", title: "Welcome back." });
-      navigate(next, { replace: true });
+      navigate(me.isPlatformAdmin ? "/admin" : next, { replace: true });
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Could not sign in.");
     }
@@ -43,7 +46,7 @@ export default function LoginPage() {
       title="Sign in"
       subtitle="Manage today's queue, your services and your booking link."
       footer={
-        <span className="text-ink-500">
+        <span className="block text-ink-500">
           New to BarberBook?{" "}
           <Link
             to="/signup"

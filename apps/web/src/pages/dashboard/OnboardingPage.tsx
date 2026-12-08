@@ -57,8 +57,9 @@ export default function OnboardingPage() {
     onSuccess: async () => {
       toast.push({
         tone: "success",
-        title: "Your shop is ready.",
-        description: "Add services and working hours to start taking bookings.",
+        title: "Shop request sent.",
+        description:
+          "A platform administrator will review and approve your shop.",
       });
       await queryClient.invalidateQueries({ queryKey: ["me"] });
       navigate("/dashboard/today", { replace: true });
@@ -205,8 +206,9 @@ export default function OnboardingPage() {
                 Create shop
               </Button>
               <p className="text-center text-[11px] leading-relaxed text-ink-400">
-                A barber profile is created for you. Next, add services and
-                working hours so customers can book.
+                Your shop stays hidden from customers until a platform
+                administrator approves it. You can set up services and hours in
+                the meantime.
               </p>
             </form>
           )}

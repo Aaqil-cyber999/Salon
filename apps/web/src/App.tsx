@@ -11,7 +11,9 @@ import { queryClient } from "./lib/query";
 import { AuthProvider } from "./lib/auth";
 import { ActiveShopProvider } from "./lib/shop";
 import { Spinner, ToastProvider } from "./components/ui";
+import { InstallPrompt } from "./components/InstallPrompt";
 import { RequireAuth } from "./pages/auth/RequireAuth";
+import { RequirePlatformAdmin } from "./pages/admin/RequirePlatformAdmin";
 
 /* Each screen ships as its own chunk, so the first visit never downloads the
  * whole product. Vite splits these imports at build time. */
@@ -22,6 +24,7 @@ const FindBookingPage = lazy(() => import("./pages/public/FindBookingPage"));
 const NotFoundPage = lazy(() => import("./pages/public/NotFoundPage"));
 
 const LoginPage = lazy(() => import("./pages/auth/LoginPage"));
+const AdminLoginPage = lazy(() => import("./pages/auth/AdminLoginPage"));
 const SignupPage = lazy(() => import("./pages/auth/SignupPage"));
 const ForgotPasswordPage = lazy(() => import("./pages/auth/ForgotPasswordPage"));
 const ResetPasswordPage = lazy(() => import("./pages/auth/ResetPasswordPage"));
@@ -73,12 +76,15 @@ function RouteFallback() {
   );
 }
 
+// "/" locally and on Cloudflare; "/Salon" when built for GitHub Pages.
+const routerBase = import.meta.env.BASE_URL.replace(/\/+$/, "") || "/";
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <ToastProvider>
-          <BrowserRouter>
+          <BrowserRouter basename={routerBase}>
             <Suspense fallback={<RouteFallback />}>
               <Routes>
                 {/* Public */}
@@ -90,6 +96,7 @@ export default function App() {
 
                 {/* Auth */}
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/admin/login" element={<AdminLoginPage />} />
                 <Route path="/signup" element={<SignupPage />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
@@ -134,12 +141,14 @@ export default function App() {
                   <Route path="more" element={<MorePage />} />
                 </Route>
 
-                {/* Platform admin */}
+                {/* Platform admin — gated in the UI, enforced again by the API */}
                 <Route
                   path="/admin"
                   element={
-                    <RequireAuth>
-                      <AdminLayout />
+                    <RequireAuth loginPath="/admin/login">
+                      <RequirePlatformAdmin>
+                        <AdminLayout />
+                      </RequirePlatformAdmin>
                     </RequireAuth>
                   }
                 >
@@ -152,6 +161,7 @@ export default function App() {
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
+            <InstallPrompt />
           </BrowserRouter>
         </ToastProvider>
       </AuthProvider>

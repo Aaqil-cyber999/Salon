@@ -161,6 +161,7 @@ export type MeResponse = {
     shopId: string;
     shopName: string;
     shopSlug: string;
+    shopStatus: ShopStatus;
     role: MemberRole;
     staffId: string | null;
   }>;

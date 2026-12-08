@@ -24,6 +24,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx packages/db/src/seed.ts",
     "db:attach-owner": "tsx packages/db/src/attach-owner.ts",
+    "db:grant-admin": "tsx packages/db/src/grant-admin.ts",
     "db:studio": "drizzle-kit studio",
     "deploy": "npm run build && wrangler pages deploy"
   },
