@@ -98,6 +98,16 @@ export function ServiceSheet({ editor }: { editor: ServicesEditor }) {
               />
             </Field>
           </div>
+          <Field label="Booking fee" hint={`Optional · ${currency}`}>
+            <Input
+              type="number"
+              min={0}
+              step={50}
+              placeholder="Leave empty to use the shop fee"
+              value={draft.fee}
+              onChange={(event) => setDraft({ ...draft, fee: event.target.value })}
+            />
+          </Field>
           <div className="rounded-xl border border-ink-100 px-3.5">
             <Toggle
               checked={draft.isActive}

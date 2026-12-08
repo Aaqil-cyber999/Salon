@@ -1086,6 +1086,7 @@ async function shopRequest<T>(
             description: body?.description ?? null,
             duration_minutes: body?.durationMinutes,
             price_cents: body?.priceCents,
+            appointment_fee_cents: body?.appointmentFeeCents ?? null,
             is_active: body?.isActive ?? true,
           })
           .select("*")

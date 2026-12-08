@@ -12,6 +12,7 @@ export type ServiceDraft = {
   description: string;
   durationMinutes: string;
   price: string;
+  fee: string;
   isActive: boolean;
 };
 
@@ -20,6 +21,7 @@ const emptyDraft: ServiceDraft = {
   description: "",
   durationMinutes: "30",
   price: "",
+  fee: "",
   isActive: true,
 };
 
@@ -47,6 +49,10 @@ export function useServicesEditor() {
       description: service.description ?? "",
       durationMinutes: String(service.durationMinutes),
       price: String(service.priceCents / 100),
+      fee:
+        service.appointmentFeeCents === null
+          ? ""
+          : String(service.appointmentFeeCents / 100),
       isActive: service.isActive,
     });
   }
@@ -56,6 +62,8 @@ export function useServicesEditor() {
       const name = input.name.trim();
       const durationMinutes = Math.round(Number(input.durationMinutes));
       const priceCents = Math.round(Number(input.price) * 100);
+      const feeCents =
+        input.fee.trim() === "" ? null : Math.round(Number(input.fee) * 100);
       if (name.length < 2) throw new Error("Give the service a name.");
       if (!Number.isFinite(durationMinutes) || durationMinutes < 5) {
         throw new Error("Duration must be at least 5 minutes.");
@@ -63,11 +71,15 @@ export function useServicesEditor() {
       if (!Number.isFinite(priceCents) || priceCents < 0) {
         throw new Error("Enter a price in LKR.");
       }
+      if (feeCents !== null && (!Number.isFinite(feeCents) || feeCents < 0)) {
+        throw new Error("Enter a booking fee in LKR, or leave it empty.");
+      }
       const body = {
         name,
         description: input.description.trim() || null,
         durationMinutes,
         priceCents,
+        appointmentFeeCents: feeCents,
         isActive: input.isActive,
       };
       if (input.id) {
