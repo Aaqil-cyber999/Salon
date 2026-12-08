@@ -100,7 +100,7 @@ export function HeroSection({
 
 function HeroPreview() {
   return (
-    <div className="relative mx-auto w-full max-w-md lg:max-w-none">
+    <div className="relative mx-auto hidden w-full max-w-md lg:block lg:max-w-none">
       <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur sm:p-6">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
