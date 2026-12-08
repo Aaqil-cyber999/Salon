@@ -1,127 +1,135 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Button, Input } from "../../../components/ui";
+import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { Button } from "../../../components/ui";
 import {
+  CalendarIcon,
   CheckIcon,
+  ClockIcon,
   MapPinIcon,
   ScissorsIcon,
+  SearchIcon,
   SparkleIcon,
-  WhatsAppIcon,
 } from "../../../components/icons";
 
-const quickSlots = ["9:30 am", "10:15 am", "11:00 am", "1:30 pm", "2:15 pm", "4:45 pm"];
+const slots = ["9:30", "10:15", "11:00", "1:30", "2:15", "4:45"];
 
-export function HeroSection() {
-  const navigate = useNavigate();
-  const [slug, setSlug] = useState("");
+const guarantees = ["Live availability", "Pay at the shop", "No app needed"];
 
-  function openShop(event: React.FormEvent) {
+export function HeroSection({
+  search,
+  onSearch,
+}: {
+  search: string;
+  onSearch: (value: string) => void;
+}) {
+  function showShops(event: FormEvent) {
     event.preventDefault();
-    const clean = slug
-      .trim()
-      .toLowerCase()
-      .replace(/^https?:\/\/[^/]+\//, "")
-      .replace(/^shop\//, "")
-      .replace(/^s\//, "")
-      .replace(/\/+$/, "");
-    if (clean) navigate(`/shop/${clean}`);
+    document
+      .getElementById("shops")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   return (
-    <section className="mx-auto grid max-w-6xl gap-10 px-4 py-12 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-20">
-      <div>
-        <div className="inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700 ring-1 ring-inset ring-brand-100">
-          <SparkleIcon size={14} /> Made for Sri Lankan barbershops
-        </div>
-        <h1 className="mt-4 text-4xl font-semibold leading-[1.08] text-ink-950 sm:text-5xl lg:text-6xl">
-          Look sharp.
-          <br />
-          Book in{" "}
-          <span className="relative inline-block">
-            seconds
-            <span className="absolute inset-x-0 -bottom-1 h-2 rounded-full bg-gold-400/40" />
-          </span>
-          .
-        </h1>
-        <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-ink-500 sm:text-base">
-          A calm booking page for your shop and a dashboard that keeps the queue
-          moving. Live availability, walk-ins, WhatsApp-ready links and LKR
-          prices — without online payments.
-        </p>
-
-        <form onSubmit={openShop} className="mt-7 max-w-md">
-          <label
-            htmlFor="shop-link"
-            className="text-xs font-semibold uppercase tracking-wide text-ink-400"
-          >
-            Open a shop&apos;s booking page
-          </label>
-          <div className="mt-1.5 flex gap-2">
-            <div className="relative flex-1">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-400">
-                /shop/
-              </span>
-              <Input
-                id="shop-link"
-                className="pl-9"
-                placeholder="your-shop"
-                value={slug}
-                onChange={(event) => setSlug(event.target.value)}
-                autoCapitalize="none"
-                autoCorrect="off"
-              />
-            </div>
-            <Button type="submit" variant="primary">
-              Open
-            </Button>
-          </div>
-        </form>
-
-        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ink-400">
-          <span className="inline-flex items-center gap-1.5">
-            <CheckIcon size={13} /> No customer app
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <CheckIcon size={13} /> Pay at the shop
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <CheckIcon size={13} /> Free to try
-          </span>
-        </div>
+    <section className="relative overflow-hidden bg-ink-950 text-paper">
+      <div className="pointer-events-none absolute -left-32 top-0 h-80 w-80 rounded-full bg-brand-500/25 blur-3xl" />
+      <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-gold-400/20 blur-3xl" />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -bottom-28 -right-10 hidden rotate-12 text-white/[0.04] sm:block"
+      >
+        <ScissorsIcon size={460} />
       </div>
 
-      <DemoPreview />
+      <div className="relative mx-auto grid max-w-6xl gap-12 px-4 py-14 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-20">
+        <div>
+          <span className="inline-flex items-center gap-2 rounded-full bg-paper/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-paper/80 ring-1 ring-inset ring-paper/15">
+            <SparkleIcon size={14} className="text-gold-400" />
+            Book a barbershop near you
+          </span>
+
+          <h1 className="mt-5 text-4xl font-semibold leading-[1.04] sm:text-5xl lg:text-[3.75rem]">
+            Find your barber.
+            <br />
+            <span className="text-gold-400">Grab your slot.</span>
+          </h1>
+
+          <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-paper/65 sm:text-base">
+            See real availability from local shops, pick your service and time,
+            then pay at the shop. Booking takes less than a minute.
+          </p>
+
+          <form
+            onSubmit={showShops}
+            className="mt-7 flex max-w-xl items-center gap-1.5 rounded-2xl bg-paper p-1.5 shadow-lift"
+          >
+            <div className="relative flex-1">
+              <SearchIcon
+                size={18}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400"
+              />
+              <input
+                type="text"
+                value={search}
+                onChange={(event) => onSearch(event.target.value)}
+                placeholder="Search a shop or city"
+                autoComplete="off"
+                aria-label="Search shops by name or city"
+                className="h-11 w-full rounded-xl bg-transparent pl-10 pr-3 text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none"
+              />
+            </div>
+            <Button type="submit" variant="accent" className="shrink-0 px-5">
+              Find shops
+            </Button>
+          </form>
+
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-paper/60">
+            {guarantees.map((item) => (
+              <span key={item} className="inline-flex items-center gap-1.5">
+                <CheckIcon size={13} className="text-brand-300" />
+                {item}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <HeroPreview />
+      </div>
     </section>
   );
 }
 
-function DemoPreview() {
+function HeroPreview() {
   return (
-    <div className="relative">
-      <div className="absolute -right-6 -top-6 h-40 w-40 rounded-full bg-gold-400/20 blur-3xl" />
-      <div className="absolute -bottom-8 -left-6 h-48 w-48 rounded-full bg-brand-400/20 blur-3xl" />
-      <div className="relative overflow-hidden rounded-3xl bg-ink-950 p-5 text-paper shadow-lift sm:p-7">
-        <div className="flex items-center justify-between">
+    <div className="relative mx-auto w-full max-w-md lg:max-w-none">
+      <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur sm:p-6">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-paper/10 text-gold-400">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gold-400 text-ink-950">
               <ScissorsIcon size={20} />
             </span>
             <div>
               <p className="text-sm font-semibold">Ceylon Fade Studio</p>
-              <p className="text-xs text-paper/50">Colombo 05 · Open today</p>
+              <p className="mt-0.5 flex items-center gap-1 text-xs text-paper/50">
+                <MapPinIcon size={12} /> Colombo 05
+              </p>
             </div>
           </div>
-          <span className="rounded-full bg-brand-400/20 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-brand-200">
-            Demo
+          <span className="rounded-full bg-brand-400/20 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-brand-100 ring-1 ring-inset ring-brand-300/30">
+            Open today
           </span>
         </div>
 
-        <div className="mt-5 rounded-2xl bg-paper p-4 text-ink-950">
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">
-            Today · available
-          </p>
+        <div className="mt-5 rounded-2xl bg-paper p-4 text-ink-950 shadow-card">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">
+              Today · available
+            </p>
+            <span className="text-[11px] font-medium text-brand-700">
+              {slots.length} slots
+            </span>
+          </div>
           <div className="mt-2.5 grid grid-cols-3 gap-2">
-            {quickSlots.map((time, index) => (
+            {slots.map((time, index) => (
               <span
                 key={time}
                 className={
@@ -137,33 +145,36 @@ function DemoPreview() {
           <div className="mt-4 flex items-center justify-between gap-3 border-t border-ink-100 pt-3">
             <div>
               <p className="text-sm font-semibold">Skin fade</p>
-              <p className="text-xs text-ink-500">30 min · LKR 2,500</p>
+              <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-500">
+                <ClockIcon size={12} /> 30 min · LKR 2,500
+              </p>
             </div>
-            <span className="inline-flex h-9 items-center rounded-lg bg-ink-950 px-3 text-xs font-semibold text-paper">
+            <Link
+              to="/shop/ceylon-fade"
+              className="inline-flex h-9 items-center rounded-lg bg-ink-950 px-3.5 text-xs font-semibold text-paper transition hover:bg-ink-800"
+            >
               Book
-            </span>
+            </Link>
           </div>
         </div>
 
         <div className="mt-4 flex items-center justify-between text-xs text-paper/50">
           <span className="inline-flex items-center gap-1.5">
-            <MapPinIcon size={13} /> Colombo
+            <CheckIcon size={13} /> Instant confirmation
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <WhatsAppIcon size={13} /> WhatsApp reminders
+            <CalendarIcon size={13} /> Free to book
           </span>
         </div>
       </div>
 
-      <div className="mx-auto mt-4 w-fit rounded-2xl border border-ink-100 bg-paper px-4 py-2.5 text-sm shadow-card">
-        <span className="font-semibold text-ink-900">Try the demo:</span>{" "}
-        <Link
-          to="/shop/ceylon-fade"
-          className="font-medium text-brand-700 underline underline-offset-4"
-        >
-          /shop/ceylon-fade
-        </Link>
-      </div>
+      <Link
+        to="/shop/ceylon-fade"
+        className="mx-auto mt-4 flex w-fit items-center gap-2 rounded-full border border-white/15 bg-ink-900/70 px-4 py-2 text-xs font-medium text-paper transition hover:bg-ink-900"
+      >
+        <SparkleIcon size={13} className="text-gold-400" />
+        Try the demo shop
+      </Link>
     </div>
   );
 }

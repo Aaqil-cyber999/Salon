@@ -1,21 +1,20 @@
-import { CallToAction } from "./home/CallToAction";
-import { FeatureGrid } from "./home/FeatureGrid";
+import { useState } from "react";
+import { BookingSteps } from "./home/BookingSteps";
 import { HeroSection } from "./home/HeroSection";
 import { HomeFooter } from "./home/HomeFooter";
 import { HomeHeader } from "./home/HomeHeader";
-import { HowItWorks } from "./home/HowItWorks";
 import { ShopDirectory } from "./home/ShopDirectory";
 
 export default function HomePage() {
+  const [search, setSearch] = useState("");
+
   return (
-    <div className="min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <HomeHeader />
-      <main>
-        <HeroSection />
-        <ShopDirectory />
-        <FeatureGrid />
-        <HowItWorks />
-        <CallToAction />
+      <main className="flex-1">
+        <HeroSection search={search} onSearch={setSearch} />
+        <BookingSteps />
+        <ShopDirectory search={search} />
       </main>
       <HomeFooter />
     </div>

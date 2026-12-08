@@ -1,20 +1,14 @@
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue } from "react";
 import { Link } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { ShopMark } from "../../../components/brand";
-import {
-  Card,
-  ErrorState,
-  Input,
-  Skeleton,
-} from "../../../components/ui";
-import { MapPinIcon } from "../../../components/icons";
+import { Card, ErrorState, Skeleton } from "../../../components/ui";
+import { ChevronRightIcon, MapPinIcon } from "../../../components/icons";
 import { api } from "../../../lib/api";
 import type { ShopDirectoryResponse } from "../../../types";
 
-export function ShopDirectory() {
-  const [search, setSearch] = useState("");
+export function ShopDirectory({ search }: { search: string }) {
   const deferredSearch = useDeferredValue(search);
   const query = deferredSearch.trim();
 
@@ -32,37 +26,27 @@ export function ShopDirectory() {
     staleTime: 60_000,
   });
 
-  return (
-    <section className="border-y border-ink-100 bg-paper/60">
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-600">
-              Find a barbershop
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold text-ink-950 sm:text-3xl">
-              Book with a local shop.
-            </h2>
-          </div>
-          <div className="w-full sm:max-w-sm">
-            <label htmlFor="shop-search" className="sr-only">
-              Search shops by name or city
-            </label>
-            <Input
-              id="shop-search"
-              placeholder="Search by shop name or city"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              autoComplete="off"
-            />
-          </div>
-        </div>
+  const count = directory.data?.shops.length;
 
-        <DirectoryBody
-          state={directory}
-          hasSearch={Boolean(query)}
-        />
+  return (
+    <section id="shops" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:py-16">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand-600">
+            Barbershops
+          </p>
+          <h2 className="mt-2 text-2xl font-semibold text-ink-950 sm:text-3xl">
+            {query ? `Shops matching “${query}”` : "Book with a local shop"}
+          </h2>
+        </div>
+        {typeof count === "number" && count > 0 ? (
+          <p className="text-sm text-ink-500">
+            {count} {count === 1 ? "shop" : "shops"} taking bookings
+          </p>
+        ) : null}
       </div>
+
+      <DirectoryBody state={directory} hasSearch={Boolean(query)} />
     </section>
   );
 }
@@ -78,13 +62,16 @@ function DirectoryBody({
     return (
       <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: 3 }, (_, index) => (
-          <Card key={index} className="flex gap-4 p-4">
-            <Skeleton className="h-14 w-14 rounded-2xl" />
-            <div className="flex-1 space-y-2 py-1">
-              <Skeleton className="h-4 w-2/3" />
-              <Skeleton className="h-3 w-1/2" />
-              <Skeleton className="h-3 w-5/6" />
+          <Card key={index} className="space-y-3 p-5">
+            <div className="flex gap-3">
+              <Skeleton className="h-14 w-14 rounded-2xl" />
+              <div className="flex-1 space-y-2 py-1">
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="h-3 w-1/2" />
+              </div>
             </div>
+            <Skeleton className="h-3 w-5/6" />
+            <Skeleton className="h-3 w-2/3" />
           </Card>
         ))}
       </div>
@@ -116,22 +103,35 @@ function DirectoryBody({
     <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {state.data.shops.map((shop) => (
         <Link key={shop.id} to={`/shop/${shop.slug}`} className="group">
-          <Card className="flex h-full gap-4 p-4 transition group-hover:-translate-y-0.5 group-hover:shadow-lift">
-            <ShopMark name={shop.name} logoUrl={shop.logoUrl} size={56} />
-            <div className="min-w-0">
-              <h3 className="font-semibold text-ink-950">{shop.name}</h3>
-              <p className="mt-1 flex items-center gap-1 text-xs text-ink-500">
-                <MapPinIcon size={13} />
-                {[shop.addressLine, shop.city].filter(Boolean).join(", ") ||
-                  "Location not listed"}
-              </p>
-              {shop.description ? (
-                <p className="mt-2 line-clamp-2 text-sm text-ink-500">
-                  {shop.description}
+          <Card className="flex h-full flex-col gap-4 p-5 transition group-hover:-translate-y-0.5 group-hover:border-brand-200 group-hover:shadow-lift">
+            <div className="flex items-start gap-3">
+              <ShopMark name={shop.name} logoUrl={shop.logoUrl} size={52} />
+              <div className="min-w-0 flex-1">
+                <h3 className="font-semibold text-ink-950">{shop.name}</h3>
+                <p className="mt-1 flex items-start gap-1 text-xs text-ink-500">
+                  <MapPinIcon size={13} className="mt-0.5 shrink-0" />
+                  <span className="line-clamp-2">
+                    {[shop.addressLine, shop.city].filter(Boolean).join(", ") ||
+                      "Location not listed"}
+                  </span>
                 </p>
-              ) : null}
-              <span className="mt-3 inline-flex text-sm font-semibold text-brand-700">
-                View shop
+              </div>
+            </div>
+
+            {shop.description ? (
+              <p className="line-clamp-2 text-sm leading-relaxed text-ink-500">
+                {shop.description}
+              </p>
+            ) : null}
+
+            <div className="mt-auto flex items-center justify-between border-t border-ink-100 pt-3">
+              <span className="text-xs text-ink-400">Pay at the shop</span>
+              <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
+                Book now
+                <ChevronRightIcon
+                  size={15}
+                  className="transition group-hover:translate-x-0.5"
+                />
               </span>
             </div>
           </Card>
