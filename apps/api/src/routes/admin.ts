@@ -4,6 +4,7 @@ import {
   adminShopCreateSchema,
   adminShopStatusSchema,
   adminShopsQuerySchema,
+  shopSettingsUpdateSchema,
 } from "@barberbook/shared";
 import type { AppContext } from "../context";
 import { validationError } from "../errors";
@@ -19,6 +20,7 @@ import {
   type AdminShopSummary,
 } from "../repos/admin";
 import type { Shop } from "@barberbook/db";
+import { updateShopSettings } from "../repos/shop";
 
 const adminRoutes = new Hono<AppContext>();
 
@@ -76,6 +78,16 @@ adminRoutes.patch("/shops/:id/status", async (c) => {
     input.reason,
   );
   return c.json({ shop: serializeShop(shop) });
+});
+
+/** Platform admins may override any booking rule for any shop. */
+adminRoutes.patch("/shops/:id/settings", async (c) => {
+  const { id } = parseParams(c, idParamSchema);
+  const input = await parseJson(c, shopSettingsUpdateSchema);
+  const db = c.get("db").db;
+  await getAdminShop(db, id);
+  const settings = await updateShopSettings(db, id, input);
+  return c.json({ settings });
 });
 
 adminRoutes.get("/stats", async (c) => {

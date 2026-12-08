@@ -124,7 +124,7 @@ export default function AdminShopDetailPage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <ShopDetailsCard record={record} shop={shop} address={address} />
-        <BookingRulesCard settings={record.settings} />
+        <BookingRulesCard shopId={shop.id} settings={record.settings} />
       </div>
 
       <p className="text-center text-[11px] text-ink-400">
