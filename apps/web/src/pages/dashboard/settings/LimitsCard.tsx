@@ -1,0 +1,32 @@
+import { Card, Field, Input } from "../../../components/ui";
+import type { SettingsDraft } from "./draft";
+
+export function LimitsCard({
+  draft,
+  update,
+}: {
+  draft: SettingsDraft;
+  update: (patch: Partial<SettingsDraft>) => void;
+}) {
+  return (
+    <Card className="p-5">
+      <h2 className="text-sm font-semibold text-ink-900">Limits</h2>
+      <div className="mt-3">
+        <Field
+          label="Active bookings per phone"
+          hint="Prevents one customer filling the book"
+        >
+          <Input
+            type="number"
+            min={1}
+            max={10}
+            value={draft.maxActiveBookingsPerPhone}
+            onChange={(event) =>
+              update({ maxActiveBookingsPerPhone: event.target.value })
+            }
+          />
+        </Field>
+      </div>
+    </Card>
+  );
+}
