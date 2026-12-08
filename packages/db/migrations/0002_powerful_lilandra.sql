@@ -1,0 +1,2 @@
+ALTER TABLE "shop_settings" DROP CONSTRAINT "shop_settings_slot_interval_check";--> statement-breakpoint
+ALTER TABLE "shop_settings" ADD CONSTRAINT "shop_settings_slot_interval_check" CHECK ("shop_settings"."slot_interval_minutes" in (5, 10, 15, 20, 30, 45, 60));

@@ -38,7 +38,7 @@ export const ACTIVE_BOOKING_STATUSES = [
   "in_progress",
 ] as const;
 
-export const SLOT_INTERVAL_OPTIONS = [5, 10, 15, 20, 30, 60] as const;
+export const SLOT_INTERVAL_OPTIONS = [5, 10, 15, 20, 30, 45, 60] as const;
 
 export const MAX_BOOKING_NOTE_LENGTH = 200;
 

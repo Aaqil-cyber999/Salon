@@ -139,7 +139,7 @@ async function main() {
         .values({
           shopId: shop.id,
           bookingMode: "auto",
-          slotIntervalMinutes: 15,
+          slotIntervalMinutes: 45,
           minNoticeMinutes: 60,
           maxAdvanceDays: 30,
           bufferMinutes: 5,
@@ -156,7 +156,7 @@ async function main() {
           target: shopSettings.shopId,
           set: {
             bookingMode: "auto",
-            slotIntervalMinutes: 15,
+            slotIntervalMinutes: 45,
             minNoticeMinutes: 60,
             maxAdvanceDays: 30,
             bufferMinutes: 5,
@@ -194,7 +194,7 @@ async function main() {
         shopId: shop.id,
         staffId: null,
         weekday,
-        startMinute: 9 * 60,
+        startMinute: 8 * 60,
         endMinute: 20 * 60,
       }));
       shopWindows.push({
@@ -283,7 +283,7 @@ async function main() {
             shopId: shop.id,
             staffId,
             weekday,
-            startMinute: 9 * 60,
+            startMinute: 8 * 60,
             endMinute: 18 * 60,
           })),
         );

@@ -150,7 +150,7 @@ export const shopSettings = pgTable(
   (table) => [
     check(
       "shop_settings_slot_interval_check",
-      sql`${table.slotIntervalMinutes} in (5, 10, 15, 20, 30, 60)`,
+      sql`${table.slotIntervalMinutes} in (5, 10, 15, 20, 30, 45, 60)`,
     ),
     check(
       "shop_settings_min_notice_check",

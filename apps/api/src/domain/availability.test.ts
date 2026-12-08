@@ -68,6 +68,29 @@ describe("generateSlots", () => {
     ]);
   });
 
+  it("steps 45-minute slots from an 08:00 opening", () => {
+    const slots = generateSlots(
+      baseInput({
+        shopWindows: [{ weekday: MONDAY, startMinute: 480, endMinute: 780 }],
+        durationMinutes: 45,
+        settings: {
+          slotIntervalMinutes: 45,
+          minNoticeMinutes: 0,
+          maxAdvanceDays: 30,
+          bufferMinutes: 0,
+        },
+      }),
+    );
+    expect(times(slots)).toEqual([
+      "08:00",
+      "08:45",
+      "09:30",
+      "10:15",
+      "11:00",
+      "11:45",
+    ]);
+  });
+
   it("allows a service that ends exactly at closing time", () => {
     const slots = generateSlots(baseInput());
     expect(times(slots)).toContain("18:00");

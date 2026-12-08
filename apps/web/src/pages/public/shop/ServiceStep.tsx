@@ -1,7 +1,8 @@
 import { Button } from "../../../components/ui";
-import { CheckIcon } from "../../../components/icons";
+import { CheckIcon, ScissorsIcon } from "../../../components/icons";
 import { formatDuration, formatMoney } from "../../../lib/format";
 import type { PublicShop } from "@barberbook/shared";
+import { BarberAvatar } from "./BarberAvatar";
 import type { ShopBooking } from "./useShopBooking";
 
 export function ServiceStep({
@@ -57,26 +58,42 @@ export function ServiceStep({
             onClick={() => booking.selectStaff(null)}
             className={
               booking.staffId === null
-                ? "rounded-xl border border-brand-400 bg-brand-50/50 px-3 py-2.5 text-sm font-medium"
-                : "rounded-xl border border-ink-200 bg-paper px-3 py-2.5 text-sm transition hover:border-ink-300"
+                ? "flex flex-col items-center gap-2 rounded-xl border border-brand-400 bg-brand-50/50 px-2 py-3"
+                : "flex flex-col items-center gap-2 rounded-xl border border-ink-200 bg-paper px-2 py-3 transition hover:border-ink-300"
             }
           >
-            Any barber
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-ink-100 text-ink-500">
+              <ScissorsIcon size={22} />
+            </span>
+            <span className="text-sm font-medium">Any barber</span>
           </button>
-          {booking.selectableStaff.map((barber) => (
-            <button
-              key={barber.id}
-              type="button"
-              onClick={() => booking.selectStaff(barber.id)}
-              className={
-                booking.staffId === barber.id
-                  ? "truncate rounded-xl border border-brand-400 bg-brand-50/50 px-3 py-2.5 text-sm font-medium"
-                  : "truncate rounded-xl border border-ink-200 bg-paper px-3 py-2.5 text-sm transition hover:border-ink-300"
-              }
-            >
-              {barber.displayName}
-            </button>
-          ))}
+          {booking.selectableStaff.map((barber, index) => {
+            const selected = booking.staffId === barber.id;
+            return (
+              <button
+                key={barber.id}
+                type="button"
+                onClick={() => booking.selectStaff(barber.id)}
+                className={
+                  selected
+                    ? "flex flex-col items-center gap-2 rounded-xl border border-brand-400 bg-brand-50/50 px-2 py-3"
+                    : "flex flex-col items-center gap-2 rounded-xl border border-ink-200 bg-paper px-2 py-3 transition hover:border-ink-300"
+                }
+              >
+                <span className="relative">
+                  <BarberAvatar barber={barber} index={index} size={56} />
+                  {selected ? (
+                    <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full accent-bg ring-2 ring-paper">
+                      <CheckIcon size={12} />
+                    </span>
+                  ) : null}
+                </span>
+                <span className="w-full truncate text-center text-sm font-medium">
+                  {barber.displayName}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
