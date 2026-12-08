@@ -4,7 +4,13 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuth } from "../../lib/auth";
-import { Button, ErrorState, Field, Input, useToast } from "../../components/ui";
+import {
+  Button,
+  ErrorState,
+  Field,
+  PasswordInput,
+  useToast,
+} from "../../components/ui";
 import { AuthShell } from "./AuthShell";
 
 const schema = z
@@ -69,8 +75,7 @@ export default function ResetPasswordPage() {
             error={form.formState.errors.password?.message}
             required
           >
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               placeholder="••••••••"
               {...form.register("password")}
@@ -81,8 +86,7 @@ export default function ResetPasswordPage() {
             error={form.formState.errors.confirm?.message}
             required
           >
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               placeholder="••••••••"
               {...form.register("confirm")}

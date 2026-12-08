@@ -4,7 +4,14 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuth } from "../../lib/auth";
-import { Button, Card, ErrorState, Field, Input } from "../../components/ui";
+import {
+  Button,
+  Card,
+  ErrorState,
+  Field,
+  Input,
+  PasswordInput,
+} from "../../components/ui";
 import { CheckIcon } from "../../components/icons";
 import { AuthShell } from "./AuthShell";
 
@@ -126,8 +133,7 @@ export default function SignupPage() {
             error={form.formState.errors.password?.message}
             required
           >
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               placeholder="••••••••"
               {...form.register("password")}
@@ -139,8 +145,7 @@ export default function SignupPage() {
             error={form.formState.errors.confirm?.message}
             required
           >
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               placeholder="••••••••"
               {...form.register("confirm")}

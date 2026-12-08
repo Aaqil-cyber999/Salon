@@ -5,7 +5,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuth } from "../../lib/auth";
 import { fetchMe } from "../../lib/me";
-import { Button, ErrorState, Field, Input, useToast } from "../../components/ui";
+import {
+  Button,
+  ErrorState,
+  Field,
+  Input,
+  PasswordInput,
+  useToast,
+} from "../../components/ui";
 import { AuthShell } from "./AuthShell";
 
 const schema = z.object({
@@ -88,8 +95,7 @@ export default function LoginPage() {
             }
             required
           >
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="current-password"
               placeholder="••••••••"
               {...form.register("password")}

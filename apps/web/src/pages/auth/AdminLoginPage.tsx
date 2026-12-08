@@ -7,7 +7,14 @@ import { useAuth } from "../../lib/auth";
 import { ApiError } from "../../lib/api";
 import { fetchMe } from "../../lib/me";
 import { Logo } from "../../components/brand";
-import { Button, Card, ErrorState, Field, Input } from "../../components/ui";
+import {
+  Button,
+  Card,
+  ErrorState,
+  Field,
+  Input,
+  PasswordInput,
+} from "../../components/ui";
 import { ShieldIcon } from "../../components/icons";
 
 const schema = z.object({
@@ -109,8 +116,7 @@ export default function AdminLoginPage() {
                 error={form.formState.errors.password?.message}
                 required
               >
-                <Input
-                  type="password"
+                <PasswordInput
                   autoComplete="current-password"
                   placeholder="••••••••"
                   {...form.register("password")}

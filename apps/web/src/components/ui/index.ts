@@ -2,7 +2,7 @@
  * barrel keeps every existing `from "../components/ui"` import working. */
 export { Button, buttonClasses } from "./button";
 export { Spinner } from "./spinner";
-export { Field, Input, Select, Textarea, Toggle } from "./form";
+export { Field, Input, PasswordInput, Select, Textarea, Toggle } from "./form";
 export {
   Badge,
   Card,

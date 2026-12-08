@@ -11,6 +11,7 @@ import {
   Field,
   Input,
   PageHeader,
+  PasswordInput,
   useToast,
 } from "../../components/ui";
 import {
@@ -196,8 +197,7 @@ export default function AccountPage() {
         </p>
         <form className="mt-4 space-y-3" onSubmit={changePassword}>
           <Field label="New password" required>
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
@@ -205,8 +205,7 @@ export default function AccountPage() {
             />
           </Field>
           <Field label="Confirm new password" required>
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               value={confirm}
               onChange={(event) => setConfirm(event.target.value)}
