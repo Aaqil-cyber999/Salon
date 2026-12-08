@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { AvailabilityInput, DailyWindow } from "./availability";
-import { generateSlots, intersectWindows, subtractRanges } from "./availability";
+import type { AvailabilityInput, DailyWindow } from "@barberbook/shared";
+import {
+  generateSlots,
+  intersectWindows,
+  subtractRanges,
+} from "@barberbook/shared";
 
 const TZ = "Asia/Colombo";
 const DAY = "2026-02-09"; // Monday

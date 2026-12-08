@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { api, ApiError } from "../../lib/api";
+import { ApiError } from "../../lib/api";
+import { publicApi } from "../../lib/public-api";
 import type { PublicShopResponse } from "../../types";
 import { ErrorState, Skeleton } from "../../components/ui";
 import { ShopView } from "./shop/ShopView";
@@ -10,7 +11,7 @@ export default function ShopPage() {
 
   const shopQuery = useQuery({
     queryKey: ["public-shop", slug],
-    queryFn: () => api.get<PublicShopResponse>(`/public/shops/${slug}`),
+    queryFn: () => publicApi.getShop(slug),
     enabled: Boolean(slug),
   });
 

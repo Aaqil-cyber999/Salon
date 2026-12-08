@@ -1,9 +1,4 @@
-import {
-  addLocalDays,
-  isoWeekdayOf,
-  localDateOf,
-  localDateToUtc,
-} from "@barberbook/shared";
+import { addLocalDays, isoWeekdayOf, localDateOf, localDateToUtc } from "./time";
 
 /** A daily working window expressed in minutes from local midnight. */
 export type DailyWindow = {

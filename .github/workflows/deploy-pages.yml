@@ -38,13 +38,17 @@ jobs:
       # GitHub Pages is static-only: the Hono API must be deployed elsewhere
       # (Cloudflare Pages) and its base URL provided as a repository variable,
       # e.g. https://<project>.pages.dev/api/v1
+      # GitHub Pages is static-only: public pages read Supabase directly
+      # (RLS-limited) and create bookings via SECURITY DEFINER functions.
+      # The publishable key is public by design; RLS still applies.
       - name: Build web app for /Salon/
         run: npm run build --workspace @barberbook/web
         env:
           VITE_BASE: /Salon/
+          VITE_PUBLIC_DATA_MODE: supabase
           VITE_API_BASE: ${{ vars.VITE_API_BASE }}
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://otsjwmovabacjwvmhalb.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_xRV7QFQJV5DJBdXjqUaafQ_PFXPScxB' }}
 
       - run: node scripts/gh-pages-fallback.mjs
 

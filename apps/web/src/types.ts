@@ -25,7 +25,7 @@ export type BookingCreateResponse = {
   reference: string;
   manageToken: string | null;
   reused: boolean;
-  booking: BookingView;
+  booking: BookingView | null;
 };
 export type BookingResponse = { booking: BookingView };
 export type LookupResponse = { manageToken: string; booking: BookingView };

@@ -14,16 +14,14 @@ import {
   ACTIVE_BOOKING_STATUSES,
   addLocalDays,
   endOfLocalDayUtc,
+  generateSlots,
   isoWeekdayOf,
   localDateOf,
   startOfLocalDayUtc,
   type AvailabilitySlot,
-} from "@barberbook/shared";
-import {
-  generateSlots,
   type BarberAvailability,
   type DailyWindow,
-} from "../domain/availability";
+} from "@barberbook/shared";
 import { conflict, notFound } from "../errors";
 import type { ShopWithSettings } from "./shop";
 

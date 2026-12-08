@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { staticSupabaseMode } from "../lib/public-api";
 
 type TurnstileApi = {
   render: (
@@ -55,7 +56,7 @@ export function Turnstile({
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!SITE_KEY) return;
+    if (!SITE_KEY || staticSupabaseMode) return;
     let widgetId: string | null = null;
     let cancelled = false;
 
@@ -88,7 +89,8 @@ export function Turnstile({
     };
   }, [onToken, resetKey]);
 
-  if (!SITE_KEY) return null;
+  // Static GitHub Pages builds cannot verify the challenge server-side.
+  if (!SITE_KEY || staticSupabaseMode) return null;
   if (failed) {
     return (
       <p className="text-xs text-danger-500">

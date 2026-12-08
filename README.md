@@ -189,7 +189,9 @@ GitHub Pages is static hosting only — it can serve the React frontend, but not
 Notes:
 - Project Pages URLs include the repo name (`/Salon/`). If you rename the repo, update `VITE_BASE` in the workflow.
 - The build sets the router `basename` from `BASE_URL`, and the PWA manifest uses relative `start_url`/`scope`, so the same code works at `/` (Cloudflare) and under `/Salon/` (GitHub Pages).
-- Without `VITE_API_BASE`, the GH Pages build falls back to `/api/v1` and API calls will 404 — shops and bookings need the deployed API.
+- The workflow builds with `VITE_PUBLIC_DATA_MODE=supabase`. In that mode the public pages (directory, shop page, availability, booking, manage link, find booking) read Supabase directly through RLS-limited SELECT policies and write through `SECURITY DEFINER` functions — no API server required. Apply them once with `node scripts/apply-public-static-sql.mjs`.
+- Static mode limits: Cloudflare Turnstile is skipped (no server to verify it), shop-owner and admin dashboards still need the Hono API, and the publishable key is embedded in the bundle (RLS still applies).
+- Extra demo shops for the directory: `node scripts/seed-demo-shops.mjs`.
 
 ## Known limitations
 

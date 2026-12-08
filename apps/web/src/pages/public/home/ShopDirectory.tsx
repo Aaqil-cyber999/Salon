@@ -5,7 +5,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { ShopMark } from "../../../components/brand";
 import { Card, ErrorState, Skeleton } from "../../../components/ui";
 import { ChevronRightIcon, MapPinIcon } from "../../../components/icons";
-import { api } from "../../../lib/api";
+import { publicApi } from "../../../lib/public-api";
 import type { ShopDirectoryResponse } from "../../../types";
 
 export function ShopDirectory({ search }: { search: string }) {
@@ -14,14 +14,7 @@ export function ShopDirectory({ search }: { search: string }) {
 
   const directory = useQuery({
     queryKey: ["public-shop-directory", query],
-    queryFn: () => {
-      const params = new URLSearchParams();
-      if (query) params.set("q", query);
-      const suffix = params.toString();
-      return api.get<ShopDirectoryResponse>(
-        `/public/shops${suffix ? `?${suffix}` : ""}`,
-      );
-    },
+    queryFn: () => publicApi.listShops(query),
     placeholderData: keepPreviousData,
     staleTime: 60_000,
   });

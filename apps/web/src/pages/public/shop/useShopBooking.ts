@@ -4,13 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { PublicShop } from "@barberbook/shared";
-import { api, ApiError } from "../../../lib/api";
+import { ApiError } from "../../../lib/api";
+import { publicApi } from "../../../lib/public-api";
 import { upcomingDates } from "../../../lib/format";
-import type {
-  AvailabilityDaysResponse,
-  AvailabilityResponse,
-  BookingCreateResponse,
-} from "../../../types";
 import { useToast } from "../../../components/ui";
 import {
   bookingDetailsSchema,
@@ -59,13 +55,9 @@ export function useShopBooking(slug: string, shop: PublicShop) {
     queryKey: ["public-days", slug, serviceId, staffId, months.join(",")],
     queryFn: async () => {
       const responses = await Promise.all(
-        months.map((month) => {
-          const params = new URLSearchParams({ serviceId: serviceId ?? "", month });
-          if (staffId) params.set("staffId", staffId);
-          return api.get<AvailabilityDaysResponse>(
-            `/public/shops/${slug}/availability/days?${params.toString()}`,
-          );
-        }),
+        months.map((month) =>
+          publicApi.getAvailabilityDays(slug, serviceId ?? "", month, staffId),
+        ),
       );
       return new Set(responses.flatMap((response) => response.dates));
     },
@@ -86,13 +78,8 @@ export function useShopBooking(slug: string, shop: PublicShop) {
 
   const slotsQuery = useQuery({
     queryKey: ["public-slots", slug, serviceId, staffId, date],
-    queryFn: () => {
-      const params = new URLSearchParams({ serviceId: serviceId ?? "", date });
-      if (staffId) params.set("staffId", staffId);
-      return api.get<AvailabilityResponse>(
-        `/public/shops/${slug}/availability?${params.toString()}`,
-      );
-    },
+    queryFn: () =>
+      publicApi.getAvailability(slug, serviceId ?? "", date, staffId),
     enabled: Boolean(slug && serviceId && date) && step === 2,
     staleTime: 10_000,
     placeholderData: (previous) => previous,
@@ -111,8 +98,8 @@ export function useShopBooking(slug: string, shop: PublicShop) {
   const create = useMutation({
     mutationFn: (values: BookingDetailsForm) => {
       if (!serviceId || !slot) throw new Error("Choose a service and time first.");
-      return api.post<BookingCreateResponse>(
-        `/public/shops/${slug}/bookings`,
+      return publicApi.createBooking(
+        slug,
         {
           serviceId,
           staffId,
@@ -122,7 +109,7 @@ export function useShopBooking(slug: string, shop: PublicShop) {
           customerNote: values.customerNote || undefined,
           turnstileToken,
         },
-        { idempotencyKey: idempotencyKey.current },
+        idempotencyKey.current,
       );
     },
     onSuccess: (response) => {

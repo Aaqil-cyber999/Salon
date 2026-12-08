@@ -4,8 +4,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { normalizeSriLankanPhone } from "@barberbook/shared";
-import { api, ApiError } from "../../lib/api";
-import type { LookupResponse } from "../../types";
+import { ApiError } from "../../lib/api";
+import { publicApi } from "../../lib/public-api";
 import { Logo } from "../../components/brand";
 import { Turnstile } from "../../components/Turnstile";
 import { Button, Card, ErrorState, Field, Input } from "../../components/ui";
@@ -54,12 +54,11 @@ export default function FindBookingPage() {
   async function onSubmit(values: z.output<typeof schema>) {
     setFormError(null);
     try {
-      const response = await api.post<LookupResponse>("/public/bookings/lookup", {
-        slug: values.slug,
-        reference: values.reference,
-        phone: values.phone,
-        turnstileToken,
-      });
+      const response = await publicApi.lookupBooking(
+        values.slug,
+        values.reference,
+        values.phone,
+      );
       navigate(`/b/${response.manageToken}`, { replace: true });
     } catch (error) {
       setFormError(

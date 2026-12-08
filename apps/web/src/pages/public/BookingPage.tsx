@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, ApiError } from "../../lib/api";
+import { ApiError } from "../../lib/api";
 import { accentVars } from "../../lib/theme";
+import { publicApi } from "../../lib/public-api";
 import {
   formatDuration,
   formatLongDate,
@@ -10,11 +11,6 @@ import {
   formatTime,
   upcomingDates,
 } from "../../lib/format";
-import type {
-  AvailabilityDaysResponse,
-  AvailabilityResponse,
-  BookingResponse,
-} from "../../types";
 import { Logo } from "../../components/brand";
 import {
   Button,
@@ -48,7 +44,7 @@ export default function BookingPage() {
 
   const bookingQuery = useQuery({
     queryKey: ["public-booking", token],
-    queryFn: () => api.get<BookingResponse>(`/public/bookings/${token}`),
+    queryFn: () => publicApi.getBooking(token),
     enabled: Boolean(token),
   });
 
@@ -71,16 +67,14 @@ export default function BookingPage() {
     ],
     queryFn: async () => {
       const responses = await Promise.all(
-        months.map((month) => {
-          const params = new URLSearchParams({
-            serviceId: booking?.serviceId ?? "",
+        months.map((month) =>
+          publicApi.getAvailabilityDays(
+            booking?.shop.slug ?? "",
+            booking?.serviceId ?? "",
             month,
-          });
-          if (booking?.staffId) params.set("staffId", booking.staffId);
-          return api.get<AvailabilityDaysResponse>(
-            `/public/shops/${booking?.shop.slug}/availability/days?${params.toString()}`,
-          );
-        }),
+            booking?.staffId,
+          ),
+        ),
       );
       return new Set(responses.flatMap((response) => response.dates));
     },
@@ -105,25 +99,20 @@ export default function BookingPage() {
       booking?.staffId,
       date,
     ],
-    queryFn: () => {
-      const params = new URLSearchParams({
-        serviceId: booking?.serviceId ?? "",
+    queryFn: () =>
+      publicApi.getAvailability(
+        booking?.shop.slug ?? "",
+        booking?.serviceId ?? "",
         date,
-      });
-      if (booking?.staffId) params.set("staffId", booking.staffId);
-      return api.get<AvailabilityResponse>(
-        `/public/shops/${booking?.shop.slug}/availability?${params.toString()}`,
-      );
-    },
+        booking?.staffId,
+      ),
     enabled: panel === "reschedule" && Boolean(booking?.serviceId && date),
     placeholderData: (previous) => previous,
   });
 
   const cancel = useMutation({
     mutationFn: () =>
-      api.post<BookingResponse>(`/public/bookings/${token}/cancel`, {
-        reason: cancelReason || undefined,
-      }),
+      publicApi.cancelBooking(token, cancelReason || undefined),
     onSuccess: (response) => {
       queryClient.setQueryData(["public-booking", token], response);
       setPanel(null);
@@ -141,10 +130,10 @@ export default function BookingPage() {
   });
 
   const reschedule = useMutation({
-    mutationFn: () =>
-      api.post<BookingResponse>(`/public/bookings/${token}/reschedule`, {
-        startsAt: slot,
-      }),
+    mutationFn: () => {
+      if (!slot) throw new Error("Pick a new time first.");
+      return publicApi.rescheduleBooking(token, slot);
+    },
     onSuccess: (response) => {
       queryClient.setQueryData(["public-booking", token], response);
       setPanel(null);
