@@ -52,23 +52,25 @@ export function BookingCard({
       }}
       className="surface flex cursor-pointer items-stretch gap-3 p-3.5 text-left transition hover:border-ink-200 hover:shadow-lift"
     >
-      <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-ink-50 py-2">
-        <span className="text-sm font-semibold tabular-nums text-ink-950">
+      <div className="flex w-[4.5rem] shrink-0 flex-col items-center justify-center rounded-xl bg-ink-50 py-2 text-center">
+        <span className="whitespace-nowrap text-sm font-semibold leading-tight tabular-nums text-ink-950">
           {formatTime(booking.startsAt, timeZone)}
         </span>
-        <span className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-400">
-          {formatDuration(booking.durationMinutes)}
+        <span className="mt-0.5 whitespace-nowrap text-[10px] font-medium leading-tight text-ink-400">
+          {booking.durationMinutes} min
         </span>
       </div>
 
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p className="truncate font-semibold text-ink-950">
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate font-semibold text-ink-950">
             {booking.customerName}
           </p>
-          <StatusBadge status={booking.status} />
+          <span className="shrink-0">
+            <StatusBadge status={booking.status} />
+          </span>
           {booking.source !== "online" ? (
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-ink-400">
+            <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-ink-400">
               {booking.source === "walk_in" ? "Walk-in" : "Manual"}
             </span>
           ) : null}
