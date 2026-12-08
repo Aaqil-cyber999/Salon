@@ -6,7 +6,6 @@ import { BookingPanel } from "./BookingPanel";
 import { MobileBookingBar } from "./MobileBookingBar";
 import { OpeningHoursCard } from "./OpeningHoursCard";
 import { ShopHero } from "./ShopHero";
-import { ServiceGrid } from "./ServiceGrid";
 import { todayHoursLabel } from "./opening-hours";
 import { useShopBooking } from "./useShopBooking";
 
@@ -43,12 +42,6 @@ export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
           todayLabel={todayHoursLabel(shop.workingHours, shop.timezone)}
         />
         <OpeningHoursCard workingHours={shop.workingHours} />
-        <ServiceGrid
-          shop={shop}
-          selectedServiceId={booking.serviceId}
-          onSelect={booking.chooseService}
-          onBookNow={booking.scrollToBook}
-        />
         <BookingPanel shop={shop} booking={booking} />
 
         <footer className="mt-10 pb-4 text-center text-xs text-ink-400">

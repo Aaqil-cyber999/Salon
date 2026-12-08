@@ -164,16 +164,6 @@ export function useShopBooking(slug: string, shop: PublicShop) {
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  function chooseService(nextServiceId: string) {
-    setServiceId(nextServiceId);
-    setStep(1);
-    if (service && service.id !== nextServiceId) {
-      setSlot(null);
-      setDate("");
-    }
-    scrollToBook();
-  }
-
   function nextFromStepOne() {
     if (!serviceId) {
       toast.push({ tone: "error", title: "Pick a service first." });
@@ -226,7 +216,6 @@ export function useShopBooking(slug: string, shop: PublicShop) {
     setTurnstileToken,
     turnstileKey,
     scrollToBook,
-    chooseService,
     nextFromStepOne,
     nextFromStepTwo,
     selectService,
