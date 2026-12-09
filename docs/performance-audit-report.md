@@ -167,8 +167,9 @@ Residual risks (unchanged from the prior QA report):
    visible tab if dashboards feel heavy on slow links.
 6. **Edge caching**: public directory/shop payloads could use Cloudflare Cache
    API with a 15–30 s TTL; availability must stay uncached.
-7. **Measure on production**: Lighthouse/Playwright/k6 are not installed here,
-   so Core Web Vitals and load-test numbers were not measured locally.
+7. **Measure on production**: k6 and Lighthouse were run from this machine
+   (see §8); Playwright is not installed. Re-check real-user Core Web Vitals
+   with PageSpeed Insights/WebPageTest after the region move.
 
 ---
 
@@ -240,17 +241,20 @@ now has two modes:
 
 | Run | Performance | Accessibility | Best practices | SEO |
 | --- | ---: | ---: | ---: | ---: |
-| 1 | 97 | 100 | 96 | 100 |
-| 2 | 96 | 100 | 96 | 100 |
+| 1 (before icon fix) | 97 | 100 | 96 | 100 |
+| 2 (before icon fix) | 96 | 100 | 96 | 100 |
+| 3 (after deploy `7634be1`) | **98** | **100** | **100** | **100** |
 
-FCP 1.3–1.4 s, LCP 2.5 s, TBT 0 ms, CLS 0.006, Speed Index 3.0–3.1 s, total
-payload 246 KiB. Best-practices was 96 because of one console 404:
+Run 3: FCP 1.4 s, LCP **2.3 s**, TBT 0 ms, CLS 0.007, Speed Index 2.4 s,
+root response 80 ms, total payload 240 KiB, **0 console errors**.
+
+Best-practices was 96 in runs 1–2 because of one console 404:
 `/pwa-192x192.png` was requested at the site root. Root cause:
 `apps/web/src/components/InstallPrompt.tsx` hardcoded `src="/pwa-192x192.png"`,
 bypassing the `/Salon/` base. It now uses
-`${import.meta.env.BASE_URL}pwa-192x192.png`; a `/Salon/` build was verified to
-emit `/Salon/pwa-192x192.png` with no root-absolute reference. Re-run Lighthouse
-after the next Pages deploy to confirm best practices reaches 100.
+`${import.meta.env.BASE_URL}pwa-192x192.png`; the deployed bundle was verified to
+reference `/Salon/pwa-192x192.png` with no root-absolute fallback, and run 3
+confirms best practices 100 with no console errors.
 
 ### 8.4 Still requires dashboard access, credentials or approval
 
