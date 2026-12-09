@@ -108,6 +108,7 @@ export type AvailabilitySlot = {
 export type BookingView = {
   id: string;
   reference: string;
+  queueToken: string | null;
   status: BookingStatus;
   source: BookingSource;
   startsAt: string;
@@ -182,4 +183,5 @@ export type ShopSettings = {
   allowCustomerReschedule: boolean;
   rescheduleCutoffMinutes: number;
   maxActiveBookingsPerPhone: number;
+  allowWalkIns: boolean;
 };

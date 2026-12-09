@@ -8,6 +8,7 @@ import {
   whatsappLink,
 } from "../lib/format";
 import { useBookingStatus } from "../lib/booking-actions";
+import { cn } from "../lib/cn";
 import { Button, Sheet, StatusBadge } from "./ui";
 import {
   CalendarIcon,
@@ -28,16 +29,21 @@ export function BookingCard({
   onOpen,
   onQuickAction,
   busy,
+  queuePosition,
+  highlight,
 }: {
   booking: BookingView;
   timeZone: string;
   onOpen: () => void;
   onQuickAction?: (to: BookingView["status"]) => void;
   busy?: boolean;
+  queuePosition?: number;
+  highlight?: boolean;
 }) {
   const quick = dashboardActions(booking.status).filter(
     (status) => status !== "cancelled" && status !== "rejected",
   )[0];
+  const isWalkIn = booking.source === "walk_in";
 
   return (
     <div
@@ -50,7 +56,10 @@ export function BookingCard({
           onOpen();
         }
       }}
-      className="surface flex cursor-pointer items-stretch gap-3 p-3.5 text-left transition hover:border-ink-200 hover:shadow-lift"
+      className={cn(
+        "surface flex cursor-pointer items-stretch gap-3 p-3.5 text-left transition hover:border-ink-200 hover:shadow-lift",
+        highlight && "border-gold-400/70 ring-2 ring-gold-400/40",
+      )}
     >
       <div className="flex w-[4.5rem] shrink-0 flex-col items-center justify-center rounded-xl bg-ink-50 py-2 text-center">
         <span className="whitespace-nowrap text-sm font-semibold leading-tight tabular-nums text-ink-950">
@@ -67,13 +76,11 @@ export function BookingCard({
             {booking.customerName}
           </p>
           <span className="shrink-0">
+            <QueueToken token={booking.queueToken} isWalkIn={isWalkIn} position={queuePosition} />
+          </span>
+          <span className="shrink-0">
             <StatusBadge status={booking.status} />
           </span>
-          {booking.source !== "online" ? (
-            <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-ink-400">
-              {booking.source === "walk_in" ? "Walk-in" : "Manual"}
-            </span>
-          ) : null}
         </div>
         <p className="mt-0.5 truncate text-sm text-ink-600">
           {booking.serviceName}
@@ -307,5 +314,31 @@ function Detail({
       <span className="text-ink-400">{icon}</span>
       <span>{label}</span>
     </div>
+  );
+}
+
+/** W-001 walk-in / A-001 appointment ticket, optionally with queue position. */
+function QueueToken({
+  token,
+  isWalkIn,
+  position,
+}: {
+  token: string | null;
+  isWalkIn: boolean;
+  position?: number;
+}) {
+  if (!token) return null;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold tabular-nums tracking-wide ring-1 ring-inset",
+        isWalkIn
+          ? "bg-gold-400/15 text-gold-600 ring-gold-400/40"
+          : "bg-brand-50 text-brand-700 ring-brand-200",
+      )}
+    >
+      {token}
+      {position ? <span className="text-ink-500">#{position}</span> : null}
+    </span>
   );
 }

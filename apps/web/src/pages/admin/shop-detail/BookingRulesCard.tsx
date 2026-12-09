@@ -167,6 +167,12 @@ export function BookingRulesCard({
 
         <div className="space-y-1 border-t border-ink-100 pt-3">
           <Toggle
+            checked={draft.allowWalkIns}
+            onChange={(value) => update({ allowWalkIns: value })}
+            label="Accept walk-ins"
+            description="Off = walk-ins are refused and only appointments are accepted."
+          />
+          <Toggle
             checked={draft.allowCustomerCancel}
             onChange={(value) => update({ allowCustomerCancel: value })}
             label="Customers can cancel online"

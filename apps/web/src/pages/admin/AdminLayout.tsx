@@ -1,11 +1,12 @@
 import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useMe } from "../../lib/shop";
 import { useAuth } from "../../lib/auth";
 import { prefetchAdminDashboard } from "../../lib/dashboard";
 import { cn } from "../../lib/cn";
 import { Logo } from "../../components/brand";
+import { ThemeToggle } from "../../components/theme-toggle";
 import { Badge, Skeleton, Spinner } from "../../components/ui";
 import { AdminForbidden } from "./AdminForbidden";
 import {
@@ -26,6 +27,7 @@ const adminNav = [
 export default function AdminLayout() {
   const me = useMe();
   const { user, signOut } = useAuth();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const prefetched = useRef(false);
   const isAdmin = Boolean(me.data?.isPlatformAdmin);
@@ -77,6 +79,7 @@ export default function AdminLayout() {
                 {user.email}
               </span>
             ) : null}
+            <ThemeToggle />
             <Link
               to="/"
               className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-ink-600 transition hover:bg-ink-100 hover:text-ink-950"
@@ -91,7 +94,9 @@ export default function AdminLayout() {
             </Link>
             <button
               type="button"
-              onClick={() => void signOut()}
+              onClick={() =>
+                void signOut().then(() => navigate("/", { replace: true }))
+              }
               className="inline-flex h-9 items-center rounded-lg px-2.5 text-xs font-medium text-ink-500 transition hover:bg-ink-100 hover:text-ink-900"
             >
               Sign out

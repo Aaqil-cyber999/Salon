@@ -9,6 +9,7 @@ import {
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "./lib/query";
 import { AuthProvider } from "./lib/auth";
+import { ThemeProvider } from "./lib/theme-mode";
 import { ActiveShopProvider } from "./lib/shop";
 import { Spinner, ToastProvider } from "./components/ui";
 import { InstallPrompt } from "./components/InstallPrompt";
@@ -82,9 +83,10 @@ const routerBase = import.meta.env.BASE_URL.replace(/\/+$/, "") || "/";
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <ToastProvider>
-          <BrowserRouter basename={routerBase}>
+      <ThemeProvider>
+        <AuthProvider>
+          <ToastProvider>
+            <BrowserRouter basename={routerBase}>
             <Suspense fallback={<RouteFallback />}>
               <Routes>
                 {/* Public */}
@@ -163,8 +165,9 @@ export default function App() {
             </Suspense>
             <InstallPrompt />
           </BrowserRouter>
-        </ToastProvider>
-      </AuthProvider>
+          </ToastProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

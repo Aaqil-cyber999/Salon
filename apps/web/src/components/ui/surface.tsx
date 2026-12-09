@@ -46,9 +46,10 @@ export function Badge({
   const tones = {
     neutral: "bg-ink-100 text-ink-700 ring-ink-200/60",
     success: "bg-brand-50 text-brand-700 ring-brand-200",
-    warning: "bg-amber-50 text-amber-700 ring-amber-200",
+    warning:
+      "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-400/15 dark:text-amber-200 dark:ring-amber-400/30",
     danger: "bg-danger-50 text-danger-600 ring-danger-100",
-    info: "bg-sky-50 text-sky-700 ring-sky-200",
+    info: "bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-400/15 dark:text-sky-200 dark:ring-sky-400/30",
     gold: "bg-gold-400/15 text-gold-600 ring-gold-400/30",
   } as const;
   return (

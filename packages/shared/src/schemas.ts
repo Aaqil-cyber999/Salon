@@ -150,6 +150,7 @@ export const shopSettingsUpdateSchema = z
     allowCustomerReschedule: z.boolean().optional(),
     rescheduleCutoffMinutes: z.number().int().min(0).max(20_160).optional(),
     maxActiveBookingsPerPhone: z.number().int().min(1).max(10).optional(),
+    allowWalkIns: z.boolean().optional(),
   })
   .strict();
 
@@ -305,6 +306,12 @@ export const adminShopStatusSchema = z
   })
   .strict();
 
+export const adminShopPhotoSchema = z
+  .object({
+    logoUrl: z.string().trim().url().max(1000).nullable(),
+  })
+  .strict();
+
 export const adminShopsQuerySchema = z
   .object({
     q: z.string().trim().max(80).optional(),
@@ -345,3 +352,4 @@ export type BookingStatusUpdateInput = z.infer<
 export type BookingRescheduleInput = z.infer<typeof bookingRescheduleSchema>;
 export type AdminShopCreateInput = z.infer<typeof adminShopCreateSchema>;
 export type AdminShopStatusInput = z.infer<typeof adminShopStatusSchema>;
+export type AdminShopPhotoInput = z.infer<typeof adminShopPhotoSchema>;

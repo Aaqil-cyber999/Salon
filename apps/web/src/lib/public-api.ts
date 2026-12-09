@@ -661,14 +661,6 @@ const supabasePublicApi = {
     return { booking: view.booking };
   },
 
-  async cancelBooking(token: string, reason?: string): Promise<BookingResponse> {
-    const view = (await rpc("cancel_booking_by_token", {
-      p_token_hash: await sha256Hex(token),
-      p_reason: reason ?? null,
-    })) as { booking: BookingResponse["booking"] };
-    return { booking: view.booking };
-  },
-
   async rescheduleBooking(
     token: string,
     startsAt: string,
@@ -769,11 +761,6 @@ const remotePublicApi = {
   },
   getBooking(token: string): Promise<BookingResponse> {
     return api.get<BookingResponse>(`/public/bookings/${token}`);
-  },
-  cancelBooking(token: string, reason?: string): Promise<BookingResponse> {
-    return api.post<BookingResponse>(`/public/bookings/${token}/cancel`, {
-      reason: reason || undefined,
-    });
   },
   rescheduleBooking(
     token: string,

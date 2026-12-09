@@ -15,6 +15,76 @@ const sql = postgres(url, { prepare: false, max: 1, onnotice: () => undefined })
 
 const statements = [
   /* ---------------------------------------------------------------- */
+  /* Hybrid queue: per-day tokens and the walk-in toggle               */
+  /* ---------------------------------------------------------------- */
+  `ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS queue_token text;
+   ALTER TABLE public.shop_settings ADD COLUMN IF NOT EXISTS allow_walk_ins boolean NOT NULL DEFAULT true;
+   CREATE TABLE IF NOT EXISTS public.shop_queue_counters (
+     shop_id uuid NOT NULL REFERENCES public.shops(id) ON DELETE CASCADE,
+     day date NOT NULL,
+     kind text NOT NULL CHECK (kind IN ('walkin', 'appointment')),
+     last_number integer NOT NULL DEFAULT 0,
+     PRIMARY KEY (shop_id, day, kind)
+   );
+   ALTER TABLE public.shop_queue_counters ENABLE ROW LEVEL SECURITY`,
+
+  /* Walk-ins queue on arrival, so several can wait at once and they must not
+   * consume a reserved slot. Keep the overlap guard for appointments only. */
+  `ALTER TABLE public.bookings DROP CONSTRAINT IF EXISTS bookings_no_overlap;
+   ALTER TABLE public.bookings ADD CONSTRAINT bookings_no_overlap
+     EXCLUDE USING gist (
+       staff_id WITH =,
+       tstzrange(starts_at, occupies_until, '[)') WITH &&
+     )
+     WHERE (status IN ('pending', 'confirmed', 'arrived', 'in_progress')
+            AND source <> 'walk_in')`,
+
+  /* Backfill tokens for bookings created before the queue existed, then seed
+   * the counters so new tokens continue after the highest issued number. */
+  `DO $$
+   DECLARE
+     v_any boolean;
+   BEGIN
+     SELECT EXISTS (SELECT 1 FROM public.bookings WHERE queue_token IS NOT NULL)
+       INTO v_any;
+     IF NOT v_any THEN
+       WITH ranked AS (
+         SELECT b.id,
+                (CASE WHEN b.source = 'walk_in' THEN 'W-' ELSE 'A-' END) ||
+                lpad(
+                  (row_number() OVER (
+                    PARTITION BY b.shop_id,
+                                 (b.starts_at AT TIME ZONE s.timezone)::date,
+                                 (b.source = 'walk_in')
+                    ORDER BY b.created_at, b.id
+                  ))::text,
+                  3, '0'
+                ) AS token
+         FROM public.bookings b
+         JOIN public.shops s ON s.id = b.shop_id
+       )
+       UPDATE public.bookings b
+         SET queue_token = r.token
+         FROM ranked r
+         WHERE b.id = r.id;
+     END IF;
+
+     INSERT INTO public.shop_queue_counters (shop_id, day, kind, last_number)
+     SELECT b.shop_id,
+            (b.starts_at AT TIME ZONE s.timezone)::date,
+            CASE WHEN b.source = 'walk_in' THEN 'walkin' ELSE 'appointment' END,
+            max((substr(b.queue_token, 3))::int)
+     FROM public.bookings b
+     JOIN public.shops s ON s.id = b.shop_id
+     WHERE b.queue_token IS NOT NULL
+     GROUP BY 1, 2, 3
+     ON CONFLICT (shop_id, day, kind)
+     DO UPDATE SET last_number = GREATEST(
+       public.shop_queue_counters.last_number, EXCLUDED.last_number);
+   END
+   $$`,
+
+  /* ---------------------------------------------------------------- */
   /* Public read access (RLS is deny-by-default from 0001_hardening)   */
   /* ---------------------------------------------------------------- */
   `GRANT SELECT ON TABLE
@@ -94,6 +164,7 @@ const statements = [
      SELECT jsonb_build_object(
        'id', b.id,
        'reference', b.reference,
+       'queueToken', b.queue_token,
        'status', b.status,
        'source', b.source,
        'startsAt', to_char(b.starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
@@ -299,6 +370,8 @@ const statements = [
      v_active int;
      v_reason text;
      v_alphabet constant text := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+     v_token_number int;
+     v_token text;
    BEGIN
      IF p_customer_name IS NULL OR length(btrim(p_customer_name)) < 2 THEN
        RETURN jsonb_build_object('error', jsonb_build_object('code', 'validation_error', 'message', 'Enter the customer name.'));
@@ -392,6 +465,13 @@ const statements = [
      v_fee := COALESCE(v_service.appointment_fee_cents, v_settings.appointment_fee_cents);
      v_status := CASE WHEN v_settings.booking_mode = 'approval' THEN 'pending'::public.booking_status ELSE 'confirmed'::public.booking_status END;
 
+     INSERT INTO public.shop_queue_counters AS c (shop_id, day, kind, last_number)
+     VALUES (v_shop.id, (p_starts_at AT TIME ZONE v_shop.timezone)::date, 'appointment', 1)
+     ON CONFLICT (shop_id, day, kind)
+     DO UPDATE SET last_number = c.last_number + 1
+     RETURNING last_number INTO v_token_number;
+     v_token := 'A-' || lpad(v_token_number::text, 3, '0');
+
      LOOP
        v_attempt := v_attempt + 1;
        v_ref := 'BK-' || substr(v_alphabet, 1 + floor(random() * 32)::int, 1)
@@ -402,13 +482,13 @@ const statements = [
                        || substr(v_alphabet, 1 + floor(random() * 32)::int, 1);
        BEGIN
          INSERT INTO public.bookings (
-           shop_id, reference, staff_id, service_id, customer_id,
+           shop_id, reference, queue_token, staff_id, service_id, customer_id,
            customer_name, customer_phone_e164, starts_at, ends_at, occupies_until,
            status, source, service_name, duration_minutes,
            service_price_cents, appointment_fee_cents, total_cents,
            customer_note, manage_token_hash, idempotency_key
          ) VALUES (
-           v_shop.id, v_ref, v_chosen, v_service.id, v_customer_id,
+           v_shop.id, v_ref, v_token, v_chosen, v_service.id, v_customer_id,
            btrim(p_customer_name), p_customer_phone, p_starts_at, v_ends, v_occ,
            v_status, 'online', v_service.name, v_service.duration_minutes,
            v_service.price_cents, v_fee, v_service.price_cents + v_fee,
@@ -544,9 +624,14 @@ const statements = [
      v_ends := p_starts_at + make_interval(mins => v_service.duration_minutes);
      v_occ := v_ends + make_interval(mins => v_settings.buffer_minutes);
 
-     UPDATE public.bookings
-       SET starts_at = p_starts_at, ends_at = v_ends, occupies_until = v_occ, updated_at = now()
-       WHERE id = v_booking.id;
+     BEGIN
+       UPDATE public.bookings
+         SET starts_at = p_starts_at, ends_at = v_ends, occupies_until = v_occ, updated_at = now()
+         WHERE id = v_booking.id;
+     EXCEPTION
+       WHEN exclusion_violation THEN
+         RETURN jsonb_build_object('error', jsonb_build_object('code', 'slot_unavailable', 'message', 'That time was just taken. Please pick another slot.'));
+     END;
      RETURN jsonb_build_object('booking', public.booking_view_json(v_booking.id));
    END;
    $$`,
@@ -699,6 +784,35 @@ const statements = [
      FOR UPDATE TO authenticated
      USING (public.static_is_owner(id))
      WITH CHECK (public.static_is_owner(id))`,
+
+  // Owners may edit their profile, but suspension state is platform-staff
+  // only. RLS alone allows any column update, so the trigger closes that hole
+  // for end-user JWTs while leaving server connections untouched.
+  `CREATE OR REPLACE FUNCTION public.guard_shop_status()
+   RETURNS trigger
+   LANGUAGE plpgsql SECURITY DEFINER
+   SET search_path = public, pg_temp
+   AS $$
+   BEGIN
+     IF auth.uid() IS NULL OR public.static_is_admin() THEN
+       RETURN NEW;
+     END IF;
+     IF NEW.status IS DISTINCT FROM OLD.status
+        OR NEW.suspended_at IS DISTINCT FROM OLD.suspended_at
+        OR NEW.suspended_reason IS DISTINCT FROM OLD.suspended_reason THEN
+       RAISE EXCEPTION 'Only platform admins can change shop status.'
+         USING ERRCODE = '42501';
+     END IF;
+     RETURN NEW;
+   END;
+   $$`,
+
+  `DROP TRIGGER IF EXISTS shops_guard_status ON public.shops;
+   CREATE TRIGGER shops_guard_status
+     BEFORE UPDATE ON public.shops
+     FOR EACH ROW EXECUTE FUNCTION public.guard_shop_status()`,
+
+  `REVOKE ALL ON FUNCTION public.guard_shop_status() FROM PUBLIC, anon, authenticated`,
 
   `DROP POLICY IF EXISTS admin_all_shop_settings ON public.shop_settings;
    CREATE POLICY admin_all_shop_settings ON public.shop_settings
@@ -859,6 +973,54 @@ const statements = [
      USING (staff_id = public.static_staff_id(shop_id))
      WITH CHECK (staff_id = public.static_staff_id(shop_id))`,
 
+  // RLS cannot restrict columns. Staff move bookings through
+  // shop_update_booking_status (SECURITY DEFINER), so direct staff edits are
+  // limited here to status/cancellation fields; prices, times and customer
+  // details stay immutable for them.
+  `CREATE OR REPLACE FUNCTION public.guard_booking_staff_update()
+   RETURNS trigger
+   LANGUAGE plpgsql
+   SET search_path = public, pg_temp
+   AS $$
+   BEGIN
+     -- Direct PostgREST writes run as the authenticated role. SECURITY
+     -- DEFINER RPCs (customer token flows) run as their owner and already
+     -- validate their own inputs.
+     IF current_user IS DISTINCT FROM 'authenticated'::name
+        OR auth.uid() IS NULL
+        OR public.static_is_admin()
+        OR public.static_is_owner(OLD.shop_id) THEN
+       RETURN NEW;
+     END IF;
+     IF (NEW.shop_id, NEW.reference, NEW.queue_token, NEW.staff_id,
+         NEW.service_id, NEW.customer_id, NEW.customer_name, NEW.starts_at,
+         NEW.ends_at, NEW.occupies_until, NEW.source, NEW.service_name,
+         NEW.duration_minutes, NEW.service_price_cents,
+         NEW.appointment_fee_cents, NEW.total_cents, NEW.customer_note,
+         NEW.internal_note, NEW.manage_token_hash, NEW.idempotency_key,
+         NEW.created_by_user_id, NEW.created_at)
+        IS DISTINCT FROM
+        (OLD.shop_id, OLD.reference, OLD.queue_token, OLD.staff_id,
+         OLD.service_id, OLD.customer_id, OLD.customer_name, OLD.starts_at,
+         OLD.ends_at, OLD.occupies_until, OLD.source, OLD.service_name,
+         OLD.duration_minutes, OLD.service_price_cents,
+         OLD.appointment_fee_cents, OLD.total_cents, OLD.customer_note,
+         OLD.internal_note, OLD.manage_token_hash, OLD.idempotency_key,
+         OLD.created_by_user_id, OLD.created_at) THEN
+       RAISE EXCEPTION 'Staff can only update the status of their own bookings.'
+         USING ERRCODE = '42501';
+     END IF;
+     RETURN NEW;
+   END;
+   $$`,
+
+  `DROP TRIGGER IF EXISTS bookings_guard_staff_update ON public.bookings;
+   CREATE TRIGGER bookings_guard_staff_update
+     BEFORE UPDATE ON public.bookings
+     FOR EACH ROW EXECUTE FUNCTION public.guard_booking_staff_update()`,
+
+  `REVOKE ALL ON FUNCTION public.guard_booking_staff_update() FROM PUBLIC, anon, authenticated`,
+
   `DROP POLICY IF EXISTS member_read_customers ON public.customers;
    CREATE POLICY member_read_customers ON public.customers
      FOR SELECT TO authenticated
@@ -1008,6 +1170,7 @@ const statements = [
      v_settings public.shop_settings;
      v_service public.services;
      v_member public.shop_members;
+     v_start timestamptz;
      v_ends timestamptz;
      v_occ timestamptz;
      v_customer_id uuid;
@@ -1015,6 +1178,9 @@ const statements = [
      v_status public.booking_status;
      v_fee int;
      v_ref text;
+     v_kind text;
+     v_token_number int;
+     v_token text;
      v_booking public.bookings;
      v_attempt int := 0;
      v_alphabet constant text := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -1059,7 +1225,16 @@ const statements = [
          'code', 'validation_error', 'message', 'Enter the customer name.'));
      END IF;
 
-     v_ends := p_starts_at + make_interval(mins => v_service.duration_minutes);
+     /* Walk-ins queue on arrival and never reserve a future slot. The server
+      * clock owns their start time so ordering cannot be spoofed by the app. */
+     IF p_now AND NOT COALESCE(v_settings.allow_walk_ins, true) THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'walk_ins_disabled',
+         'message', 'Walk-ins are turned off for this shop. Book an appointment instead.'));
+     END IF;
+     v_start := CASE WHEN p_now THEN now() ELSE p_starts_at END;
+
+     v_ends := v_start + make_interval(mins => v_service.duration_minutes);
      v_occ := v_ends + make_interval(mins => v_settings.buffer_minutes);
      v_phone := NULLIF(btrim(COALESCE(p_customer_phone, '')), '');
      IF v_phone IS NULL THEN
@@ -1067,7 +1242,7 @@ const statements = [
      END IF;
 
      INSERT INTO public.customers (shop_id, full_name, phone_e164, last_booking_at)
-     VALUES (p_shop_id, btrim(p_customer_name), v_phone, p_starts_at)
+     VALUES (p_shop_id, btrim(p_customer_name), v_phone, v_start)
      ON CONFLICT (shop_id, phone_e164)
      DO UPDATE SET full_name = EXCLUDED.full_name,
                    last_booking_at = EXCLUDED.last_booking_at
@@ -1076,6 +1251,14 @@ const statements = [
      v_fee := COALESCE(v_service.appointment_fee_cents, v_settings.appointment_fee_cents);
      v_status := CASE WHEN p_now THEN 'arrived'::public.booking_status
                       ELSE 'confirmed'::public.booking_status END;
+     v_kind := CASE WHEN p_now THEN 'walkin' ELSE 'appointment' END;
+
+     INSERT INTO public.shop_queue_counters AS c (shop_id, day, kind, last_number)
+     VALUES (p_shop_id, (v_start AT TIME ZONE v_shop.timezone)::date, v_kind, 1)
+     ON CONFLICT (shop_id, day, kind)
+     DO UPDATE SET last_number = c.last_number + 1
+     RETURNING last_number INTO v_token_number;
+     v_token := (CASE WHEN p_now THEN 'W-' ELSE 'A-' END) || lpad(v_token_number::text, 3, '0');
 
      LOOP
        v_attempt := v_attempt + 1;
@@ -1087,15 +1270,16 @@ const statements = [
                        || substr(v_alphabet, 1 + floor(random() * 32)::int, 1);
        BEGIN
          INSERT INTO public.bookings (
-           shop_id, reference, staff_id, service_id, customer_id,
+           shop_id, reference, queue_token, staff_id, service_id, customer_id,
            customer_name, customer_phone_e164, starts_at, ends_at, occupies_until,
            status, source, service_name, duration_minutes,
            service_price_cents, appointment_fee_cents, total_cents,
            customer_note, created_by_user_id
          ) VALUES (
-           p_shop_id, v_ref, p_staff_id, v_service.id, v_customer_id,
-           btrim(p_customer_name), v_phone, p_starts_at, v_ends, v_occ,
-           v_status, 'walk_in', v_service.name, v_service.duration_minutes,
+           p_shop_id, v_ref, v_token, p_staff_id, v_service.id, v_customer_id,
+           btrim(p_customer_name), v_phone, v_start, v_ends, v_occ,
+           v_status, (CASE WHEN p_now THEN 'walk_in' ELSE 'manual' END)::public.booking_source,
+           v_service.name, v_service.duration_minutes,
            v_service.price_cents, v_fee, v_service.price_cents + v_fee,
            NULLIF(btrim(COALESCE(p_note, '')), ''), auth.uid()
          ) RETURNING * INTO v_booking;
@@ -1105,7 +1289,7 @@ const statements = [
            changed_by_kind, changed_by_user_id, note
          ) VALUES (
            p_shop_id, v_booking.id, NULL, v_status, 'shop_user', auth.uid(),
-           CASE WHEN p_now THEN 'Walk-in started now' ELSE 'Walk-in added at the shop' END
+           CASE WHEN p_now THEN 'Walk-in joined the queue' ELSE 'Appointment added at the shop' END
          );
 
          RETURN jsonb_build_object(
@@ -1213,6 +1397,39 @@ const statements = [
    GRANT EXECUTE ON FUNCTION public.cancel_booking_by_token(text, text) TO anon, authenticated;
    GRANT EXECUTE ON FUNCTION public.reschedule_booking_by_token(text, timestamptz) TO anon, authenticated;
    GRANT EXECUTE ON FUNCTION public.lookup_public_booking(text, text, text, text) TO anon, authenticated;`,
+
+  /* ---------------------------------------------------------------- */
+  /* Shop photos: public bucket, written only by platform admins       */
+  /* ---------------------------------------------------------------- */
+  `INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+   VALUES (
+     'shop-photos', 'shop-photos', true, 5242880,
+     ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/avif']
+   )
+   ON CONFLICT (id) DO UPDATE
+     SET public = EXCLUDED.public,
+         file_size_limit = EXCLUDED.file_size_limit,
+         allowed_mime_types = EXCLUDED.allowed_mime_types`,
+
+  `DROP POLICY IF EXISTS shop_photos_public_read ON storage.objects;
+   CREATE POLICY shop_photos_public_read ON storage.objects
+     FOR SELECT USING (bucket_id = 'shop-photos')`,
+
+  `DROP POLICY IF EXISTS shop_photos_admin_insert ON storage.objects;
+   CREATE POLICY shop_photos_admin_insert ON storage.objects
+     FOR INSERT TO authenticated
+     WITH CHECK (bucket_id = 'shop-photos' AND public.static_is_admin())`,
+
+  `DROP POLICY IF EXISTS shop_photos_admin_update ON storage.objects;
+   CREATE POLICY shop_photos_admin_update ON storage.objects
+     FOR UPDATE TO authenticated
+     USING (bucket_id = 'shop-photos' AND public.static_is_admin())
+     WITH CHECK (bucket_id = 'shop-photos' AND public.static_is_admin())`,
+
+  `DROP POLICY IF EXISTS shop_photos_admin_delete ON storage.objects;
+   CREATE POLICY shop_photos_admin_delete ON storage.objects
+     FOR DELETE TO authenticated
+     USING (bucket_id = 'shop-photos' AND public.static_is_admin())`,
 
   // PostgREST caches the schema; this asks it to pick up the new functions.
   `NOTIFY pgrst, 'reload schema'`,

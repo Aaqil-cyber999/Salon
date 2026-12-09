@@ -147,6 +147,7 @@ export const shopSettings = pgTable(
     maxActiveBookingsPerPhone: integer("max_active_bookings_per_phone")
       .default(2)
       .notNull(),
+    allowWalkIns: boolean("allow_walk_ins").default(true).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -423,6 +424,8 @@ export const bookings = pgTable(
       .notNull()
       .references(() => shops.id, { onDelete: "cascade" }),
     reference: text("reference").notNull(),
+    /** Queue ticket shown to staff: W-001 for walk-ins, A-001 for appointments. */
+    queueToken: text("queue_token"),
     staffId: uuid("staff_id").notNull(),
     serviceId: uuid("service_id").notNull(),
     customerId: uuid("customer_id").notNull(),

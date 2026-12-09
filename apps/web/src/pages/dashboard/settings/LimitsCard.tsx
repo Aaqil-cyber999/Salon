@@ -1,4 +1,4 @@
-import { Card, Field, Input } from "../../../components/ui";
+import { Card, Field, Input, Toggle } from "../../../components/ui";
 import type { SettingsDraft } from "./draft";
 
 export function LimitsCard({
@@ -10,7 +10,7 @@ export function LimitsCard({
 }) {
   return (
     <Card className="p-5">
-      <h2 className="text-sm font-semibold text-ink-900">Limits</h2>
+      <h2 className="text-sm font-semibold text-ink-900">Limits & walk-ins</h2>
       <div className="mt-3">
         <Field
           label="Active bookings per phone"
@@ -26,6 +26,14 @@ export function LimitsCard({
             }
           />
         </Field>
+      </div>
+      <div className="mt-3 border-t border-ink-100 pt-3">
+        <Toggle
+          checked={draft.allowWalkIns}
+          onChange={(value) => update({ allowWalkIns: value })}
+          label="Accept walk-ins"
+          description="Customers without a booking can join today's queue and get a W-### ticket."
+        />
       </div>
     </Card>
   );

@@ -3,14 +3,22 @@ import { Link } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { ShopMark } from "../../../components/brand";
+import { FavoriteButton } from "../../../components/favorite-button";
 import { Card, ErrorState, Skeleton } from "../../../components/ui";
-import { ChevronRightIcon, MapPinIcon } from "../../../components/icons";
+import {
+  ChevronRightIcon,
+  HeartIcon,
+  MapPinIcon,
+  XIcon,
+} from "../../../components/icons";
+import { useFavoriteShops } from "../../../lib/favorites";
 import { publicApi } from "../../../lib/public-api";
 import type { ShopDirectoryResponse } from "../../../types";
 
 export function ShopDirectory({ search }: { search: string }) {
   const deferredSearch = useDeferredValue(search);
   const query = deferredSearch.trim();
+  const favourites = useFavoriteShops();
 
   const directory = useQuery({
     queryKey: ["public-shop-directory", query],
@@ -20,6 +28,7 @@ export function ShopDirectory({ search }: { search: string }) {
   });
 
   const count = directory.data?.shops.length;
+  const showFavourites = !query && favourites.shops.length > 0;
 
   return (
     <section id="shops" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:py-16">
@@ -38,6 +47,44 @@ export function ShopDirectory({ search }: { search: string }) {
           </p>
         ) : null}
       </div>
+
+      {showFavourites ? (
+        <div className="mt-5 rounded-2xl border border-ink-100 bg-cream/60 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-ink-500">
+              <HeartIcon size={13} className="text-danger-500" fill="currentColor" />
+              Your favourites
+            </span>
+            {favourites.shops.map((shop) => (
+              <span
+                key={shop.slug}
+                className="inline-flex items-center gap-1 rounded-full border border-ink-200 bg-paper py-1 pl-3 pr-1 text-xs font-medium text-ink-700"
+              >
+                <Link to={`/shop/${shop.slug}`} className="hover:text-brand-700">
+                  {shop.name}
+                </Link>
+                <button
+                  type="button"
+                  aria-label={`Remove ${shop.name} from favourites`}
+                  onClick={() =>
+                    favourites.toggle({
+                      id: shop.id,
+                      slug: shop.slug,
+                      name: shop.name,
+                    })
+                  }
+                  className="flex h-5 w-5 items-center justify-center rounded-full text-ink-400 transition hover:bg-ink-100 hover:text-ink-700"
+                >
+                  <XIcon size={11} />
+                </button>
+              </span>
+            ))}
+            <span className="text-[11px] text-ink-400">
+              Saved on this device
+            </span>
+          </div>
+        </div>
+      ) : null}
 
       <DirectoryBody state={directory} hasSearch={Boolean(query)} />
     </section>
@@ -96,10 +143,14 @@ function DirectoryBody({
     <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {state.data.shops.map((shop) => (
         <Link key={shop.id} to={`/shop/${shop.slug}`} className="group">
-          <Card className="flex h-full flex-col gap-4 p-5 transition group-hover:-translate-y-0.5 group-hover:border-brand-200 group-hover:shadow-lift">
+          <Card className="relative flex h-full flex-col gap-4 p-5 transition group-hover:-translate-y-0.5 group-hover:border-brand-200 group-hover:shadow-lift">
+            <FavoriteButton
+              shop={{ id: shop.id, slug: shop.slug, name: shop.name }}
+              className="absolute right-3 top-3"
+            />
             <div className="flex items-start gap-3">
               <ShopMark name={shop.name} logoUrl={shop.logoUrl} size={52} />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 pr-9">
                 <h3 className="font-semibold text-ink-950">{shop.name}</h3>
                 <p className="mt-1 flex items-start gap-1 text-xs text-ink-500">
                   <MapPinIcon size={13} className="mt-0.5 shrink-0" />

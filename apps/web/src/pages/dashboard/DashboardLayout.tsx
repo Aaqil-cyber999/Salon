@@ -7,6 +7,11 @@ import { prefetchShopDashboard, useShopHome } from "../../lib/dashboard";
 import { accentVars } from "../../lib/theme";
 import { cn } from "../../lib/cn";
 import { Logo, ShopMark } from "../../components/brand";
+import { ThemeToggle } from "../../components/theme-toggle";
+import {
+  AddBookingChooserProvider,
+  useAddChooser,
+} from "../../components/add-booking-chooser";
 import { PendingApproval } from "./PendingApproval";
 import { Badge, Select, Skeleton } from "../../components/ui";
 import {
@@ -36,7 +41,16 @@ const sideNav = [
 ];
 
 export default function DashboardLayout() {
+  return (
+    <AddBookingChooserProvider>
+      <DashboardShell />
+    </AddBookingChooserProvider>
+  );
+}
+
+function DashboardShell() {
   const { active, memberships, isLoading, setShopId } = useActiveShop();
+  const { open: openAddChooser } = useAddChooser();
   const { user } = useAuth();
   const shopPending = active?.shopStatus === "pending";
   /* Pending shops cannot read shop data, so skip the request entirely. */
@@ -102,7 +116,10 @@ export default function DashboardLayout() {
     <div style={style} className="min-h-screen">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-ink-100 bg-paper/80 px-4 py-5 backdrop-blur lg:flex">
-        <Logo />
+        <div className="flex items-center justify-between">
+          <Logo />
+          <ThemeToggle />
+        </div>
 
         <div className="mt-6 rounded-2xl border border-ink-100 bg-paper p-3">
           <div className="flex items-center gap-2.5">
@@ -196,7 +213,8 @@ export default function DashboardLayout() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
+            <ThemeToggle />
             {memberships.length > 1 ? (
               <Select
                 aria-label="Switch shop"
@@ -229,36 +247,46 @@ export default function DashboardLayout() {
       {/* Mobile bottom nav */}
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-ink-100 bg-paper/95 px-2 pt-1.5 backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-lg items-center justify-around">
-          {primaryNav.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                cn(
-                  "flex min-w-[58px] flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[10px] font-medium transition",
-                  isActive ? "text-brand-700" : "text-ink-400",
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <span
-                    className={cn(
-                      "flex h-9 w-9 items-center justify-center rounded-xl transition",
-                      item.to === "/dashboard/add"
-                        ? "accent-bg -mt-4 shadow-lift ring-4 ring-cream"
-                        : isActive
-                          ? "bg-brand-50 text-brand-700"
-                          : "text-ink-400",
-                    )}
-                  >
-                    <item.icon size={item.to === "/dashboard/add" ? 22 : 19} />
-                  </span>
-                  <span>{item.label}</span>
-                </>
-              )}
-            </NavLink>
-          ))}
+          {primaryNav.map((item) =>
+            item.to === "/dashboard/add" ? (
+              <button
+                key={item.to}
+                type="button"
+                onClick={openAddChooser}
+                className="flex min-w-[58px] flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[10px] font-medium text-ink-400"
+              >
+                <span className="accent-bg -mt-4 flex h-9 w-9 items-center justify-center rounded-xl shadow-lift ring-4 ring-cream">
+                  <item.icon size={22} />
+                </span>
+                <span>{item.label}</span>
+              </button>
+            ) : (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  cn(
+                    "flex min-w-[58px] flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[10px] font-medium transition",
+                    isActive ? "text-brand-700" : "text-ink-400",
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span
+                      className={cn(
+                        "flex h-9 w-9 items-center justify-center rounded-xl transition",
+                        isActive ? "bg-brand-50 text-brand-700" : "text-ink-400",
+                      )}
+                    >
+                      <item.icon size={19} />
+                    </span>
+                    <span>{item.label}</span>
+                  </>
+                )}
+              </NavLink>
+            ),
+          )}
         </div>
       </nav>
     </div>

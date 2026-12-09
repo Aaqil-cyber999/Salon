@@ -16,6 +16,7 @@ import {
 } from "../../components/icons";
 import { BookingRulesCard } from "./shop-detail/BookingRulesCard";
 import { ShopDetailsCard } from "./shop-detail/ShopDetailsCard";
+import { ShopPhotoCard } from "./shop-detail/ShopPhotoCard";
 import { ShopStats } from "./shop-detail/ShopStats";
 import { StatusSheet } from "./shop-detail/StatusSheet";
 import { useAdminShopStatus } from "./shop-detail/useAdminShopStatus";
@@ -123,9 +124,11 @@ export default function AdminShopDetailPage() {
       <ShopStats record={record} shop={shop} />
 
       <div className="grid gap-4 lg:grid-cols-2">
+        <ShopPhotoCard shop={shop} />
         <ShopDetailsCard record={record} shop={shop} address={address} />
-        <BookingRulesCard shopId={shop.id} settings={record.settings} />
       </div>
+
+      <BookingRulesCard shopId={shop.id} settings={record.settings} />
 
       <p className="text-center text-[11px] text-ink-400">
         Shop data is protected by Row Level Security, and every admin action is

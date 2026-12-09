@@ -21,7 +21,7 @@ export function ShopHero({
   const address = [shop.addressLine, shop.city].filter(Boolean).join(", ");
 
   return (
-    <section className="relative mt-5 overflow-hidden rounded-3xl bg-ink-950 p-6 text-paper shadow-lift sm:p-9">
+    <section className="theme-light relative mt-5 overflow-hidden rounded-3xl bg-ink-950 p-6 text-paper shadow-lift sm:p-9">
       <div
         className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full opacity-30 blur-3xl"
         style={{ background: "var(--accent)" }}

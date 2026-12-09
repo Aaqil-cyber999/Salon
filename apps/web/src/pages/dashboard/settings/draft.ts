@@ -15,6 +15,7 @@ export type SettingsDraft = {
   allowCustomerReschedule: boolean;
   rescheduleCutoffMinutes: string;
   maxActiveBookingsPerPhone: string;
+  allowWalkIns: boolean;
 };
 
 export const emptySettingsDraft: SettingsDraft = {
@@ -31,6 +32,7 @@ export const emptySettingsDraft: SettingsDraft = {
   allowCustomerReschedule: true,
   rescheduleCutoffMinutes: "120",
   maxActiveBookingsPerPhone: "2",
+  allowWalkIns: true,
 };
 
 export function draftFromSettings(settings: SettingsRecord): SettingsDraft {
@@ -48,6 +50,7 @@ export function draftFromSettings(settings: SettingsRecord): SettingsDraft {
     allowCustomerReschedule: settings.allowCustomerReschedule,
     rescheduleCutoffMinutes: String(settings.rescheduleCutoffMinutes),
     maxActiveBookingsPerPhone: String(settings.maxActiveBookingsPerPhone),
+    allowWalkIns: settings.allowWalkIns,
   };
 }
 
@@ -78,5 +81,6 @@ export function settingsPayload(draft: SettingsDraft) {
     feePolicyText: draft.feePolicyText.trim() || null,
     allowCustomerCancel: draft.allowCustomerCancel,
     allowCustomerReschedule: draft.allowCustomerReschedule,
+    allowWalkIns: draft.allowWalkIns,
   };
 }

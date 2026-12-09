@@ -20,6 +20,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspace @barberbook/api",
     "test:watch": "npm run test:watch --workspace @barberbook/api",
+    "test:load": "k6 run tests/load/public-browse.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx packages/db/src/seed.ts",

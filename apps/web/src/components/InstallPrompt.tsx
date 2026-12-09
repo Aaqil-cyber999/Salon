@@ -61,7 +61,7 @@ export function InstallPrompt() {
 
   return (
     <div className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md">
-      <div className="flex items-start gap-3 rounded-2xl bg-ink-950 p-3.5 text-paper shadow-xl shadow-ink-950/25">
+      <div className="theme-dark flex items-start gap-3 rounded-2xl bg-ink-950 p-3.5 text-paper shadow-xl shadow-ink-950/25">
         <img
           src="/pwa-192x192.png"
           alt=""
@@ -78,7 +78,7 @@ export function InstallPrompt() {
                 <button
                   type="button"
                   onClick={() => void install()}
-                  className="h-8 rounded-lg bg-paper px-3 text-xs font-semibold text-ink-950 transition hover:bg-white"
+                  className="h-8 rounded-lg bg-paper px-3 text-xs font-semibold text-ink-950 transition hover:bg-ink-50"
                 >
                   Install
                 </button>

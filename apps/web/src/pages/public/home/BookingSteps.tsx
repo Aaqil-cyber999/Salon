@@ -24,7 +24,10 @@ const steps = [
 
 export function BookingSteps() {
   return (
-    <section className="border-b border-ink-100 bg-paper/60">
+    <section
+      id="how-it-works"
+      className="border-b border-ink-100 bg-paper/60 scroll-mt-20"
+    >
       <div className="mx-auto max-w-6xl px-4 py-4 sm:py-6">
         {/* Mobile: one continuously running line of steps. */}
         <div className="relative overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)] motion-reduce:overflow-x-auto sm:hidden">
@@ -38,7 +41,7 @@ export function BookingSteps() {
         <ol className="hidden gap-3 sm:grid sm:grid-cols-3">
           {steps.map((step, index) => (
             <li key={step.title} className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ink-950 text-gold-400">
+              <span className="theme-light flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ink-950 text-gold-400">
                 {step.icon}
               </span>
               <div>
@@ -64,7 +67,7 @@ function TickerGroup({ duplicate = false }: { duplicate?: boolean }) {
     >
       {steps.map((step, index) => (
         <li key={step.title} className="flex items-center gap-2">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink-950 text-gold-400">
+          <span className="theme-light flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink-950 text-gold-400">
             {step.icon}
           </span>
           <span className="whitespace-nowrap text-sm font-medium text-ink-800">

@@ -127,6 +127,7 @@ export function toBookingView(
   return {
     id: booking.id,
     reference: booking.reference,
+    queueToken: booking.queueToken ?? null,
     status: booking.status,
     source: booking.source,
     startsAt: booking.startsAt.toISOString(),

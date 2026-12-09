@@ -4,12 +4,15 @@ import { Button } from "../../../components/ui";
 import {
   CalendarIcon,
   CheckIcon,
+  ChevronRightIcon,
   ClockIcon,
+  HeartIcon,
   MapPinIcon,
   ScissorsIcon,
   SearchIcon,
   SparkleIcon,
 } from "../../../components/icons";
+import { useFavoriteShops } from "../../../lib/favorites";
 
 const slots = ["8:00", "8:45", "9:30", "10:15", "11:00", "11:45"];
 
@@ -22,6 +25,14 @@ export function HeroSection({
   search: string;
   onSearch: (value: string) => void;
 }) {
+  const { shops: favourites } = useFavoriteShops();
+  const favouriteNames = favourites.slice(0, 2).map((shop) => shop.name);
+  const placeholder = favouriteNames.length
+    ? `Your favourites: ${favouriteNames.join(" · ")}${
+        favourites.length > 2 ? ` +${favourites.length - 2}` : ""
+      }`
+    : "Search a shop or city";
+
   function showShops(event: FormEvent) {
     event.preventDefault();
     document
@@ -30,7 +41,7 @@ export function HeroSection({
   }
 
   return (
-    <section className="relative overflow-hidden bg-ink-950 text-paper">
+    <section className="theme-light relative overflow-hidden bg-ink-950 text-paper">
       <div className="pointer-events-none absolute -left-32 top-0 h-80 w-80 rounded-full bg-brand-500/25 blur-3xl" />
       <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-gold-400/20 blur-3xl" />
       <div
@@ -71,7 +82,7 @@ export function HeroSection({
                 type="text"
                 value={search}
                 onChange={(event) => onSearch(event.target.value)}
-                placeholder="Search a shop or city"
+                placeholder={placeholder}
                 autoComplete="off"
                 aria-label="Search shops by name or city"
                 className="h-11 w-full rounded-xl bg-transparent pl-10 pr-3 text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none"
@@ -90,6 +101,34 @@ export function HeroSection({
               </span>
             ))}
           </div>
+
+          {favourites.length > 0 ? (
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-medium text-paper/60">
+                <HeartIcon
+                  size={13}
+                  className="text-danger-500"
+                  fill="currentColor"
+                />
+                Your favourites
+              </span>
+              {favourites.slice(0, 3).map((shop) => (
+                <Link
+                  key={shop.slug}
+                  to={`/shop/${shop.slug}`}
+                  className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] py-1 pl-3 pr-2 font-medium text-paper/85 transition hover:bg-white/[0.12] hover:text-paper"
+                >
+                  {shop.name}
+                  <ChevronRightIcon size={12} className="text-paper/50" />
+                </Link>
+              ))}
+              {favourites.length > 3 ? (
+                <span className="text-paper/50">
+                  +{favourites.length - 3} more
+                </span>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         <HeroPreview />

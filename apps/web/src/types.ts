@@ -67,6 +67,7 @@ export type SettingsRecord = {
   allowCustomerReschedule: boolean;
   rescheduleCutoffMinutes: number;
   maxActiveBookingsPerPhone: number;
+  allowWalkIns: boolean;
   updatedAt: string;
 };
 

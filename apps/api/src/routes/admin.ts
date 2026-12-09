@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import {
   adminShopCreateSchema,
+  adminShopPhotoSchema,
   adminShopStatusSchema,
   adminShopsQuerySchema,
   shopSettingsUpdateSchema,
@@ -20,7 +21,7 @@ import {
   type AdminShopSummary,
 } from "../repos/admin";
 import type { Shop } from "@barberbook/db";
-import { updateShopSettings } from "../repos/shop";
+import { updateShopProfile, updateShopSettings } from "../repos/shop";
 
 const adminRoutes = new Hono<AppContext>();
 
@@ -88,6 +89,16 @@ adminRoutes.patch("/shops/:id/settings", async (c) => {
   await getAdminShop(db, id);
   const settings = await updateShopSettings(db, id, input);
   return c.json({ settings });
+});
+
+/** The uploaded file lives in Supabase Storage; this stores its public URL. */
+adminRoutes.patch("/shops/:id/photo", async (c) => {
+  const { id } = parseParams(c, idParamSchema);
+  const input = await parseJson(c, adminShopPhotoSchema);
+  const db = c.get("db").db;
+  await getAdminShop(db, id);
+  const shop = await updateShopProfile(db, id, { logoUrl: input.logoUrl });
+  return c.json({ shop: serializeShop(shop) });
 });
 
 adminRoutes.get("/stats", async (c) => {

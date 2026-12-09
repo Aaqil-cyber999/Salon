@@ -60,7 +60,7 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-ink-950">
+    <div className="theme-light min-h-screen bg-ink-950">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
         <Logo />
         <Link

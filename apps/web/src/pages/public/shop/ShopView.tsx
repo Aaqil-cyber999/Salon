@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import type { PublicShop } from "@barberbook/shared";
 import { Logo } from "../../../components/brand";
+import { FavoriteButton } from "../../../components/favorite-button";
 import { accentVars } from "../../../lib/theme";
 import { BookingPanel } from "./BookingPanel";
 import { MobileBookingBar } from "./MobileBookingBar";
@@ -18,12 +19,17 @@ export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
       <header className="border-b border-ink-100 bg-paper/80 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
           <Logo to="/" />
-          <Link
-            to="/find-booking"
-            className="text-sm font-medium text-ink-600 hover:text-ink-950"
-          >
-            Find my booking
-          </Link>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <Link
+              to="/find-booking"
+              className="text-xs font-medium text-ink-600 hover:text-ink-950 sm:text-sm"
+            >
+              Find my booking
+            </Link>
+            <FavoriteButton
+              shop={{ id: shop.id, slug: shop.slug, name: shop.name }}
+            />
+          </div>
         </div>
       </header>
 

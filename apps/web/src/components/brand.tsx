@@ -16,7 +16,7 @@ export function Logo({
       <span
         className={cn(
           "flex h-9 w-9 items-center justify-center rounded-xl",
-          dark ? "bg-paper text-ink-950" : "bg-ink-950 text-gold-400",
+          dark ? "bg-paper text-ink-950" : "theme-dark bg-ink-950 text-gold-400",
         )}
       >
         <ScissorsIcon size={19} />

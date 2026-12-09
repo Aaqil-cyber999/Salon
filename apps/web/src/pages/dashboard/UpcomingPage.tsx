@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import type { BookingStatus, BookingView } from "@barberbook/shared";
 import { useActiveShopId } from "../../lib/shop";
 import { useBookings, useShopHome, useStaff } from "../../lib/dashboard";
@@ -7,6 +6,7 @@ import { useBookingStatus } from "../../lib/booking-actions";
 import { addDays, localDateOf, relativeDay } from "../../lib/format";
 import { cn } from "../../lib/cn";
 import { BookingCard, BookingSheet } from "../../components/booking-sheet";
+import { useAddChooser } from "../../components/add-booking-chooser";
 import {
   Button,
   EmptyState,
@@ -39,6 +39,7 @@ export default function UpcomingPage() {
   const home = useShopHome(shopId);
   const staff = useStaff(shopId);
   const statusMutation = useBookingStatus(shopId);
+  const { open: openAddChooser } = useAddChooser();
   const [days, setDays] = useState("14");
   const [status, setStatus] = useState<"" | BookingStatus>("");
   const [staffFilter, setStaffFilter] = useState("");
@@ -75,11 +76,9 @@ export default function UpcomingPage() {
         title="Upcoming"
         description="Everything on the books, day by day."
         action={
-          <Link to="/dashboard/add">
-            <Button variant="accent" size="sm">
-              <PlusIcon size={16} /> Add
-            </Button>
-          </Link>
+          <Button variant="accent" size="sm" onClick={openAddChooser}>
+            <PlusIcon size={16} /> Add
+          </Button>
         }
       />
 

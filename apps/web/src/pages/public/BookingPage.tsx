@@ -23,10 +23,8 @@ import {
   CalendarIcon,
   CheckIcon,
   ShareIcon,
-  XIcon,
 } from "../../components/icons";
 import { BookingSummaryCard } from "./booking/BookingSummaryCard";
-import { CancelSheet } from "./booking/CancelSheet";
 import { PublicShell } from "./booking/PublicShell";
 import { RescheduleSheet } from "./booking/RescheduleSheet";
 import { downloadIcs } from "./booking/download-ics";
@@ -36,8 +34,7 @@ export default function BookingPage() {
   const location = useLocation();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [panel, setPanel] = useState<"cancel" | "reschedule" | null>(null);
-  const [cancelReason, setCancelReason] = useState("");
+  const [panel, setPanel] = useState<"reschedule" | null>(null);
   const [date, setDate] = useState("");
   const [slot, setSlot] = useState<string | null>(null);
   const dates = useMemo(() => upcomingDates(14), []);
@@ -110,25 +107,6 @@ export default function BookingPage() {
     placeholderData: (previous) => previous,
   });
 
-  const cancel = useMutation({
-    mutationFn: () =>
-      publicApi.cancelBooking(token, cancelReason || undefined),
-    onSuccess: (response) => {
-      queryClient.setQueryData(["public-booking", token], response);
-      setPanel(null);
-      setCancelReason("");
-      toast.push({ tone: "success", title: "Booking cancelled." });
-    },
-    onError: (error) => {
-      toast.push({
-        tone: "error",
-        title: "Could not cancel online",
-        description:
-          error instanceof ApiError ? error.message : "Please call the shop.",
-      });
-    },
-  });
-
   const reschedule = useMutation({
     mutationFn: () => {
       if (!slot) throw new Error("Pick a new time first.");
@@ -195,7 +173,6 @@ export default function BookingPage() {
 
   const { shop } = booking;
   const shareMessage = `My BarberBook appointment at ${shop.name}: ${booking.reference} on ${formatLongDate(booking.startsAt)} at ${formatTime(booking.startsAt)}. ${window.location.href}`;
-  const mutable = booking.canCancel || booking.canReschedule;
 
   return (
     <div style={accentVars(shop.accentColor)} className="min-h-screen pb-16">
@@ -230,9 +207,9 @@ export default function BookingPage() {
         <BookingSummaryCard booking={booking} timeZone={timeZone} />
 
         {booking.status === "pending" ? (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
             <p className="font-semibold">Waiting for the shop to confirm</p>
-            <p className="mt-0.5 text-amber-700">
+            <p className="mt-0.5 text-amber-700 dark:text-amber-200/80">
               This shop reviews requests. You will get a call or message if the
               time changes.
             </p>
@@ -253,46 +230,32 @@ export default function BookingPage() {
           </a>
         </div>
 
-        {mutable ? (
+        {booking.canReschedule ? (
           <Card className="p-4">
-            <p className="text-sm font-semibold text-ink-900">Need to change plans?</p>
-            <p className="mt-0.5 text-xs text-ink-500">
-              {booking.canCancel
-                ? `Free cancellation up to ${formatDuration(shop.cancelCutoffMinutes)} before.`
-                : "Online cancellation is closed for this booking."}{" "}
-              {booking.canReschedule
-                ? `Rescheduling closes ${formatDuration(shop.rescheduleCutoffMinutes)} before.`
-                : ""}
+            <p className="text-sm font-semibold text-ink-900">
+              Need a different time?
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {booking.canReschedule ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setSlot(null);
-                    setPanel("reschedule");
-                  }}
-                >
-                  Reschedule
-                </Button>
-              ) : null}
-              {booking.canCancel ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-danger-600 hover:bg-danger-50"
-                  onClick={() => setPanel("cancel")}
-                >
-                  <XIcon size={15} /> Cancel booking
-                </Button>
-              ) : null}
+            <p className="mt-0.5 text-xs text-ink-500">
+              Rescheduling closes{" "}
+              {formatDuration(shop.rescheduleCutoffMinutes)} before the
+              appointment.
+            </p>
+            <div className="mt-3">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setSlot(null);
+                  setPanel("reschedule");
+                }}
+              >
+                Reschedule
+              </Button>
             </div>
           </Card>
         ) : booking.status === "pending" || booking.status === "confirmed" ? (
           <p className="px-1 text-center text-xs text-ink-500">
-            Online changes are closed for this booking. Call the shop if you need
-            help.
+            Need to change something? Call the shop and they will sort it out.
           </p>
         ) : null}
 
@@ -301,17 +264,6 @@ export default function BookingPage() {
           and expires 30 days after your appointment.
         </p>
       </main>
-
-      <CancelSheet
-        open={panel === "cancel"}
-        booking={booking}
-        timeZone={timeZone}
-        reason={cancelReason}
-        onReasonChange={setCancelReason}
-        onClose={() => setPanel(null)}
-        onConfirm={() => cancel.mutate()}
-        loading={cancel.isPending}
-      />
 
       <RescheduleSheet
         open={panel === "reschedule"}

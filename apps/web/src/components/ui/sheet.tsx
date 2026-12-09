@@ -43,7 +43,7 @@ export function Sheet({
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
       <div
-        className="absolute inset-0 bg-ink-950/50 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-[#0d0c0a]/55 backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />

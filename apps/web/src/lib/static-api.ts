@@ -128,6 +128,7 @@ function mapSettings(row: AnyRow): SettingsRecord {
     allowCustomerReschedule: Boolean(row.allow_customer_reschedule),
     rescheduleCutoffMinutes: num(row.reschedule_cutoff_minutes),
     maxActiveBookingsPerPhone: num(row.max_active_bookings_per_phone),
+    allowWalkIns: row.allow_walk_ins === null ? true : Boolean(row.allow_walk_ins),
     updatedAt: mustIso(row.updated_at),
   };
 }
@@ -221,6 +222,7 @@ function mapBooking(
   return {
     id: row.id,
     reference: row.reference,
+    queueToken: row.queue_token ?? null,
     status: row.status as BookingStatus,
     source: row.source,
     startsAt: mustIso(row.starts_at),
@@ -493,6 +495,7 @@ function settingsValues(input: AnyRow): AnyRow {
     ["allowCustomerReschedule", "allow_customer_reschedule"],
     ["rescheduleCutoffMinutes", "reschedule_cutoff_minutes"],
     ["maxActiveBookingsPerPhone", "max_active_bookings_per_phone"],
+    ["allowWalkIns", "allow_walk_ins"],
   ];
   for (const [camel, snake] of mapping) {
     if (input[camel] !== undefined) values[snake] = input[camel];
@@ -1463,6 +1466,20 @@ async function adminRequest<T>(
       if (error) raise(error);
       if (!data) notFound();
       return { settings: mapSettings(data as AnyRow) } as T;
+    }
+    if (shopId && parts[3] === "photo" && method === "PATCH") {
+      const { data, error } = await client()
+        .from("shops")
+        .update({
+          logo_url: body?.logoUrl ?? null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", shopId)
+        .select("*")
+        .maybeSingle();
+      if (error) raise(error);
+      if (!data) notFound();
+      return { shop: mapShop(data as AnyRow) } as T;
     }
   }
 

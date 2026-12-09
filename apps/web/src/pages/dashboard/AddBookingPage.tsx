@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { normalizeSriLankanPhone } from "@barberbook/shared";
 import { useActiveShopId } from "../../lib/shop";
@@ -29,14 +29,22 @@ export default function AddBookingPage() {
   const home = useShopHome(shopId);
   const services = useServices(shopId);
   const staff = useStaff(shopId);
+  const [searchParams] = useSearchParams();
+  const mode =
+    searchParams.get("mode") === "appointment"
+      ? "appointment"
+      : searchParams.get("mode") === "walkin"
+        ? "walkin"
+        : null;
 
   const timeZone = home.data?.shop.timezone ?? "Asia/Colombo";
+  const walkInsAllowed = home.data?.settings.allowWalkIns ?? true;
   const isStaff = home.data?.membership.role === "staff";
   const ownStaffId = home.data?.membership.staffId ?? "";
 
   const [serviceId, setServiceId] = useState("");
   const [staffId, setStaffId] = useState("");
-  const [startNow, setStartNow] = useState(true);
+  const [startNow, setStartNow] = useState(mode !== "appointment");
   const [date, setDate] = useState(localDateOf(new Date(), timeZone));
   const [time, setTime] = useState(
     new Date().toLocaleTimeString("en-GB", {
@@ -59,6 +67,10 @@ export default function AddBookingPage() {
   useEffect(() => {
     if (isStaff && ownStaffId) setStaffId(ownStaffId);
   }, [isStaff, ownStaffId]);
+
+  useEffect(() => {
+    if (!walkInsAllowed && startNow) setStartNow(false);
+  }, [walkInsAllowed, startNow]);
 
   useEffect(() => {
     if (!serviceId && activeServices[0]) setServiceId(activeServices[0].id);
@@ -101,11 +113,14 @@ export default function AddBookingPage() {
         { auth: true },
       );
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
+      const token = result.booking.queueToken;
       toast.push({
         tone: "success",
-        title: "Added to the book.",
-        description: startNow ? "The customer is marked as arrived." : undefined,
+        title: token ? `${token} added` : "Added to the book.",
+        description: startNow
+          ? "Walk-in joined today's queue."
+          : "Appointment reserved.",
       });
       void queryClient.invalidateQueries({ queryKey: shopKeys.today(shopId) });
       void queryClient.invalidateQueries({ queryKey: ["shop", shopId, "bookings"] });
@@ -126,9 +141,20 @@ export default function AddBookingPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Add a booking"
-        description="Walk-ins, phone bookings and regulars at the counter."
+        title={startNow ? "Add a walk-in" : "Book an appointment"}
+        description={
+          startNow
+            ? "Serve now — they join today's queue and get a W-### ticket."
+            : "Reserve a future slot; they get an A-### ticket."
+        }
       />
+
+      {mode === "walkin" && !walkInsAllowed ? (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
+          Walk-ins are turned off for this shop, so this will be saved as an
+          appointment instead.
+        </div>
+      ) : null}
 
       {error ? <ErrorState message={error} /> : null}
 

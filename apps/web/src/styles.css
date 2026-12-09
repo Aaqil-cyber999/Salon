@@ -4,11 +4,90 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
+:root,
+.theme-light {
   color-scheme: light;
   --accent: #147a5f;
   --accent-contrast: #ffffff;
   --accent-soft: #eaf5f0;
+
+  /* Neutral ramp (light) */
+  --ink-50: 246 244 240;
+  --ink-100: 233 229 222;
+  --ink-200: 214 208 197;
+  --ink-300: 183 174 160;
+  --ink-400: 143 133 119;
+  --ink-500: 109 100 88;
+  --ink-600: 84 77 68;
+  --ink-700: 64 58 51;
+  --ink-800: 42 38 33;
+  --ink-900: 31 28 24;
+  --ink-950: 20 18 16;
+  --cream: 247 243 236;
+  --paper: 255 253 248;
+
+  --brand-50: 234 245 240;
+  --brand-100: 207 233 222;
+  --brand-200: 162 211 192;
+  --brand-300: 109 183 157;
+  --brand-400: 62 153 124;
+  --brand-500: 20 122 95;
+  --brand-600: 14 100 78;
+  --brand-700: 12 81 64;
+  --brand-800: 10 65 52;
+  --brand-900: 8 52 42;
+
+  --gold-400: 216 177 94;
+  --gold-500: 200 155 60;
+  --gold-600: 168 127 44;
+
+  --danger-50: 253 240 238;
+  --danger-100: 250 220 215;
+  --danger-500: 194 69 47;
+  --danger-600: 164 55 37;
+}
+
+/* Dark theme: the ink ramp flips so "ink-950" stays the strongest text and
+ * "ink-50" stays the faintest surface tint. Brand/gold/danger text shades
+ * are lightened because their light-mode values are too dark on dark paper.
+ * `.theme-dark` pins these values on sections that are always dark (heroes,
+ * dark cards) so they do not invert when the app switches theme. */
+.dark,
+.theme-dark {
+  color-scheme: dark;
+  --ink-50: 36 33 28;
+  --ink-100: 54 49 42;
+  --ink-200: 74 67 58;
+  --ink-300: 100 92 82;
+  --ink-400: 142 133 121;
+  --ink-500: 172 163 150;
+  --ink-600: 198 190 177;
+  --ink-700: 216 209 197;
+  --ink-800: 231 225 215;
+  --ink-900: 241 237 230;
+  --ink-950: 250 248 243;
+  --cream: 21 19 16;
+  --paper: 30 27 23;
+
+  --brand-50: 16 44 37;
+  --brand-100: 22 60 49;
+  --brand-200: 32 86 69;
+  --brand-300: 50 118 96;
+  --brand-400: 70 152 124;
+  --brand-500: 78 184 149;
+  --brand-600: 103 205 171;
+  --brand-700: 130 220 190;
+  --brand-800: 158 230 204;
+  --brand-900: 185 238 216;
+
+  --gold-400: 226 192 122;
+  --gold-500: 236 204 140;
+  --gold-600: 244 217 160;
+
+  --danger-50: 56 26 21;
+  --danger-100: 84 36 30;
+  --danger-500: 240 128 108;
+  --danger-600: 250 156 136;
 }
 
 html,
@@ -35,6 +114,19 @@ body {
   background: rgba(20, 122, 95, 0.2);
 }
 
+.dark body {
+  background-image: radial-gradient(
+      1200px 600px at 90% -10%,
+      rgba(78, 184, 149, 0.1),
+      transparent 60%
+    ),
+    radial-gradient(900px 500px at -10% 10%, rgba(226, 192, 122, 0.08), transparent 60%);
+}
+
+.dark ::selection {
+  background: rgba(78, 184, 149, 0.3);
+}
+
 @layer base {
   h1,
   h2,
@@ -57,6 +149,13 @@ body {
   }
   .accent-soft {
     background-color: var(--accent-soft);
+  }
+  /* Shop accents can be dark greens; lift them for dark surfaces. */
+  .dark .accent-text {
+    color: color-mix(in srgb, var(--accent) 55%, white);
+  }
+  .dark .accent-soft {
+    background-color: color-mix(in srgb, var(--accent) 22%, transparent);
   }
   .surface {
     @apply rounded-2xl border border-ink-100/80 bg-paper shadow-card;

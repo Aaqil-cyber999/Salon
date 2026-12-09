@@ -103,7 +103,7 @@ export default function OnboardingPage() {
 
       <main className="mx-auto grid max-w-5xl gap-8 px-4 py-6 lg:grid-cols-[1fr_1fr] lg:items-start lg:py-12">
         <section className="hidden lg:block">
-          <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-ink-950 text-gold-400">
+          <span className="theme-dark inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-ink-950 text-gold-400">
             <ScissorsIcon size={23} />
           </span>
           <h1 className="mt-5 text-4xl font-semibold leading-tight text-ink-950">

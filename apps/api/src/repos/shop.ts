@@ -107,6 +107,8 @@ export async function updateShopSettings(
     values.rescheduleCutoffMinutes = input.rescheduleCutoffMinutes;
   if (input.maxActiveBookingsPerPhone !== undefined)
     values.maxActiveBookingsPerPhone = input.maxActiveBookingsPerPhone;
+  if (input.allowWalkIns !== undefined)
+    values.allowWalkIns = input.allowWalkIns;
 
   const [updated] = await db
     .update(shopSettings)
