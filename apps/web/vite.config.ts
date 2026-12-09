@@ -37,7 +37,9 @@ export default defineConfig({
       registerType: "prompt",
       includeAssets: ["icon.svg", "apple-touch-icon.png"],
       manifest: {
-        name: "BarberBook — Barbershop booking",
+        // The name is shown under the launcher icon and on the splash screen:
+        // keep it to the brand alone instead of a tagline.
+        name: "BarberBook",
         short_name: "BarberBook",
         description: "Simple online booking for Sri Lankan barbershops.",
         theme_color: "#171614",

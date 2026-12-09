@@ -1,6 +1,46 @@
 import { Link } from "react-router-dom";
-import { cn } from "../lib/cn";
-import { ScissorsIcon } from "./icons";
+
+/** Ink badge with a cream "B" and a gold ring. Mirrors public/icon.svg. */
+export function BrandMark({
+  size = 36,
+  onDark = false,
+  className,
+}: {
+  size?: number;
+  onDark?: boolean;
+  className?: string;
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 512 512"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect width="512" height="512" rx="112" fill={onDark ? "#F7F3EC" : "#171614"} />
+      <circle
+        cx="256"
+        cy="256"
+        r="184"
+        fill="none"
+        stroke="#C89B3C"
+        strokeWidth="7"
+        strokeOpacity="0.55"
+      />
+      <g
+        fill="none"
+        stroke={onDark ? "#171614" : "#F7F3EC"}
+        strokeWidth="34"
+        strokeLinecap="square"
+      >
+        <path d="M200 136 V 384" />
+        <path d="M200 136 H282 A58 58 0 0 1 282 252 H200" />
+        <path d="M200 252 H298 A66 66 0 0 1 298 384 H200" />
+      </g>
+    </svg>
+  );
+}
 
 export function Logo({
   to = "/",
@@ -13,20 +53,13 @@ export function Logo({
 }) {
   return (
     <Link to={to} className="inline-flex items-center gap-2.5">
-      <span
-        className={cn(
-          "flex h-9 w-9 items-center justify-center rounded-xl",
-          dark ? "bg-paper text-ink-950" : "theme-dark bg-ink-950 text-gold-400",
-        )}
-      >
-        <ScissorsIcon size={19} />
-      </span>
+      <BrandMark size={36} onDark={dark} className="shrink-0" />
       {compact ? null : (
         <span
-          className={cn(
-            "text-[17px] font-semibold tracking-tight",
-            dark ? "text-paper" : "text-ink-950",
-          )}
+          className={
+            "text-[17px] font-semibold tracking-tight " +
+            (dark ? "text-paper" : "text-ink-950")
+          }
         >
           Barber<span className="accent-text">Book</span>
         </span>
