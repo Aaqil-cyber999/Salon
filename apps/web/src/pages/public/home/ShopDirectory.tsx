@@ -21,8 +21,10 @@ import type { ShopDirectoryResponse } from "../../../types";
 const cardItemShell =
   "group w-[82%] max-w-xs shrink-0 sm:w-auto sm:max-w-none sm:shrink";
 
+/* `scroll-px-4` keeps snapped cards on the same 16px gutter as the heading;
+ * without it the browser snaps the first card flush to the screen edge. */
 const stripShell =
-  "-mx-4 mt-6 flex snap-x gap-3 overflow-x-auto px-4 pb-1 bb-drag sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3";
+  "-mx-4 mt-6 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 bb-drag sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3";
 
 export function ShopDirectory({ search }: { search: string }) {
   const deferredSearch = useDeferredValue(search);

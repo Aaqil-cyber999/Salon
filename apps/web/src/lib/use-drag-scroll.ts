@@ -39,11 +39,17 @@ export function useDragScroll<T extends HTMLElement>({
       if (!snap) return;
       const children = Array.from(el.children) as HTMLElement[];
       if (children.length === 0) return;
+      /* Match the browser's own snap inset so a card never lands flush with
+       * the container edge after a mouse drag (CSS scroll-padding wins for
+       * touch; this keeps the two paths identical). */
+      const styles = getComputedStyle(el);
+      const inset =
+        parseFloat(styles.scrollPaddingLeft) || parseFloat(styles.paddingLeft) || 0;
       const base = el.getBoundingClientRect().left - el.scrollLeft;
       let best = el.scrollLeft;
       let bestDistance = Infinity;
       for (const child of children) {
-        const target = child.getBoundingClientRect().left - base;
+        const target = child.getBoundingClientRect().left - base - inset;
         const distance = Math.abs(target - el.scrollLeft);
         if (distance < bestDistance) {
           bestDistance = distance;
