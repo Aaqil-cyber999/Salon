@@ -32,7 +32,9 @@ export default defineConfig({
       },
     },
     VitePWA({
-      registerType: "autoUpdate",
+      // A new deploy installs and waits. lib/pwa-update.ts activates it and
+      // reloads only when no form input or write request would be lost.
+      registerType: "prompt",
       includeAssets: ["icon.svg", "apple-touch-icon.png"],
       manifest: {
         name: "BarberBook — Barbershop booking",
@@ -79,8 +81,10 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
         cleanupOutdatedCaches: true,
+        // Keep clientsClaim so the newly activated worker takes control as
+        // soon as the update module sends SKIP_WAITING. Do not skipWaiting
+        // unconditionally: that is what would interrupt an active form.
         clientsClaim: true,
-        skipWaiting: true,
         runtimeCaching: [
           {
             urlPattern: ({ url }) =>

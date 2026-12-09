@@ -13,6 +13,7 @@ import { ThemeProvider } from "./lib/theme-mode";
 import { ActiveShopProvider } from "./lib/shop";
 import { Spinner, ToastProvider } from "./components/ui";
 import { InstallPrompt } from "./components/InstallPrompt";
+import { UpdateNotice } from "./components/UpdateNotice";
 import { RequireAuth } from "./pages/auth/RequireAuth";
 import { RequirePlatformAdmin } from "./pages/admin/RequirePlatformAdmin";
 
@@ -163,6 +164,7 @@ export default function App() {
                 <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
+            <UpdateNotice />
             <InstallPrompt />
           </BrowserRouter>
           </ToastProvider>

@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { PublicShop } from "@barberbook/shared";
 import { ApiError } from "../../../lib/api";
 import { publicApi } from "../../../lib/public-api";
+import { usePwaUpdateGuard } from "../../../lib/pwa-update";
 import { upcomingDates } from "../../../lib/format";
 import { useToast } from "../../../components/ui";
 import {
@@ -139,6 +140,10 @@ export function useShopBooking(slug: string, shop: PublicShop) {
       }
     },
   });
+
+  /* Reloading the app would reset the service/time chosen in steps 1-2 and
+   * throw away the customer's place in the booking flow. */
+  usePwaUpdateGuard(step > 1 || create.isPending);
 
   const selectableStaff = shop.staff.filter((barber) => {
     const allowed = service?.staffIds ?? [];
