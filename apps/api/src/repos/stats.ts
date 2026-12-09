@@ -51,26 +51,18 @@ export async function getShopStats(
   const fromInstant = startOfLocalDayUtc(from, timeZone);
   const toInstant = endOfLocalDayUtc(to, timeZone);
 
-  const rows = await db
+  const [row] = await db
     .select({
-      status: bookings.status,
       total: sql<number>`count(*)::int`,
-    })
-    .from(bookings)
-    .where(
-      and(
-        eq(bookings.shopId, shopId),
-        gte(bookings.startsAt, fromInstant),
-        lt(bookings.startsAt, toInstant),
-      ),
-    )
-    .groupBy(bookings.status);
-
-  const counts = new Map(rows.map((row) => [row.status, Number(row.total)]));
-
-  const [revenue] = await db
-    .select({
-      cents: sql<number>`coalesce(sum(case when ${bookings.status} in ('pending','confirmed','arrived','in_progress','completed') then ${bookings.totalCents} else 0 end), 0)::int`,
+      pending: sql<number>`count(*) filter (where ${bookings.status} = 'pending')::int`,
+      confirmed: sql<number>`count(*) filter (where ${bookings.status} = 'confirmed')::int`,
+      arrived: sql<number>`count(*) filter (where ${bookings.status} = 'arrived')::int`,
+      inProgress: sql<number>`count(*) filter (where ${bookings.status} = 'in_progress')::int`,
+      completed: sql<number>`count(*) filter (where ${bookings.status} = 'completed')::int`,
+      cancelled: sql<number>`count(*) filter (where ${bookings.status} = 'cancelled')::int`,
+      rejected: sql<number>`count(*) filter (where ${bookings.status} = 'rejected')::int`,
+      noShow: sql<number>`count(*) filter (where ${bookings.status} = 'no_show')::int`,
+      estimatedRevenueCents: sql<number>`coalesce(sum(case when ${bookings.status} in ('pending','confirmed','arrived','in_progress','completed') then ${bookings.totalCents} else 0 end), 0)::int`,
     })
     .from(bookings)
     .where(
@@ -81,21 +73,19 @@ export async function getShopStats(
       ),
     );
 
-  const total = [...counts.values()].reduce((sum, value) => sum + value, 0);
-
   return {
     range,
     from,
     to,
-    total,
-    pending: counts.get("pending") ?? 0,
-    confirmed: counts.get("confirmed") ?? 0,
-    arrived: counts.get("arrived") ?? 0,
-    inProgress: counts.get("in_progress") ?? 0,
-    completed: counts.get("completed") ?? 0,
-    cancelled: counts.get("cancelled") ?? 0,
-    rejected: counts.get("rejected") ?? 0,
-    noShow: counts.get("no_show") ?? 0,
-    estimatedRevenueCents: Number(revenue?.cents ?? 0),
+    total: Number(row?.total ?? 0),
+    pending: Number(row?.pending ?? 0),
+    confirmed: Number(row?.confirmed ?? 0),
+    arrived: Number(row?.arrived ?? 0),
+    inProgress: Number(row?.inProgress ?? 0),
+    completed: Number(row?.completed ?? 0),
+    cancelled: Number(row?.cancelled ?? 0),
+    rejected: Number(row?.rejected ?? 0),
+    noShow: Number(row?.noShow ?? 0),
+    estimatedRevenueCents: Number(row?.estimatedRevenueCents ?? 0),
   };
 }

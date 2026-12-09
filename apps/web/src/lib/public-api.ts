@@ -9,7 +9,7 @@ import {
   type DailyWindow,
 } from "@barberbook/shared";
 import { api, ApiError } from "./api";
-import { supabase } from "./supabase";
+import { staticSupabaseMode, supabase } from "./supabase";
 import type {
   AvailabilityDaysResponse,
   AvailabilityResponse,
@@ -17,6 +17,7 @@ import type {
   BookingResponse,
   LookupResponse,
   PublicShopResponse,
+  PublicShopSummary,
   ShopDirectoryResponse,
 } from "../types";
 
@@ -25,8 +26,7 @@ import type {
  * straight from Supabase (RLS-limited) and writes bookings through
  * SECURITY DEFINER functions. Cloudflare/local builds keep using the API.
  */
-export const staticSupabaseMode =
-  (import.meta.env.VITE_PUBLIC_DATA_MODE as string | undefined) === "supabase";
+export { staticSupabaseMode };
 
 type ShopRow = {
   id: string;
@@ -279,6 +279,31 @@ async function loadShop(slug: string) {
   };
 }
 
+/**
+ * The catalogue is read on every step of the booking flow (shop, day picker,
+ * time picker). Caching the promise—not just the result—deduplicates those
+ * simultaneous calls and saves two Supabase round trips per step. A short TTL
+ * still lets owners' edits reach customers quickly.
+ */
+const SHOP_CACHE_TTL_MS = 15_000;
+const shopCache = new Map<
+  string,
+  { startedAt: number; promise: ReturnType<typeof loadShop> }
+>();
+
+function loadShopCached(slug: string) {
+  const hit = shopCache.get(slug);
+  if (hit && Date.now() - hit.startedAt < SHOP_CACHE_TTL_MS) {
+    return hit.promise;
+  }
+  const promise = loadShop(slug).catch((error: unknown) => {
+    shopCache.delete(slug);
+    throw error;
+  });
+  shopCache.set(slug, { startedAt: Date.now(), promise });
+  return promise;
+}
+
 async function loadAvailabilityWindow(
   shopId: string,
   serviceId: string,
@@ -291,7 +316,8 @@ async function loadAvailabilityWindow(
   const [
     serviceRes,
     linkRes,
-    shopHoursRes,
+    staffRes,
+    hoursRes,
     closureRes,
     blockRes,
     busyRes,
@@ -309,11 +335,20 @@ async function loadAvailabilityWindow(
       .eq("shop_id", shopId)
       .eq("service_id", serviceId)
       .returns<Array<{ staff_id: string }>>(),
+    // Fetch the shop's active barbers and all working hours up front so the
+    // per-service barber list can be assembled without a second round trip.
+    client()
+      .from("staff")
+      .select("id, sort_order, display_name")
+      .eq("shop_id", shopId)
+      .eq("is_active", true)
+      .order("sort_order")
+      .order("display_name")
+      .returns<Array<{ id: string; sort_order: number; display_name: string }>>(),
     client()
       .from("working_hours")
       .select("staff_id, weekday, start_minute, end_minute")
       .eq("shop_id", shopId)
-      .is("staff_id", null)
       .returns<HoursRow[]>(),
     client()
       .from("shop_closures")
@@ -362,27 +397,12 @@ async function loadAvailabilityWindow(
   if (linkedIds.length === 0) return emptyWindow;
   const wanted = staffId ? linkedIds.filter((id) => id === staffId) : linkedIds;
   if (wanted.length === 0) return emptyWindow;
+  const wantedSet = new Set(wanted);
 
-  const { data: staffRows } = await client()
-    .from("staff")
-    .select("id, sort_order, display_name")
-    .eq("shop_id", shopId)
-    .eq("is_active", true)
-    .in("id", wanted)
-    .order("sort_order")
-    .order("display_name")
-    .returns<Array<{ id: string; sort_order: number; display_name: string }>>();
-
-  const { data: ownHours } = await client()
-    .from("working_hours")
-    .select("staff_id, weekday, start_minute, end_minute")
-    .eq("shop_id", shopId)
-    .in("staff_id", wanted)
-    .returns<HoursRow[]>();
-
+  const allHours = hoursRes.data ?? [];
   const ownByStaff = new Map<string, DailyWindow[]>();
-  for (const row of ownHours ?? []) {
-    if (!row.staff_id) continue;
+  for (const row of allHours) {
+    if (!row.staff_id || !wantedSet.has(row.staff_id)) continue;
     const list = ownByStaff.get(row.staff_id) ?? [];
     list.push({
       weekday: row.weekday,
@@ -392,15 +412,17 @@ async function loadAvailabilityWindow(
     ownByStaff.set(row.staff_id, list);
   }
 
-  const barbers: BarberAvailability[] = (staffRows ?? []).map((row) => {
-    const windows = ownByStaff.get(row.id) ?? [];
-    return {
-      id: row.id,
-      sortOrder: row.sort_order,
-      windows,
-      hasOwnSchedule: windows.length > 0,
-    };
-  });
+  const barbers: BarberAvailability[] = (staffRes.data ?? [])
+    .filter((row) => wantedSet.has(row.id))
+    .map((row) => {
+      const windows = ownByStaff.get(row.id) ?? [];
+      return {
+        id: row.id,
+        sortOrder: row.sort_order,
+        windows,
+        hasOwnSchedule: windows.length > 0,
+      };
+    });
 
   const busy = (busyRes.data ?? []) as Array<{
     staff_id: string;
@@ -413,11 +435,13 @@ async function loadAvailabilityWindow(
     service,
     barbers,
     empty: false,
-    shopWindows: (shopHoursRes.data ?? []).map((row) => ({
-      weekday: row.weekday,
-      startMinute: row.start_minute,
-      endMinute: row.end_minute,
-    })),
+    shopWindows: allHours
+      .filter((row) => row.staff_id === null)
+      .map((row) => ({
+        weekday: row.weekday,
+        startMinute: row.start_minute,
+        endMinute: row.end_minute,
+      })),
     closures: (closureRes.data ?? []).map((row) => ({ staffId: row.staff_id })),
     closuresRaw: closureRes.data ?? [],
     timeBlocks: (blockRes.data ?? []).map((row) => ({
@@ -434,8 +458,26 @@ async function loadAvailabilityWindow(
   };
 }
 
-const supabasePublicApi = {
-  async listShops(query: string): Promise<ShopDirectoryResponse> {
+/**
+ * Home search reads the directory on every keystroke (after a deferred
+ * render). Shop rows only change when a shop is created, renamed or
+ * suspended, so a short shared cache removes the Supabase round trip from
+ * repeat keystrokes while still reflecting owner edits within half a minute.
+ * Caching the promise also deduplicates calls that fire together.
+ */
+const DIRECTORY_CACHE_TTL_MS = 30_000;
+let directoryCache:
+  | { startedAt: number; promise: Promise<PublicShopSummary[]> }
+  | null = null;
+
+function loadDirectory(): Promise<PublicShopSummary[]> {
+  if (
+    directoryCache &&
+    Date.now() - directoryCache.startedAt < DIRECTORY_CACHE_TTL_MS
+  ) {
+    return directoryCache.promise;
+  }
+  const promise = (async () => {
     const { data } = await client()
       .from("shops")
       .select(
@@ -457,30 +499,40 @@ const supabasePublicApi = {
           currency: string;
         }>
       >();
+    return (data ?? []).map((shop) => ({
+      id: shop.id,
+      slug: shop.slug,
+      name: shop.name,
+      description: shop.description,
+      logoUrl: shop.logo_url,
+      addressLine: shop.address_line,
+      city: shop.city,
+      phone: shop.phone,
+      currency: shop.currency,
+    }));
+  })().catch((error: unknown) => {
+    directoryCache = null;
+    throw error;
+  });
+  directoryCache = { startedAt: Date.now(), promise };
+  return promise;
+}
+
+const supabasePublicApi = {
+  async listShops(query: string): Promise<ShopDirectoryResponse> {
+    const all = await loadDirectory();
     const search = query.trim().toLowerCase();
-    const shops = (data ?? [])
-      .filter(
-        (shop) =>
-          !search ||
-          shop.name.toLowerCase().includes(search) ||
-          (shop.city ?? "").toLowerCase().includes(search),
-      )
-      .map((shop) => ({
-        id: shop.id,
-        slug: shop.slug,
-        name: shop.name,
-        description: shop.description,
-        logoUrl: shop.logo_url,
-        addressLine: shop.address_line,
-        city: shop.city,
-        phone: shop.phone,
-        currency: shop.currency,
-      }));
+    const shops = all.filter(
+      (shop) =>
+        !search ||
+        shop.name.toLowerCase().includes(search) ||
+        (shop.city ?? "").toLowerCase().includes(search),
+    );
     return { shops };
   },
 
   async getShop(slug: string): Promise<PublicShopResponse> {
-    const { shop } = await loadShop(slug);
+    const { shop } = await loadShopCached(slug);
     return { shop };
   },
 
@@ -490,7 +542,7 @@ const supabasePublicApi = {
     date: string,
     staffId: string | null | undefined,
   ): Promise<AvailabilityResponse> {
-    const { shop } = await loadShop(slug);
+    const { shop } = await loadShopCached(slug);
     const from = startOfLocalDayUtc(date, shop.timezone);
     const to = endOfLocalDayUtc(date, shop.timezone);
     const loaded = await loadAvailabilityWindow(
@@ -539,7 +591,7 @@ const supabasePublicApi = {
     month: string,
     staffId: string | null | undefined,
   ): Promise<AvailabilityDaysResponse> {
-    const { shop } = await loadShop(slug);
+    const { shop } = await loadShopCached(slug);
     const monthStart = `${month}-01`;
     const [yearText, monthText] = month.split("-");
     const year = Number(yearText);

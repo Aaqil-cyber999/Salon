@@ -9,6 +9,7 @@ import {
   workingHours,
   type DbClient,
   type ServiceRow,
+  type ShopClosureRow,
 } from "@barberbook/db";
 import {
   ACTIVE_BOOKING_STATUSES,
@@ -60,11 +61,17 @@ async function loadBarbers(
   serviceId: string,
   requestedStaffId?: string | null,
 ): Promise<LoadedBarber[]> {
+  // One round trip: join each eligible barber's own weekly hours. The hours
+  // used to be a second query issued after this one, doubling availability
+  // latency on high-latency links (e.g. a Colombo client hitting a Tokyo DB).
   const rows = await db
     .select({
       id: staff.id,
       sortOrder: staff.sortOrder,
       displayName: staff.displayName,
+      weekday: workingHours.weekday,
+      startMinute: workingHours.startMinute,
+      endMinute: workingHours.endMinute,
     })
     .from(staff)
     .innerJoin(
@@ -72,6 +79,13 @@ async function loadBarbers(
       and(
         eq(staffServices.shopId, staff.shopId),
         eq(staffServices.staffId, staff.id),
+      ),
+    )
+    .leftJoin(
+      workingHours,
+      and(
+        eq(workingHours.shopId, staff.shopId),
+        eq(workingHours.staffId, staff.id),
       ),
     )
     .where(
@@ -84,38 +98,26 @@ async function loadBarbers(
     )
     .orderBy(staff.sortOrder, staff.displayName);
 
-  if (rows.length === 0) return [];
-
-  const hours = await db
-    .select()
-    .from(workingHours)
-    .where(
-      and(
-        eq(workingHours.shopId, shopId),
-        inArray(
-          workingHours.staffId,
-          rows.map((row) => row.id),
-        ),
-      ),
-    );
-
-  const byStaff = new Map<string, DailyWindow[]>();
-  for (const row of hours) {
-    if (!row.staffId) continue;
-    const list = byStaff.get(row.staffId) ?? [];
-    list.push({
-      weekday: row.weekday,
-      startMinute: row.startMinute,
-      endMinute: row.endMinute,
-    });
-    byStaff.set(row.staffId, list);
+  const byStaff = new Map<string, LoadedBarber>();
+  for (const row of rows) {
+    let barber = byStaff.get(row.id);
+    if (!barber) {
+      barber = { id: row.id, sortOrder: row.sortOrder, windows: [] };
+      byStaff.set(row.id, barber);
+    }
+    if (
+      row.weekday !== null &&
+      row.startMinute !== null &&
+      row.endMinute !== null
+    ) {
+      barber.windows.push({
+        weekday: row.weekday,
+        startMinute: row.startMinute,
+        endMinute: row.endMinute,
+      });
+    }
   }
-
-  return rows.map((row) => ({
-    id: row.id,
-    sortOrder: row.sortOrder,
-    windows: byStaff.get(row.id) ?? [],
-  }));
+  return [...byStaff.values()];
 }
 
 async function loadService(
@@ -153,64 +155,86 @@ async function loadShopWindows(
   }));
 }
 
-async function loadDayData(
+type WindowRows = {
+  service: ServiceRow;
+  barbers: LoadedBarber[];
+  shopWindows: DailyWindow[];
+  closuresRaw: ShopClosureRow[];
+  timeBlocks: Array<{ staffId: string; startMs: number; endMs: number }>;
+  bookings: Array<{
+    staffId: string;
+    startMs: number;
+    endMs: number;
+    occupiesUntilMs: number;
+  }>;
+};
+
+/**
+ * Runs every availability query in one parallel batch. The old code ran them
+ * in up to five sequential stages; on a high-latency database link (for
+ * example a Colombo client against a Tokyo Supabase project) each extra stage
+ * added a full network round trip to the slot response.
+ */
+async function loadWindow(
   db: DbClient,
   shopId: string,
-  timeZone: string,
-  service: ServiceRow,
-  date: string,
-  barbers: LoadedBarber[],
+  serviceId: string,
+  requestedStaffId: string | null | undefined,
+  fromInstant: Date,
+  toInstant: Date,
+  fromDate: string,
+  toDateExclusive: string,
   excludeBookingId?: string | null,
-): Promise<DayData> {
-  const dayStart = startOfLocalDayUtc(date, timeZone);
-  const dayEnd = endOfLocalDayUtc(date, timeZone);
-
-  const [shopWindows, closures, blocks, bookingRows] = await Promise.all([
-    loadShopWindows(db, shopId),
-    db
-      .select()
-      .from(shopClosures)
-      .where(
-        and(
-          eq(shopClosures.shopId, shopId),
-          lt(shopClosures.startsOn, addLocalDays(date, 1)),
-          gte(shopClosures.endsOn, date),
+): Promise<WindowRows> {
+  const [service, barbers, shopWindows, closuresRaw, blocks, bookingRows] =
+    await Promise.all([
+      loadService(db, shopId, serviceId),
+      loadBarbers(db, shopId, serviceId, requestedStaffId),
+      loadShopWindows(db, shopId),
+      db
+        .select()
+        .from(shopClosures)
+        .where(
+          and(
+            eq(shopClosures.shopId, shopId),
+            lt(shopClosures.startsOn, toDateExclusive),
+            gte(shopClosures.endsOn, fromDate),
+          ),
         ),
-      ),
-    db
-      .select()
-      .from(timeBlocks)
-      .where(
-        and(
-          eq(timeBlocks.shopId, shopId),
-          lt(timeBlocks.startsAt, dayEnd),
-          gt(timeBlocks.endsAt, dayStart),
+      db
+        .select()
+        .from(timeBlocks)
+        .where(
+          and(
+            eq(timeBlocks.shopId, shopId),
+            lt(timeBlocks.startsAt, toInstant),
+            gt(timeBlocks.endsAt, fromInstant),
+          ),
         ),
-      ),
-    db
-      .select({
-        staffId: bookings.staffId,
-        startsAt: bookings.startsAt,
-        endsAt: bookings.endsAt,
-        occupiesUntil: bookings.occupiesUntil,
-      })
-      .from(bookings)
-      .where(
-        and(
-          eq(bookings.shopId, shopId),
-          inArray(bookings.status, [...ACTIVE_BOOKING_STATUSES]),
-          lt(bookings.startsAt, dayEnd),
-          gt(bookings.occupiesUntil, dayStart),
-          excludeBookingId ? ne(bookings.id, excludeBookingId) : undefined,
+      db
+        .select({
+          staffId: bookings.staffId,
+          startsAt: bookings.startsAt,
+          endsAt: bookings.endsAt,
+          occupiesUntil: bookings.occupiesUntil,
+        })
+        .from(bookings)
+        .where(
+          and(
+            eq(bookings.shopId, shopId),
+            inArray(bookings.status, [...ACTIVE_BOOKING_STATUSES]),
+            lt(bookings.startsAt, toInstant),
+            gt(bookings.occupiesUntil, fromInstant),
+            excludeBookingId ? ne(bookings.id, excludeBookingId) : undefined,
+          ),
         ),
-      ),
-  ]);
+    ]);
 
   return {
     service,
-    barbers: withOwnSchedule(barbers),
+    barbers,
     shopWindows,
-    closures: closures.map((row) => ({ staffId: row.staffId })),
+    closuresRaw,
     timeBlocks: blocks.map((row) => ({
       staffId: row.staffId,
       startMs: row.startsAt.getTime(),
@@ -222,6 +246,17 @@ async function loadDayData(
       endMs: row.endsAt.getTime(),
       occupiesUntilMs: row.occupiesUntil.getTime(),
     })),
+  };
+}
+
+function toDayData(rows: WindowRows): DayData {
+  return {
+    service: rows.service,
+    barbers: withOwnSchedule(rows.barbers),
+    shopWindows: rows.shopWindows,
+    closures: rows.closuresRaw.map((row) => ({ staffId: row.staffId })),
+    timeBlocks: rows.timeBlocks,
+    bookings: rows.bookings,
   };
 }
 
@@ -261,17 +296,20 @@ export async function getDaySlots(
   excludeBookingId?: string | null,
 ): Promise<{ slots: AvailabilitySlot[]; service: ServiceRow; data: DayData }> {
   const { shop } = shopWithSettings;
-  const service = await loadService(db, shop.id, serviceId);
-  const barbers = await loadBarbers(db, shop.id, service.id, requestedStaffId);
-  const data = await loadDayData(
+  const dayStart = startOfLocalDayUtc(date, shop.timezone);
+  const dayEnd = endOfLocalDayUtc(date, shop.timezone);
+  const rows = await loadWindow(
     db,
     shop.id,
-    shop.timezone,
-    service,
+    serviceId,
+    requestedStaffId,
+    dayStart,
+    dayEnd,
     date,
-    barbers,
+    addLocalDays(date, 1),
     excludeBookingId,
   );
+  const data = toDayData(rows);
   const generated = generateFromData(
     shopWithSettings,
     data,
@@ -283,7 +321,7 @@ export async function getDaySlots(
       startsAt: new Date(slot.startMs).toISOString(),
       staffIds: slot.staffIds,
     })),
-    service,
+    service: rows.service,
     data,
   };
 }
@@ -297,9 +335,6 @@ export async function getMonthAvailability(
   requestedStaffId?: string | null,
 ): Promise<string[]> {
   const { shop, settings } = shopWithSettings;
-  const service = await loadService(db, shop.id, serviceId);
-  const barbers = await loadBarbers(db, shop.id, service.id, requestedStaffId);
-  if (barbers.length === 0) return [];
 
   const monthStart = `${month}-01`;
   const [yearText, monthText] = month.split("-");
@@ -311,48 +346,20 @@ export async function getMonthAvailability(
       : `${year}-${String(monthNumber + 1).padStart(2, "0")}-01`;
   const monthLastDate = addLocalDays(nextMonthStart, -1);
 
-  const [shopWindows, closures, blocks, bookingRows] = await Promise.all([
-    loadShopWindows(db, shop.id),
-    db
-      .select()
-      .from(shopClosures)
-      .where(
-        and(
-          eq(shopClosures.shopId, shop.id),
-          lt(shopClosures.startsOn, nextMonthStart),
-          gte(shopClosures.endsOn, monthStart),
-        ),
-      ),
-    db
-      .select()
-      .from(timeBlocks)
-      .where(
-        and(
-          eq(timeBlocks.shopId, shop.id),
-          lt(timeBlocks.startsAt, endOfLocalDayUtc(monthLastDate, shop.timezone)),
-          gt(timeBlocks.endsAt, startOfLocalDayUtc(monthStart, shop.timezone)),
-        ),
-      ),
-    db
-      .select({
-        staffId: bookings.staffId,
-        startsAt: bookings.startsAt,
-        endsAt: bookings.endsAt,
-        occupiesUntil: bookings.occupiesUntil,
-      })
-      .from(bookings)
-      .where(
-        and(
-          eq(bookings.shopId, shop.id),
-          inArray(bookings.status, [...ACTIVE_BOOKING_STATUSES]),
-          lt(bookings.startsAt, endOfLocalDayUtc(monthLastDate, shop.timezone)),
-          gt(bookings.occupiesUntil, startOfLocalDayUtc(monthStart, shop.timezone)),
-        ),
-      ),
-  ]);
+  const rows = await loadWindow(
+    db,
+    shop.id,
+    serviceId,
+    requestedStaffId,
+    startOfLocalDayUtc(monthStart, shop.timezone),
+    endOfLocalDayUtc(monthLastDate, shop.timezone),
+    monthStart,
+    nextMonthStart,
+  );
+  if (rows.barbers.length === 0) return [];
 
-  const shopWindowList: DailyWindow[] = shopWindows;
-  const barberSchedules = withOwnSchedule(barbers);
+  const shopWindowList: DailyWindow[] = rows.shopWindows;
+  const barberSchedules = withOwnSchedule(rows.barbers);
   const today = localDateOf(new Date(), shop.timezone);
   const lastBookable = addLocalDays(today, settings.maxAdvanceDays);
   const fromDate = monthStart > today ? monthStart : today;
@@ -371,25 +378,16 @@ export async function getMonthAvailability(
         maxAdvanceDays: settings.maxAdvanceDays,
         bufferMinutes: settings.bufferMinutes,
       },
-      durationMinutes: service.durationMinutes,
+      durationMinutes: rows.service.durationMinutes,
       shopWindows: shopWindowList,
       barbers: barberSchedules,
-      closures: closures
+      closures: rows.closuresRaw
         .filter(
           (closure) => closure.startsOn <= cursor && closure.endsOn >= cursor,
         )
         .map((closure) => ({ staffId: closure.staffId })),
-      timeBlocks: blocks.map((row) => ({
-        staffId: row.staffId,
-        startMs: row.startsAt.getTime(),
-        endMs: row.endsAt.getTime(),
-      })),
-      bookings: bookingRows.map((row) => ({
-        staffId: row.staffId,
-        startMs: row.startsAt.getTime(),
-        endMs: row.endsAt.getTime(),
-        occupiesUntilMs: row.occupiesUntil.getTime(),
-      })),
+      timeBlocks: rows.timeBlocks,
+      bookings: rows.bookings,
       requestedStaffId,
     });
     if (generated.length > 0) result.push(cursor);
@@ -413,23 +411,24 @@ export async function assertStartAvailable(
 ): Promise<{ service: ServiceRow; staffIds: string[] }> {
   const { shop } = shopWithSettings;
   const date = localDateOf(startsAt, shop.timezone);
-  const service = await loadService(db, shop.id, serviceId);
-  const barbers = await loadBarbers(db, shop.id, service.id, requestedStaffId);
-  if (barbers.length === 0) {
+  const rows = await loadWindow(
+    db,
+    shop.id,
+    serviceId,
+    requestedStaffId,
+    startOfLocalDayUtc(date, shop.timezone),
+    endOfLocalDayUtc(date, shop.timezone),
+    date,
+    addLocalDays(date, 1),
+    excludeBookingId,
+  );
+  if (rows.barbers.length === 0) {
     throw conflict(
       "slot_unavailable",
       "That barber does not offer this service.",
     );
   }
-  const data = await loadDayData(
-    db,
-    shop.id,
-    shop.timezone,
-    service,
-    date,
-    barbers,
-    excludeBookingId,
-  );
+  const data = toDayData(rows);
   const generated = generateFromData(
     shopWithSettings,
     data,
@@ -443,7 +442,7 @@ export async function assertStartAvailable(
       "That time was just taken. Please pick another slot.",
     );
   }
-  return { service, staffIds: slot.staffIds };
+  return { service: rows.service, staffIds: slot.staffIds };
 }
 
 /** Local minutes-from-midnight for an instant. */

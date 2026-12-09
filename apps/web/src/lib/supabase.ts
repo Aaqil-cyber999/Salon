@@ -19,3 +19,7 @@ export const supabase: SupabaseClient | null =
     : null;
 
 export const supabaseConfigured = Boolean(url && anonKey);
+
+/* Hosted builds read public data straight from Supabase instead of an API. */
+export const staticSupabaseMode =
+  (import.meta.env.VITE_PUBLIC_DATA_MODE as string | undefined) === "supabase";

@@ -53,37 +53,43 @@ export async function upsertProfile(c: {
 }
 
 userRoutes.get("/me", requireAuth, async (c) => {
-  const profile = await upsertProfile(c);
   const { db } = c.get("db");
 
-  const memberships = await db
-    .select({
-      shopId: shopMembers.shopId,
-      shopName: shops.name,
-      shopSlug: shops.slug,
-      shopStatus: shops.status,
-      role: shopMembers.role,
-      staffId: staff.id,
-    })
-    .from(shopMembers)
-    .innerJoin(shops, eq(shops.id, shopMembers.shopId))
-    .leftJoin(
-      staff,
-      and(
-        eq(staff.shopId, shopMembers.shopId),
-        eq(staff.memberId, shopMembers.id),
-      ),
-    )
-    .where(
-      and(eq(shopMembers.userId, c.get("userId")), eq(shopMembers.isActive, true)),
-    )
-    .orderBy(shops.name);
-
-  const admin = await db
-    .select({ userId: platformAdmins.userId })
-    .from(platformAdmins)
-    .where(eq(platformAdmins.userId, c.get("userId")))
-    .limit(1);
+  // The profile upsert, memberships and admin flag are independent; one
+  // round trip instead of three keeps dashboard boot fast on high latency.
+  const [profile, memberships, admin] = await Promise.all([
+    upsertProfile(c),
+    db
+      .select({
+        shopId: shopMembers.shopId,
+        shopName: shops.name,
+        shopSlug: shops.slug,
+        shopStatus: shops.status,
+        role: shopMembers.role,
+        staffId: staff.id,
+      })
+      .from(shopMembers)
+      .innerJoin(shops, eq(shops.id, shopMembers.shopId))
+      .leftJoin(
+        staff,
+        and(
+          eq(staff.shopId, shopMembers.shopId),
+          eq(staff.memberId, shopMembers.id),
+        ),
+      )
+      .where(
+        and(
+          eq(shopMembers.userId, c.get("userId")),
+          eq(shopMembers.isActive, true),
+        ),
+      )
+      .orderBy(shops.name),
+    db
+      .select({ userId: platformAdmins.userId })
+      .from(platformAdmins)
+      .where(eq(platformAdmins.userId, c.get("userId")))
+      .limit(1),
+  ]);
 
   const response: MeResponse = {
     profile: {

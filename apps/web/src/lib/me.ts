@@ -1,7 +1,6 @@
 import type { MeResponse } from "@barberbook/shared";
 import { api, ApiError } from "./api";
-import { staticSupabaseMode } from "./public-api";
-import { supabase } from "./supabase";
+import { staticSupabaseMode, supabase } from "./supabase";
 
 type ShopStatus = "active" | "suspended" | "pending";
 

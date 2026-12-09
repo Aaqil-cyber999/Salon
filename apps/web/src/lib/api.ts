@@ -1,6 +1,5 @@
 import { getAccessToken } from "./auth-token";
 import { ApiError } from "./api-error";
-import { staticApiRequest } from "./static-api";
 
 export { ApiError };
 
@@ -27,6 +26,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
         throw new ApiError(401, "unauthorized", "Please sign in again.");
       }
     }
+    // Hosted-only code. Loading it on demand keeps the dashboard/admin data
+    // adapter out of the first paint for normal (server-backed) builds.
+    const { staticApiRequest } = await import("./static-api");
     return staticApiRequest<T>(options.method ?? "GET", path, options.body);
   }
 

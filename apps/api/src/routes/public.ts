@@ -24,7 +24,7 @@ import {
 import { parseJson, parseParams, parseQuery } from "../lib/validate";
 import { clientIp, rateLimit } from "../middleware";
 import { verifyTurnstile } from "../lib/turnstile";
-import { findShopBySlug } from "../repos/shop";
+import { findShopBySlug, type ShopWithSettings } from "../repos/shop";
 import { buildPublicShop } from "../repos/public";
 import { getDaySlots, getMonthAvailability } from "../repos/availability";
 import {
@@ -57,12 +57,31 @@ function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, "\\$&");
 }
 
-async function loadShopOr404(db: DbClient, slug: string) {
+/**
+ * Public shop metadata (row + settings) changes rarely, but every catalogue
+ * request used to re-read it before it could even start the availability
+ * batch. On a high-latency link that was a full extra round trip per screen.
+ * Cache it briefly per isolate. Booking creation opts out so a freshly
+ * suspended shop can never accept a booking because of a stale row.
+ */
+const SHOP_LOOKUP_TTL_MS = 15_000;
+const shopLookupCache = new Map<string, { at: number; value: ShopWithSettings }>();
+
+async function loadShopOr404(
+  db: DbClient,
+  slug: string,
+  { fresh = false }: { fresh?: boolean } = {},
+) {
+  if (!fresh) {
+    const hit = shopLookupCache.get(slug);
+    if (hit && Date.now() - hit.at < SHOP_LOOKUP_TTL_MS) return hit.value;
+  }
   const found = await findShopBySlug(db, slug);
   // Shops awaiting approval are invisible to customers.
   if (!found || found.shop.status === "pending") {
     throw notFound("Shop not found.");
   }
+  if (!fresh) shopLookupCache.set(slug, { at: Date.now(), value: found });
   return found;
 }
 
@@ -155,7 +174,7 @@ publicRoutes.post("/shops/:slug/bookings", async (c) => {
   const { slug } = parseParams(c, shopSlugParamSchema);
   const input = await parseJson(c, createBookingSchema);
   const { db } = c.get("db");
-  const shopWithSettings = await loadShopOr404(db, slug);
+  const shopWithSettings = await loadShopOr404(db, slug, { fresh: true });
   if (shopWithSettings.shop.status !== "active") {
     throw conflict("shop_suspended", "This shop is not taking bookings right now.");
   }

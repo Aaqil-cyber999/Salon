@@ -116,24 +116,27 @@ export async function getAdminShop(
     .limit(1);
   if (!row) throw notFound("Shop not found.");
 
-  const owners = await ownersForShops(db, [shopId]);
-  const [bookingCounts] = await db
-    .select({
-      total: sql<number>`count(*)::int`,
-      upcoming: sql<number>`count(*) filter (where ${bookings.startsAt} >= now() and ${bookings.status} in ('pending','confirmed'))::int`,
-    })
-    .from(bookings)
-    .where(eq(bookings.shopId, shopId));
-  const [staffCounts] = await db
-    .select({ total: sql<number>`count(*)::int` })
-    .from(staff)
-    .where(eq(staff.shopId, shopId));
+  const owners = ownersForShops(db, [shopId]);
+  const [[bookingCounts], [staffCounts], ownerMap] = await Promise.all([
+    db
+      .select({
+        total: sql<number>`count(*)::int`,
+        upcoming: sql<number>`count(*) filter (where ${bookings.startsAt} >= now() and ${bookings.status} in ('pending','confirmed'))::int`,
+      })
+      .from(bookings)
+      .where(eq(bookings.shopId, shopId)),
+    db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(staff)
+      .where(eq(staff.shopId, shopId)),
+    owners,
+  ]);
 
   return {
     shop: row.shop,
     settings: row.settings,
-    ownerEmail: owners.get(shopId)?.email ?? null,
-    ownerName: owners.get(shopId)?.name ?? null,
+    ownerEmail: ownerMap.get(shopId)?.email ?? null,
+    ownerName: ownerMap.get(shopId)?.name ?? null,
     bookingCount: Number(bookingCounts?.total ?? 0),
     upcomingCount: Number(bookingCounts?.upcoming ?? 0),
     staffCount: Number(staffCounts?.total ?? 0),
@@ -244,28 +247,31 @@ export async function getAdminStats(db: DbClient): Promise<AdminStats> {
   const dayStart = startOfLocalDayUtc(today, timeZone);
   const dayEnd = endOfLocalDayUtc(today, timeZone);
 
-  const shopCounts = await db
-    .select({ status: shops.status, total: count() })
-    .from(shops)
-    .groupBy(shops.status);
+  const [shopCounts, todayBookingsRows, upcomingRows] = await Promise.all([
+    db
+      .select({ status: shops.status, total: count() })
+      .from(shops)
+      .groupBy(shops.status),
+    db
+      .select({ total: count() })
+      .from(bookings)
+      .where(and(gte(bookings.startsAt, dayStart), lt(bookings.startsAt, dayEnd))),
+    db
+      .select({ total: count() })
+      .from(bookings)
+      .where(
+        and(
+          gte(bookings.startsAt, dayEnd),
+          inArray(bookings.status, ["pending", "confirmed"]),
+        ),
+      ),
+  ]);
+
   const byStatus = new Map(
     shopCounts.map((row) => [row.status, Number(row.total)]),
   );
-
-  const [todayBookings] = await db
-    .select({ total: count() })
-    .from(bookings)
-    .where(and(gte(bookings.startsAt, dayStart), lt(bookings.startsAt, dayEnd)));
-
-  const [upcoming] = await db
-    .select({ total: count() })
-    .from(bookings)
-    .where(
-      and(
-        gte(bookings.startsAt, dayEnd),
-        inArray(bookings.status, ["pending", "confirmed"]),
-      ),
-    );
+  const [todayBookings] = todayBookingsRows;
+  const [upcoming] = upcomingRows;
 
   const activeShops = byStatus.get("active") ?? 0;
   const suspendedShops = byStatus.get("suspended") ?? 0;
