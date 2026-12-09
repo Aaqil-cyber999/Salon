@@ -1,17 +1,41 @@
+import { useRef } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useActiveShopId } from "../../lib/shop";
 import { useShopHome } from "../../lib/dashboard";
+import { shopPublicUrl } from "../../lib/shop-link";
 import { useToast } from "../../components/ui";
 import { Button, Card, PageHeader, Skeleton } from "../../components/ui";
-import { CopyIcon, QrIcon, ShareIcon, WhatsAppIcon } from "../../components/icons";
+import {
+  CopyIcon,
+  DownloadIcon,
+  QrIcon,
+  ShareIcon,
+  WhatsAppIcon,
+} from "../../components/icons";
+
+function saveBlob(blob: Blob, filename: string) {
+  const href = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = href;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+}
 
 export default function SharePage() {
   const shopId = useActiveShopId();
   const home = useShopHome(shopId);
   const toast = useToast();
+  const qrRef = useRef<SVGSVGElement>(null);
 
   const shop = home.data?.shop;
-  const url = shop ? `${window.location.origin}/shop/${shop.slug}` : "";
+  /* window.location.origin plus the configured base: a share link must keep
+   * working when the app is hosted under a subpath such as /Salon/. */
+  const url = shop
+    ? shopPublicUrl(shop.slug, window.location.origin, import.meta.env.BASE_URL)
+    : "";
   const message = shop
     ? `Book your next cut at ${shop.name}: ${url}`
     : "";
@@ -27,6 +51,83 @@ export default function SharePage() {
           description: "Select the text and copy it manually.",
         }),
       );
+  }
+
+  async function share() {
+    if (!shop || !url) return;
+    const data = {
+      title: shop.name,
+      text: `Book your next cut at ${shop.name}`,
+      url,
+    };
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share(data);
+        return;
+      } catch (error) {
+        /* Closing the share sheet is not an error; anything else falls back
+         * to copying so the link still reaches the owner's clipboard. */
+        if ((error as DOMException)?.name === "AbortError") return;
+      }
+    }
+    copy(url, "Link");
+  }
+
+  function qrMarkup(): string | null {
+    const svg = qrRef.current;
+    if (!svg) return null;
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    return new XMLSerializer().serializeToString(clone);
+  }
+
+  function downloadQrSvg() {
+    const markup = qrMarkup();
+    if (!markup || !shop) return;
+    saveBlob(
+      new Blob([markup], { type: "image/svg+xml" }),
+      `${shop.slug}-booking-qr.svg`,
+    );
+    toast.push({ tone: "success", title: "QR code downloaded." });
+  }
+
+  async function downloadQrPng() {
+    const markup = qrMarkup();
+    if (!markup || !shop) return;
+    const size = 1024;
+    const svgUrl = URL.createObjectURL(
+      new Blob([markup], { type: "image/svg+xml" }),
+    );
+    try {
+      const image = new Image();
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve();
+        image.onerror = () => reject(new Error("QR image failed to load."));
+        image.src = svgUrl;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Canvas is not available.");
+      context.fillStyle = "#ffffff";
+      context.fillRect(0, 0, size, size);
+      context.drawImage(image, 0, 0, size, size);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/png"),
+      );
+      if (!blob) throw new Error("PNG encoding failed.");
+      saveBlob(blob, `${shop.slug}-booking-qr.png`);
+      toast.push({ tone: "success", title: "QR code downloaded." });
+    } catch {
+      toast.push({
+        tone: "error",
+        title: "Could not download the QR code",
+        description: "Try the SVG download instead.",
+      });
+    } finally {
+      URL.revokeObjectURL(svgUrl);
+    }
   }
 
   if (home.isLoading) {
@@ -62,7 +163,10 @@ export default function SharePage() {
             <p className="break-all font-mono text-xs text-ink-700">{url}</p>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="accent" onClick={() => copy(url, "Link")}>
+            <Button variant="accent" onClick={() => void share()}>
+              <ShareIcon size={15} /> Share page
+            </Button>
+            <Button variant="secondary" onClick={() => copy(url, "Link")}>
               <CopyIcon size={15} /> Copy link
             </Button>
             <a
@@ -75,9 +179,7 @@ export default function SharePage() {
               </Button>
             </a>
             <a href={url} target="_blank" rel="noreferrer">
-              <Button variant="ghost">
-                <ShareIcon size={15} /> Open page
-              </Button>
+              <Button variant="ghost">Open page</Button>
             </a>
           </div>
 
@@ -100,8 +202,10 @@ export default function SharePage() {
             <div className="rounded-2xl border border-ink-100 bg-white p-4">
               {url ? (
                 <QRCodeSVG
+                  ref={qrRef}
                   value={url}
                   size={168}
+                  marginSize={4}
                   bgColor="#FFFFFF"
                   fgColor="#141210"
                   level="M"
@@ -117,12 +221,15 @@ export default function SharePage() {
             <p className="mt-2 break-all font-mono text-[10px] text-ink-400">
               {url.replace(/^https?:\/\//, "")}
             </p>
-            <div className="mt-4 flex gap-2">
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Button variant="secondary" size="sm" onClick={() => window.print()}>
                 Print
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => copy(url, "Link")}>
-                <CopyIcon size={14} /> Copy
+              <Button variant="secondary" size="sm" onClick={() => void downloadQrPng()}>
+                <DownloadIcon size={14} /> PNG
+              </Button>
+              <Button variant="secondary" size="sm" onClick={downloadQrSvg}>
+                <DownloadIcon size={14} /> SVG
               </Button>
             </div>
           </div>
