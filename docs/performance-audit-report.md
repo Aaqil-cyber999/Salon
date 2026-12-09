@@ -195,3 +195,82 @@ Residual risks (unchanged from the prior QA report):
    mode); the GitHub Pages workflow must keep it set to `supabase`.
 6. Run PageSpeed Insights / WebPageTest against the deployed URL to confirm
    real-user LCP/INP and TTFB.
+
+## 8. Follow-up run (2026-12-09)
+
+Locally executable checks were run; dashboard/credential-only steps are listed
+in §8.4.
+
+### 8.1 Database health, statistics and index re-check
+
+- `node --env-file=.env scripts/check-db.mjs` — 4 migrations applied, RLS on all
+  15 public tables, `bookings_no_overlap` exclusion constraint present,
+  `btree_gist` installed, `anon`/`authenticated` grants present. The static-mode
+  SQL/policies from `apply-public-static-sql.mjs` are already applied, so it was
+  not re-run.
+- Added `npm run db:explain` (`scripts/explain-availability.mjs`), which runs
+  `ANALYZE` on the hot tables and `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` on
+  availability, directory, stats, bookings, customers and admin queries. It is
+  read-only and exits non-zero if a query exceeds `EXPLAIN_SLOW_MS` (100 ms) or
+  a table with `>= EXPLAIN_LARGE_ROWS` (10k) rows falls back to a seq scan.
+- Result at 10 bookings / 10 staff: every plan executed in <= 0.81 ms, no large
+  seq scans, plans use `working_hours_shop_staff_weekday_idx` and the existing
+  booking/customer indexes. No new index was added. Re-run after ~50k bookings;
+  only then add the partial `bookings (shop_id, occupies_until)` index printed
+  by the script if a plan justifies it.
+
+### 8.2 Load test (k6 v2.4.0, local API against the Tokyo DB)
+
+The original single-scenario script sent ~500 requests/min in bursts, which
+exceeds the API's own 240/min public limiter; its "failures" were designed
+`429 rate_limited` responses, not server errors. `tests/load/public-browse.js`
+now has two modes:
+
+- `npm run test:load` (paced, below the limiter): 123 requests over 82 s,
+  **0% failed**, checks 100%, avg 391 ms, median 332 ms, p95 **670 ms**
+  (threshold 800 ms).
+- `npm run test:load:burst` (10 VUs, deliberate overload): 257 requests over
+  35 s, **0 server errors**, checks 100%, exactly **17 × 429** (the requests
+  over the 240/min window) with `Retry-After`. This confirms overload produces
+  backpressure, not 5xx.
+
+### 8.3 Lighthouse (live GitHub Pages build, mobile)
+
+`npx lighthouse` against `https://aaqil-cyber999.github.io/Salon/`:
+
+| Run | Performance | Accessibility | Best practices | SEO |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 97 | 100 | 96 | 100 |
+| 2 | 96 | 100 | 96 | 100 |
+
+FCP 1.3–1.4 s, LCP 2.5 s, TBT 0 ms, CLS 0.006, Speed Index 3.0–3.1 s, total
+payload 246 KiB. Best-practices was 96 because of one console 404:
+`/pwa-192x192.png` was requested at the site root. Root cause:
+`apps/web/src/components/InstallPrompt.tsx` hardcoded `src="/pwa-192x192.png"`,
+bypassing the `/Salon/` base. It now uses
+`${import.meta.env.BASE_URL}pwa-192x192.png`; a `/Salon/` build was verified to
+emit `/Salon/pwa-192x192.png` with no root-absolute reference. Re-run Lighthouse
+after the next Pages deploy to confirm best practices reaches 100.
+
+### 8.4 Still requires dashboard access, credentials or approval
+
+1. **Move Supabase Tokyo → Singapore.** No `SUPABASE_ACCESS_TOKEN` is present;
+   this needs a new project/restore, updated `DATABASE_URL`/`SUPABASE_URL`/anon
+   key, `node scripts/migrate.mjs`, then a maintenance window. Not executed.
+2. **Supabase Auth rate limits.** GoTrue settings are dashboard/Management API
+   only; no access token is available.
+3. **Cloudflare WAF rate-limit rule for `/api/v1/public/*`.** `wrangler` is not
+   authenticated and no `CLOUDFLARE_API_TOKEN` is present.
+4. **Cloudflare build mode / deploy.** Verified from config: `wrangler.toml`
+   does not set `VITE_PUBLIC_DATA_MODE`, and the repo `.env` does not set it, so
+   Cloudflare builds stay in API mode; the GitHub Pages workflow keeps
+   `VITE_PUBLIC_DATA_MODE=supabase`. A Cloudflare deploy still needs login.
+5. **Live two-shop RLS isolation test.** Needs two real Supabase owner accounts.
+
+### 8.5 Verification after these changes
+
+- `npm run typecheck` — pass (db, shared, api, web).
+- `npm test` — 42/42 pass.
+- `npm run build -w apps/web` — pass in default and `/Salon/` +
+  `VITE_PUBLIC_DATA_MODE=supabase` modes; initial JS 475.2 kB raw /
+  137.7 kB gzip (unchanged).

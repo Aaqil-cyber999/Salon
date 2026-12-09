@@ -63,7 +63,7 @@ export function InstallPrompt() {
     <div className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md">
       <div className="theme-dark flex items-start gap-3 rounded-2xl bg-ink-950 p-3.5 text-paper shadow-xl shadow-ink-950/25">
         <img
-          src="/pwa-192x192.png"
+          src={`${import.meta.env.BASE_URL}pwa-192x192.png`}
           alt=""
           className="mt-0.5 h-10 w-10 shrink-0 rounded-xl"
         />
