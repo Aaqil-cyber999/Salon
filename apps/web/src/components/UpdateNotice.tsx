@@ -30,7 +30,7 @@ export function UpdateNotice() {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md"
+      className="safe-float-x pointer-events-none fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md"
     >
       <div className="pointer-events-auto flex items-start gap-3 rounded-xl border border-ink-200 bg-paper/95 px-3.5 py-2.5 shadow-lift backdrop-blur">
         <span className="mt-1 block h-2 w-2 shrink-0 rounded-full bg-brand-500" />
@@ -44,7 +44,7 @@ export function UpdateNotice() {
           type="button"
           onClick={() => setDismissed(true)}
           aria-label="Dismiss update notice"
-          className="shrink-0 rounded p-0.5 text-ink-400 transition hover:text-ink-700"
+          className="-my-1 -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-400 transition hover:bg-ink-100 hover:text-ink-700"
         >
           <XIcon size={14} />
         </button>

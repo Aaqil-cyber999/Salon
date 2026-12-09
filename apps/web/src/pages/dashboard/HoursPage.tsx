@@ -3,6 +3,7 @@ import {
   Card,
   ErrorState,
   PageHeader,
+  Skeleton,
 } from "../../components/ui";
 import { DayScheduleCard } from "./hours/DayScheduleCard";
 import { ScopeChip } from "./hours/ScopeChip";
@@ -58,7 +59,13 @@ export default function HoursPage() {
       </p>
 
       {hours.isLoading ? (
-        <Card className="p-6 text-sm text-ink-500">Loading working hours…</Card>
+        <div className="space-y-2.5" aria-hidden="true">
+          {days.map((day) => (
+            <Card key={day.value} className="p-4">
+              <Skeleton className="h-20 w-full rounded-xl" />
+            </Card>
+          ))}
+        </div>
       ) : hours.isError ? (
         <ErrorState
           message="Could not load working hours."

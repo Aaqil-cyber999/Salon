@@ -16,7 +16,7 @@ export function MobileBookingBar({
   const { service } = booking;
 
   return (
-    <div className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-ink-100 bg-paper/95 px-4 pt-3 backdrop-blur lg:hidden">
+    <div className="safe-bar-x safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-ink-100 bg-paper/95 pt-3 backdrop-blur lg:hidden">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-ink-900">

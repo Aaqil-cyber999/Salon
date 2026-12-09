@@ -6,7 +6,7 @@ import { ScissorsIcon } from "../../components/icons";
 export default function NotFoundPage() {
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="mx-auto w-full max-w-6xl px-4 py-4">
+      <header className="mx-auto w-full max-w-6xl px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top))]">
         <Logo />
       </header>
       <main className="flex flex-1 items-center justify-center px-4 py-10">

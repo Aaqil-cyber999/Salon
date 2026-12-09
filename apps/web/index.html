@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <meta name="theme-color" content="#171614" />
     <script>
       /* Apply the saved theme before first paint so dark mode never flashes. */
@@ -40,7 +43,12 @@
         align-items: center;
         justify-content: center;
         gap: 12px;
-        padding: 32px;
+        /* Clear notches, Dynamic Island and the home indicator in installed
+         * mode without shifting the layout on devices that report no insets. */
+        padding: calc(32px + env(safe-area-inset-top))
+          calc(32px + env(safe-area-inset-right))
+          calc(32px + env(safe-area-inset-bottom))
+          calc(32px + env(safe-area-inset-left));
         background:
           radial-gradient(120% 90% at 50% 0%, #fffdf8 0%, #f7f3ec 58%, #f1ebdf 100%);
         color: #171614;

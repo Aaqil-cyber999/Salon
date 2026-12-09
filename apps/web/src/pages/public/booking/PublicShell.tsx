@@ -5,7 +5,7 @@ import { Logo } from "../../../components/brand";
 export function PublicShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen">
-      <header className="border-b border-ink-100 bg-paper/80 backdrop-blur">
+      <header className="safe-top border-b border-ink-100 bg-paper/80 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
           <Logo to="/" />
           <Link to="/find-booking" className="text-sm font-medium text-ink-600">

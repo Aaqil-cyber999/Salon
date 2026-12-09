@@ -61,7 +61,7 @@ export default function AdminLoginPage() {
 
   return (
     <div className="theme-light min-h-screen bg-ink-950">
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
+      <header className="mx-auto flex max-w-5xl items-center justify-between px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top))]">
         <Logo />
         <Link
           to="/"

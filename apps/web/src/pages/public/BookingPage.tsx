@@ -16,12 +16,15 @@ import {
   Button,
   Card,
   ErrorState,
+  Select,
   Skeleton,
+  buttonClasses,
   useToast,
 } from "../../components/ui";
 import {
   CalendarIcon,
   CheckIcon,
+  ClockIcon,
   ShareIcon,
 } from "../../components/icons";
 import { BookingSummaryCard } from "./booking/BookingSummaryCard";
@@ -37,6 +40,7 @@ export default function BookingPage() {
   const [panel, setPanel] = useState<"reschedule" | null>(null);
   const [date, setDate] = useState("");
   const [slot, setSlot] = useState<string | null>(null);
+  const [reminderLead, setReminderLead] = useState(30);
   const dates = useMemo(() => upcomingDates(14), []);
 
   const bookingQuery = useQuery({
@@ -48,6 +52,18 @@ export default function BookingPage() {
   const booking = bookingQuery.data?.booking;
   const timeZone = booking?.shop.timezone ?? "Asia/Colombo";
   const fresh = Boolean((location.state as { fresh?: boolean } | null)?.fresh);
+
+  /* In-app reminder for the last day before a confirmed appointment. It is
+   * computed on load; the calendar file carries the recurring reminder. */
+  const reminder = useMemo(() => {
+    if (!booking || booking.status !== "confirmed") return null;
+    const remaining = new Date(booking.startsAt).getTime() - Date.now();
+    if (remaining <= 0 || remaining > 24 * 60 * 60 * 1000) return null;
+    const hours = remaining / 3_600_000;
+    if (hours < 1) return "starting in less than an hour";
+    if (hours < 2) return "starting in about an hour";
+    return `starting in about ${Math.round(hours)} hours`;
+  }, [booking]);
 
   const months = useMemo(
     () => [...new Set(dates.map((entry) => entry.slice(0, 7)))],
@@ -138,11 +154,17 @@ export default function BookingPage() {
 
   if (bookingQuery.isLoading) {
     return (
-      <div className="mx-auto max-w-2xl space-y-4 px-4 py-10">
-        <Skeleton className="h-9 w-40" />
-        <Skeleton className="h-44 w-full rounded-3xl" />
-        <Skeleton className="h-64 w-full rounded-2xl" />
-      </div>
+      <PublicShell>
+        <div className="space-y-4" aria-hidden="true">
+          <Skeleton className="h-44 w-full rounded-3xl" />
+          <div className="grid grid-cols-2 gap-2">
+            <Skeleton className="h-11 rounded-xl" />
+            <Skeleton className="h-11 rounded-xl" />
+          </div>
+          <Skeleton className="h-40 w-full rounded-2xl" />
+          <Skeleton className="h-24 w-full rounded-2xl" />
+        </div>
+      </PublicShell>
     );
   }
 
@@ -172,11 +194,15 @@ export default function BookingPage() {
   }
 
   const { shop } = booking;
+  const rebookParams = new URLSearchParams();
+  if (booking.serviceId) rebookParams.set("service", booking.serviceId);
+  if (booking.staffId) rebookParams.set("staff", booking.staffId);
+  const rebookHref = `/shop/${shop.slug}?${rebookParams.toString()}`;
   const shareMessage = `My BarberBook appointment at ${shop.name}: ${booking.reference} on ${formatLongDate(booking.startsAt)} at ${formatTime(booking.startsAt)}. ${window.location.href}`;
 
   return (
     <div style={accentVars(shop.accentColor)} className="min-h-screen pb-16">
-      <header className="border-b border-ink-100 bg-paper/80 backdrop-blur">
+      <header className="safe-top border-b border-ink-100 bg-paper/80 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
           <Logo to="/" />
           <Link
@@ -204,6 +230,22 @@ export default function BookingPage() {
           </div>
         ) : null}
 
+        {reminder ? (
+          <div className="flex items-start gap-3 rounded-2xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
+            <ClockIcon size={18} className="mt-0.5 shrink-0" />
+            <div>
+              <p className="font-semibold">Your appointment is {reminder}</p>
+              <p className="mt-0.5 text-brand-700">
+                {booking.serviceName} with{" "}
+                {booking.staffName ?? "the shop"} at{" "}
+                {formatTime(booking.startsAt, timeZone)},{" "}
+                {formatLongDate(booking.startsAt, timeZone)}. Add it to your
+                calendar so the reminder reaches you.
+              </p>
+            </div>
+          </div>
+        ) : null}
+
         <BookingSummaryCard booking={booking} timeZone={timeZone} />
 
         {booking.status === "pending" ? (
@@ -217,7 +259,10 @@ export default function BookingPage() {
         ) : null}
 
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="secondary" onClick={() => downloadIcs(booking)}>
+          <Button
+            variant="secondary"
+            onClick={() => downloadIcs(booking, reminderLead)}
+          >
             <CalendarIcon size={16} /> Add to calendar
           </Button>
           <a
@@ -229,6 +274,43 @@ export default function BookingPage() {
             <ShareIcon size={16} /> Share
           </a>
         </div>
+
+        <label className="flex items-center justify-center gap-2 text-xs text-ink-500">
+          <span>Calendar reminder</span>
+          <Select
+            value={reminderLead}
+            onChange={(event) => setReminderLead(Number(event.target.value))}
+            className="h-9 w-auto text-xs"
+            aria-label="Calendar reminder time"
+          >
+            <option value={0}>No reminder</option>
+            <option value={15}>15 minutes before</option>
+            <option value={30}>30 minutes before</option>
+            <option value={60}>1 hour before</option>
+            <option value={120}>2 hours before</option>
+          </Select>
+        </label>
+
+        {booking.serviceId ? (
+          <Card className="p-4">
+            <p className="text-sm font-semibold text-ink-900">Book this again</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-ink-500">
+              Opens a new booking at {shop.name} with{" "}
+              {booking.serviceName} prefilled. You can change the service,
+              barber, day or time before confirming.
+            </p>
+            <Link
+              to={rebookHref}
+              className={buttonClasses({
+                variant: "secondary",
+                size: "sm",
+                className: "mt-3",
+              })}
+            >
+              Book again
+            </Link>
+          </Card>
+        ) : null}
 
         {booking.canReschedule ? (
           <Card className="p-4">

@@ -478,7 +478,7 @@ function loadDirectory(): Promise<PublicShopSummary[]> {
     return directoryCache.promise;
   }
   const promise = (async () => {
-    const { data } = await client()
+    const { data, error } = await client()
       .from("shops")
       .select(
         "id, slug, name, description, logo_url, address_line, city, phone, currency",
@@ -486,6 +486,9 @@ function loadDirectory(): Promise<PublicShopSummary[]> {
       .eq("status", "active")
       .order("name")
       .limit(30)
+      /* Network retries are handled by TanStack Query; the client's own
+       * retry would keep the card skeletons on screen for ~30s. */
+      .retry(false)
       .returns<
         Array<{
           id: string;
@@ -499,6 +502,13 @@ function loadDirectory(): Promise<PublicShopSummary[]> {
           currency: string;
         }>
       >();
+    if (error) {
+      throw new ApiError(
+        0,
+        "network_error",
+        "We could not load shops. Check your connection and try again.",
+      );
+    }
     return (data ?? []).map((shop) => ({
       id: shop.id,
       slug: shop.slug,

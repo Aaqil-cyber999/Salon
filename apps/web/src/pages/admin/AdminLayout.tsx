@@ -67,13 +67,13 @@ export default function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-cream">
-      <header className="sticky top-0 z-20 border-b border-ink-100 bg-paper/90 backdrop-blur">
+      <header className="safe-top sticky top-0 z-20 border-b border-ink-100 bg-paper/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
-          <Logo to="/admin" />
+          <Logo to="/admin" responsive />
           <Badge tone="gold" className="hidden sm:inline-flex">
             <ShieldIcon size={12} /> Platform
           </Badge>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
             {user?.email ? (
               <span className="hidden max-w-[220px] truncate text-xs text-ink-400 md:inline">
                 {user.email}
@@ -82,15 +82,18 @@ export default function AdminLayout() {
             <ThemeToggle />
             <Link
               to="/"
+              aria-label="Home"
               className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-ink-600 transition hover:bg-ink-100 hover:text-ink-950"
             >
-              <HomeIcon size={15} /> Home
+              <HomeIcon size={15} /> <span className="hidden sm:inline">Home</span>
             </Link>
             <Link
               to="/dashboard/today"
+              aria-label="Dashboard"
               className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-ink-600 transition hover:bg-ink-100 hover:text-ink-950"
             >
-              <ChevronLeftIcon size={15} /> Dashboard
+              <ChevronLeftIcon size={15} />{" "}
+              <span className="hidden sm:inline">Dashboard</span>
             </Link>
             <button
               type="button"

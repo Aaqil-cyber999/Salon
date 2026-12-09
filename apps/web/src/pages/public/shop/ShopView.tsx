@@ -16,7 +16,7 @@ export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
 
   return (
     <div style={accentVars(shop.accentColor)} className="min-h-screen pb-28 lg:pb-10">
-      <header className="border-b border-ink-100 bg-paper/80 backdrop-blur">
+      <header className="safe-top border-b border-ink-100 bg-paper/80 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
           <Logo to="/" />
           <div className="flex items-center gap-2 sm:gap-3">

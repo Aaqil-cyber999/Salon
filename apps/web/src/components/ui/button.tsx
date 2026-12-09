@@ -42,7 +42,7 @@ export function buttonClasses({
   className?: string;
 } = {}): string {
   return cn(
-    "inline-flex items-center justify-center font-medium transition select-none disabled:cursor-not-allowed",
+    "inline-flex select-none items-center justify-center font-medium transition duration-150 ease-out active:scale-[0.98] disabled:pointer-events-none disabled:cursor-not-allowed disabled:active:scale-100 motion-reduce:transition-none motion-reduce:active:scale-100",
     buttonVariants[variant],
     buttonSizes[size],
     className,
@@ -64,6 +64,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       className={buttonClasses({ variant, size, className })}
       disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
     >
       {loading ? <Spinner className="h-4 w-4" /> : null}

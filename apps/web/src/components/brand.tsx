@@ -46,18 +46,22 @@ export function Logo({
   to = "/",
   dark = false,
   compact = false,
+  responsive = false,
 }: {
   to?: string;
   dark?: boolean;
   compact?: boolean;
+  /** Hide the wordmark on phones, show it from `sm` up. */
+  responsive?: boolean;
 }) {
   return (
-    <Link to={to} className="inline-flex items-center gap-2.5">
+    <Link to={to} className="inline-flex min-w-0 items-center gap-2.5">
       <BrandMark size={36} onDark={dark} className="shrink-0" />
       {compact ? null : (
         <span
           className={
             "text-[17px] font-semibold tracking-tight " +
+            (responsive ? "hidden sm:inline " : "") +
             (dark ? "text-paper" : "text-ink-950")
           }
         >

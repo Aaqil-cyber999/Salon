@@ -4,6 +4,7 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  Skeleton,
 } from "../../../components/ui";
 import { ClockIcon, EditIcon, PlusIcon, ScissorsIcon } from "../../../components/icons";
 import { formatMoney } from "../../../lib/format";
@@ -20,7 +21,17 @@ export function ServiceList({ editor }: { editor: ServicesEditor }) {
   } = editor;
 
   if (services.isLoading) {
-    return <Card className="p-6 text-sm text-ink-500">Loading services…</Card>;
+    return (
+      <div className="space-y-2.5" aria-hidden="true">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <Card key={index} className="space-y-2.5 p-4">
+            <Skeleton className="h-4 w-2/5" />
+            <Skeleton className="h-3 w-4/5" />
+            <Skeleton className="h-3 w-1/3" />
+          </Card>
+        ))}
+      </div>
+    );
   }
 
   if (services.isError) {

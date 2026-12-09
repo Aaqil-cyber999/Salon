@@ -1,4 +1,11 @@
-import { Badge, Button, Card, EmptyState, ErrorState } from "../../../components/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Skeleton,
+} from "../../../components/ui";
 import { EditIcon, PlusIcon, UsersIcon } from "../../../components/icons";
 import type { StaffEditor } from "./useStaffEditor";
 
@@ -6,7 +13,19 @@ export function StaffList({ editor }: { editor: StaffEditor }) {
   const { staff, isOwner, list, serviceList, openNew, openEdit } = editor;
 
   if (staff.isLoading) {
-    return <Card className="p-6 text-sm text-ink-500">Loading barbers…</Card>;
+    return (
+      <div className="space-y-2.5" aria-hidden="true">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <Card key={index} className="flex items-center gap-3 p-4">
+            <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-1/3" />
+              <Skeleton className="h-3 w-2/3" />
+            </div>
+          </Card>
+        ))}
+      </div>
+    );
   }
 
   if (staff.isError) {

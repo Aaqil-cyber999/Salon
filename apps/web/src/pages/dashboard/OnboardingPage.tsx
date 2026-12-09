@@ -85,7 +85,7 @@ export default function OnboardingPage() {
 
   return (
     <div className="min-h-screen">
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
+      <header className="mx-auto flex max-w-5xl items-center justify-between px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top))]">
         <Logo />
         <div className="flex items-center gap-3">
           {user?.email ? (

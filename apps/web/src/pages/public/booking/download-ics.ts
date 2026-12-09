@@ -1,6 +1,9 @@
 import type { BookingResponse } from "../../../types";
 
-export function downloadIcs(booking: BookingResponse["booking"]) {
+export function downloadIcs(
+  booking: BookingResponse["booking"],
+  reminderMinutes = 30,
+) {
   const start = new Date(booking.startsAt);
   const end = new Date(booking.endsAt);
   const stamp = (date: Date) =>
@@ -8,6 +11,16 @@ export function downloadIcs(booking: BookingResponse["booking"]) {
   const location = [booking.shop.addressLine, booking.shop.city]
     .filter(Boolean)
     .join(", ");
+  const alarm =
+    reminderMinutes > 0
+      ? [
+          "BEGIN:VALARM",
+          "ACTION:DISPLAY",
+          `DESCRIPTION:${escapeIcs(`Reminder: ${booking.serviceName} at ${booking.shop.name} (${booking.reference})`)}`,
+          `TRIGGER:-PT${reminderMinutes}M`,
+          "END:VALARM",
+        ]
+      : [];
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -21,6 +34,7 @@ export function downloadIcs(booking: BookingResponse["booking"]) {
     `SUMMARY:${escapeIcs(`${booking.serviceName} at ${booking.shop.name}`)}`,
     `LOCATION:${escapeIcs(location)}`,
     `DESCRIPTION:${escapeIcs(`Booking ${booking.reference} with ${booking.staffName ?? "the shop"}. Pay at the shop.`)}`,
+    ...alarm,
     "END:VEVENT",
     "END:VCALENDAR",
   ];

@@ -200,8 +200,8 @@ function DashboardShell() {
       </aside>
 
       {/* Mobile header */}
-      <header className="sticky top-0 z-20 border-b border-ink-100 bg-paper/90 backdrop-blur lg:hidden">
-        <div className="flex items-center justify-between gap-3 px-4 py-3">
+      <header className="safe-top sticky top-0 z-20 border-b border-ink-100 bg-paper/90 backdrop-blur lg:hidden">
+        <div className="flex items-center justify-between gap-2 px-4 py-3">
           <div className="flex items-center gap-2.5">
             <Logo compact />
             <div className="min-w-0">
@@ -245,7 +245,7 @@ function DashboardShell() {
       </main>
 
       {/* Mobile bottom nav */}
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-ink-100 bg-paper/95 px-2 pt-1.5 backdrop-blur lg:hidden">
+      <nav className="safe-bar-x-tight safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-ink-100 bg-paper/95 pt-1.5 backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-lg items-center justify-around">
           {primaryNav.map((item) =>
             item.to === "/dashboard/add" ? (

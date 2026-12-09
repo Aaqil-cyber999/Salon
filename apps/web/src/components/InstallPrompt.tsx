@@ -60,7 +60,7 @@ export function InstallPrompt() {
   }
 
   return (
-    <div className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md">
+    <div className="safe-float-x fixed bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md">
       <div className="theme-dark flex items-start gap-3 rounded-2xl bg-ink-950 p-3.5 text-paper shadow-xl shadow-ink-950/25">
         <img
           src={`${import.meta.env.BASE_URL}pwa-192x192.png`}
@@ -116,7 +116,7 @@ export function InstallPrompt() {
           type="button"
           onClick={dismiss}
           aria-label="Dismiss install prompt"
-          className="shrink-0 rounded-lg p-1 text-paper/50 transition hover:text-paper"
+          className="-my-1 -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-paper/50 transition hover:bg-paper/10 hover:text-paper"
         >
           <XIcon size={16} />
         </button>

@@ -173,8 +173,97 @@ body {
   .skeleton {
     @apply animate-pulse rounded-lg bg-ink-100;
   }
-  .safe-bottom {
-    padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}
+
+/* ---------------------------------------------------------------------------
+ * Safe areas and dynamic viewport units.
+ *
+ * Installed PWAs and notched phones report non-zero safe-area insets with
+ * `viewport-fit=cover`. These rules are intentionally unlayered so they win
+ * over Tailwind utilities, and every declaration collapses to the current
+ * layout on devices without insets.
+ * ------------------------------------------------------------------------ */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* Kill the legacy 300ms tap delay and double-tap-to-zoom on interactions;
+   * pinch zoom stays available for accessibility. */
+  touch-action: manipulation;
+}
+
+body {
+  /* Landscape cutouts: keep flow content off the notch edges. */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  /* Installed PWAs should not rubber-band/refresh under a scroll gesture. */
+  overscroll-behavior-y: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* One global switch for users who ask for less motion: transitions and
+ * animations collapse to instant instead of being removed, so state changes
+ * still show their final styles. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Upgrade every full-screen wrapper from vh to dvh so mobile browser chrome
+ * (address bar, gesture bar) can never clip the layout. */
+@supports (min-height: 100dvh) {
+  .min-h-screen {
+    min-height: 100dvh;
+  }
+}
+
+/* Applied to the outer element of sticky page headers, whose inner row keeps
+ * its own vertical padding. */
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Bottom-anchored bars: home indicator clearance with a sensible minimum. */
+.safe-bottom {
+  padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+}
+
+/* Fixed bars span the viewport, so body padding cannot reach them; these keep
+ * their content inside landscape cutouts. */
+.safe-bar-x {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+.safe-bar-x-tight {
+  padding-left: max(0.5rem, env(safe-area-inset-left));
+  padding-right: max(0.5rem, env(safe-area-inset-right));
+}
+
+/* Floating notices: stay inside the screen on both axes. */
+.safe-float-x {
+  left: max(0.75rem, env(safe-area-inset-left));
+  right: max(0.75rem, env(safe-area-inset-right));
+}
+
+/* Sheets and dialogs: track the visible viewport as mobile browser chrome
+ * shows and hides, instead of the unchanging legacy vh unit. */
+.max-h-sheet {
+  max-height: 92vh;
+}
+@supports (height: 100dvh) {
+  .max-h-sheet {
+    max-height: 92dvh;
   }
 }
 
@@ -216,3 +305,35 @@ body {
     animation: none;
   }
 }
+
+/* Mouse-draggable horizontal strips (salon and service rows). */
+.bb-drag {
+  cursor: grab;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.bb-drag.is-dragging {
+  cursor: grabbing;
+  scroll-snap-type: none;
+}
+.bb-drag > * {
+  scroll-snap-align: start;
+}
+.bb-drag img,
+.bb-drag a {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+html.bb-dragging,
+html.bb-dragging * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+@media (min-width: 640px) {
+  .bb-drag {
+    cursor: auto;
+    scroll-snap-type: none;
+  }
+}
+

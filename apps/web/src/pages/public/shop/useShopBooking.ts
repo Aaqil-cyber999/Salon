@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -23,12 +23,22 @@ export type BookingStep = 1 | 2 | 3;
  */
 export function useShopBooking(slug: string, shop: PublicShop) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const toast = useToast();
 
+  /* "Book again" links carry the previous service and barber as query params.
+   * They are read once on mount; afterwards the customer drives the flow. */
+  const prefillRef = useRef<BookingPrefill | null>(null);
+  if (!prefillRef.current) prefillRef.current = readPrefill(shop, searchParams);
+  const prefill = prefillRef.current;
+
   const [step, setStep] = useState<BookingStep>(1);
-  const [serviceId, setServiceId] = useState<string | null>(null);
-  const [staffId, setStaffId] = useState<string | null>(null);
+  const [serviceId, setServiceId] = useState<string | null>(prefill.serviceId);
+  const [staffId, setStaffId] = useState<string | null>(prefill.staffId);
+  const [prefillNotice, setPrefillNotice] = useState<string | null>(
+    prefill.notice,
+  );
   const [date, setDate] = useState("");
   const [slot, setSlot] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | undefined>();
@@ -176,6 +186,7 @@ export function useShopBooking(slug: string, shop: PublicShop) {
   function selectService(nextServiceId: string) {
     setServiceId(nextServiceId);
     setSlot(null);
+    setPrefillNotice(null);
   }
 
   function selectStaff(nextStaffId: string | null) {
@@ -194,6 +205,7 @@ export function useShopBooking(slug: string, shop: PublicShop) {
     serviceId,
     service,
     staffId,
+    prefillNotice,
     selectableStaff,
     date,
     dates,
@@ -213,6 +225,37 @@ export function useShopBooking(slug: string, shop: PublicShop) {
     selectService,
     selectStaff,
     selectDate,
+  };
+}
+
+type BookingPrefill = {
+  serviceId: string | null;
+  staffId: string | null;
+  notice: string | null;
+};
+
+function readPrefill(shop: PublicShop, params: URLSearchParams): BookingPrefill {
+  const requestedService = params.get("service");
+  if (!requestedService) {
+    return { serviceId: null, staffId: null, notice: null };
+  }
+  const match = shop.services.find((entry) => entry.id === requestedService);
+  if (!match) {
+    return {
+      serviceId: null,
+      staffId: null,
+      notice:
+        "The service from your last booking is no longer offered here. Pick another service to continue.",
+    };
+  }
+  const requestedStaff = params.get("staff");
+  const staffAllowed =
+    requestedStaff !== null &&
+    (match.staffIds.length === 0 || match.staffIds.includes(requestedStaff));
+  return {
+    serviceId: match.id,
+    staffId: staffAllowed ? requestedStaff : null,
+    notice: null,
   };
 }
 

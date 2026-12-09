@@ -40,6 +40,15 @@ export function BookingPanel({
           </div>
         </div>
 
+        {booking.prefillNotice ? (
+          <div
+            role="status"
+            className="border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200"
+          >
+            {booking.prefillNotice}
+          </div>
+        ) : null}
+
         <div className="p-5 sm:p-6">
           {booking.step === 1 ? <ServiceStep shop={shop} booking={booking} /> : null}
           {booking.step === 2 ? <ScheduleStep shop={shop} booking={booking} /> : null}

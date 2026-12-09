@@ -45,7 +45,7 @@ export default defineConfig({
         theme_color: "#171614",
         background_color: "#F7F3EC",
         display: "standalone",
-        orientation: "portrait",
+        orientation: "any",
         // Relative URLs resolve against the manifest location, so the same
         // manifest works at "/" and under a GitHub Pages subpath.
         start_url: "./",

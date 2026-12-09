@@ -13,7 +13,16 @@ import {
 } from "../../../components/icons";
 import { useFavoriteShops } from "../../../lib/favorites";
 import { publicApi } from "../../../lib/public-api";
+import { useDragScroll } from "../../../lib/use-drag-scroll";
 import type { ShopDirectoryResponse } from "../../../types";
+
+/* One card layout shared by every breakpoint: a snap-sized card in the phone
+ * strip, a normal grid cell from `sm` up. */
+const cardItemShell =
+  "group w-[82%] max-w-xs shrink-0 sm:w-auto sm:max-w-none sm:shrink";
+
+const stripShell =
+  "-mx-4 mt-6 flex snap-x gap-3 overflow-x-auto px-4 pb-1 bb-drag sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3";
 
 export function ShopDirectory({ search }: { search: string }) {
   const deferredSearch = useDeferredValue(search);
@@ -40,6 +49,11 @@ export function ShopDirectory({ search }: { search: string }) {
           <h2 className="mt-2 text-2xl font-semibold text-ink-950 sm:text-3xl">
             {query ? `Shops matching “${query}”` : "Book with a local shop"}
           </h2>
+          {!query && typeof count === "number" && count > 1 ? (
+            <p className="mt-1 text-xs text-ink-400 sm:hidden">
+              Swipe to browse · tap a shop to book
+            </p>
+          ) : null}
         </div>
         {typeof count === "number" && count > 0 ? (
           <p className="text-sm text-ink-500">
@@ -100,9 +114,12 @@ function DirectoryBody({
 }) {
   if (state.isLoading) {
     return (
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className={stripShell} aria-hidden="true">
         {Array.from({ length: 3 }, (_, index) => (
-          <Card key={index} className="space-y-3 p-5">
+          <Card
+            key={index}
+            className="w-[82%] max-w-xs shrink-0 space-y-3 p-5 sm:w-auto sm:max-w-none"
+          >
             <div className="flex gap-3">
               <Skeleton className="h-14 w-14 rounded-2xl" />
               <div className="flex-1 space-y-2 py-1">
@@ -139,11 +156,24 @@ function DirectoryBody({
     );
   }
 
+  return <ShopStrip shops={state.data.shops} />;
+}
+
+/* Mounting the strip only once shops exist lets the drag hook attach to the
+ * real scroller element; it cannot bind while the skeleton is rendered. */
+function ShopStrip({ shops }: { shops: ShopDirectoryResponse["shops"] }) {
+  const dragRef = useDragScroll<HTMLDivElement>();
+
   return (
-    <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {state.data.shops.map((shop) => (
-        <Link key={shop.id} to={`/shop/${shop.slug}`} className="group">
-          <Card className="relative flex h-full flex-col gap-4 p-5 transition group-hover:-translate-y-0.5 group-hover:border-brand-200 group-hover:shadow-lift">
+    <div ref={dragRef} className={stripShell}>
+      {shops.map((shop) => (
+        <Link
+          key={shop.id}
+          to={`/shop/${shop.slug}`}
+          className={cardItemShell}
+          draggable={false}
+        >
+          <Card className="relative flex h-full flex-col gap-4 p-5 transition group-hover:border-brand-200 group-hover:shadow-lift sm:group-hover:-translate-y-0.5">
             <FavoriteButton
               shop={{ id: shop.id, slug: shop.slug, name: shop.name }}
               className="absolute right-3 top-3"
