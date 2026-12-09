@@ -12,6 +12,7 @@ import { AuthProvider } from "./lib/auth";
 import { ThemeProvider } from "./lib/theme-mode";
 import { ActiveShopProvider } from "./lib/shop";
 import { Spinner, ToastProvider } from "./components/ui";
+import { BrandMark } from "./components/brand";
 import { InstallPrompt } from "./components/InstallPrompt";
 import { UpdateNotice } from "./components/UpdateNotice";
 import { RequireAuth } from "./pages/auth/RequireAuth";
@@ -72,7 +73,8 @@ function LegacyShopRedirect() {
 
 function RouteFallback() {
   return (
-    <div className="flex min-h-screen items-center justify-center">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4">
+      <BrandMark size={44} />
       <Spinner className="h-7 w-7 text-brand-600" />
     </div>
   );

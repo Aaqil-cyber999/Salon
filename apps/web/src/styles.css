@@ -177,3 +177,42 @@ body {
     padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
   }
 }
+
+/* Scissors loading animation: the two blades snip open and closed. */
+.bb-snip-blade-a,
+.bb-snip-blade-b {
+  transform-box: view-box;
+  transform-origin: 13.5px 16px;
+}
+.bb-snip-blade-a {
+  animation: bb-snip-a 1.05s ease-in-out infinite;
+}
+.bb-snip-blade-b {
+  animation: bb-snip-b 1.05s ease-in-out infinite;
+}
+@keyframes bb-snip-a {
+  0%,
+  100% {
+    transform: rotate(-10deg);
+  }
+  42%,
+  58% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes bb-snip-b {
+  0%,
+  100% {
+    transform: rotate(10deg);
+  }
+  42%,
+  58% {
+    transform: rotate(-6deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bb-snip-blade-a,
+  .bb-snip-blade-b {
+    animation: none;
+  }
+}

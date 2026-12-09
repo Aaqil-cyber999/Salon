@@ -27,8 +27,143 @@
     <meta name="apple-mobile-web-app-title" content="BarberBook" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>BarberBook</title>
+    <style>
+      /* Boot splash: painted before any JS/CSS arrives, so launching the PWA
+       * never shows an empty black screen. Always brand cream, both themes. */
+      html, body { margin: 0; background: #f7f3ec; }
+      #boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 32px;
+        background:
+          radial-gradient(120% 90% at 50% 0%, #fffdf8 0%, #f7f3ec 58%, #f1ebdf 100%);
+        color: #171614;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+        text-align: center;
+        transition: opacity 0.35s ease;
+      }
+      #boot-splash.bb-boot-hide { opacity: 0; pointer-events: none; }
+      #boot-splash .bb-boot-mark {
+        width: 92px;
+        height: 92px;
+        filter: drop-shadow(0 14px 28px rgba(23, 22, 20, 0.22));
+        animation: bb-boot-pop 0.65s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+      }
+      #boot-splash .bb-boot-name {
+        margin: 6px 0 0;
+        font-size: 23px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      #boot-splash .bb-boot-name span { color: #147a5f; }
+      #boot-splash .bb-boot-tag {
+        margin: 0;
+        font-size: 12px;
+        letter-spacing: 0.04em;
+        color: #6d6458;
+      }
+      #boot-splash .bb-boot-loader {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 14px;
+        color: #171614;
+      }
+      #boot-splash .bb-boot-cut {
+        width: 30px;
+        height: 30px;
+        overflow: visible;
+        animation: bb-boot-sway 1.05s ease-in-out infinite;
+      }
+      #boot-splash .bb-boot-blade-a,
+      #boot-splash .bb-boot-blade-b {
+        transform-box: view-box;
+        transform-origin: 13.5px 16px;
+      }
+      #boot-splash .bb-boot-blade-a { animation: bb-boot-snip-a 1.05s ease-in-out infinite; }
+      #boot-splash .bb-boot-blade-b { animation: bb-boot-snip-b 1.05s ease-in-out infinite; }
+      #boot-splash .bb-boot-line {
+        width: 74px;
+        height: 0;
+        border-bottom: 2px dashed rgba(23, 22, 20, 0.28);
+        animation: bb-boot-dash 0.9s linear infinite;
+      }
+      #boot-splash .bb-boot-loading {
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #6d6458;
+        animation: bb-boot-breathe 1.6s ease-in-out infinite;
+      }
+      @keyframes bb-boot-pop {
+        from { opacity: 0; transform: scale(0.86) translateY(8px); }
+        to { opacity: 1; transform: none; }
+      }
+      @keyframes bb-boot-snip-a {
+        0%, 100% { transform: rotate(-10deg); }
+        42%, 58% { transform: rotate(6deg); }
+      }
+      @keyframes bb-boot-snip-b {
+        0%, 100% { transform: rotate(10deg); }
+        42%, 58% { transform: rotate(-6deg); }
+      }
+      @keyframes bb-boot-sway {
+        0%, 100% { transform: translateX(-2px); }
+        45%, 60% { transform: translateX(2px); }
+      }
+      @keyframes bb-boot-dash {
+        from { border-bottom-color: rgba(200, 155, 60, 0.65); }
+        to { border-bottom-color: rgba(23, 22, 20, 0.22); }
+      }
+      @keyframes bb-boot-breathe {
+        0%, 100% { opacity: 0.45; }
+        50% { opacity: 1; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-splash .bb-boot-mark,
+        #boot-splash .bb-boot-cut,
+        #boot-splash .bb-boot-blade-a,
+        #boot-splash .bb-boot-blade-b,
+        #boot-splash .bb-boot-line,
+        #boot-splash .bb-boot-loading { animation: none; }
+      }
+    </style>
   </head>
   <body>
+    <div id="boot-splash" role="status" aria-live="polite" aria-label="Loading BarberBook">
+      <svg class="bb-boot-mark" viewBox="0 0 512 512" aria-hidden="true">
+        <rect width="512" height="512" rx="112" fill="#171614" />
+        <circle cx="256" cy="256" r="184" fill="none" stroke="#C89B3C" stroke-width="7" stroke-opacity="0.55" />
+        <g fill="none" stroke="#F7F3EC" stroke-width="34" stroke-linecap="square">
+          <path d="M200 136 V 384" />
+          <path d="M200 136 H282 A58 58 0 0 1 282 252 H200" />
+          <path d="M200 252 H298 A66 66 0 0 1 298 384 H200" />
+        </g>
+      </svg>
+      <p class="bb-boot-name">Barber<span>Book</span></p>
+      <p class="bb-boot-tag">Book your next cut</p>
+      <div class="bb-boot-loader" aria-hidden="true">
+        <svg class="bb-boot-cut" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <g class="bb-boot-blade-a">
+            <circle cx="6.4" cy="10.6" r="2.7" />
+            <path d="M8.6 12.2 13.5 16 28 8.5" />
+          </g>
+          <g class="bb-boot-blade-b">
+            <circle cx="6.4" cy="21.4" r="2.7" />
+            <path d="M8.6 19.8 13.5 16 28 23.5" />
+          </g>
+        </svg>
+        <span class="bb-boot-line"></span>
+        <span class="bb-boot-loading">Loading</span>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

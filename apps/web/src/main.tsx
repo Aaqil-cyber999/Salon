@@ -16,3 +16,14 @@ createRoot(container).render(
     <App />
   </StrictMode>,
 );
+
+/* Retire the static boot splash once React has painted its first screen.
+ * Two frames make sure the fallback route (or real content) is visible. */
+requestAnimationFrame(() => {
+  requestAnimationFrame(() => {
+    const splash = document.getElementById("boot-splash");
+    if (!splash) return;
+    splash.classList.add("bb-boot-hide");
+    window.setTimeout(() => splash.remove(), 400);
+  });
+});
