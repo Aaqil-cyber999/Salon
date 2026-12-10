@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
+import { useI18n } from "../../lib/i18n";
 import { ScissorsIcon } from "../icons";
 
 export function Card({
@@ -80,8 +81,9 @@ const statusTones: Record<
 };
 
 export function StatusBadge({ status }: { status: string }) {
+  const { t } = useI18n();
   const meta = statusTones[status] ?? { tone: "neutral" as const, label: status };
-  return <Badge tone={meta.tone}>{meta.label}</Badge>;
+  return <Badge tone={meta.tone}>{t(meta.label)}</Badge>;
 }
 
 export function EmptyState({

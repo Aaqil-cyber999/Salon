@@ -17,6 +17,7 @@ import {
   mapsLink,
   whatsappLink,
 } from "../../../lib/format";
+import { useI18n } from "../../../lib/i18n";
 import type { BookingResponse } from "../../../types";
 import { BookingRow } from "./BookingRow";
 
@@ -28,6 +29,7 @@ export function BookingSummaryCard({
   timeZone: string;
 }) {
   const { shop } = booking;
+  const { t } = useI18n();
   const address = [shop.addressLine, shop.city].filter(Boolean).join(", ");
   const cancelled =
     booking.status === "cancelled" || booking.status === "rejected";
@@ -38,7 +40,7 @@ export function BookingSummaryCard({
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest opacity-75">
-              Booking reference
+              {t("Booking reference")}
             </p>
             <p className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
               {booking.reference}
@@ -85,7 +87,7 @@ export function BookingSummaryCard({
                   href={`tel:${shop.phone.replace(/\s/g, "")}`}
                   className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-ink-100 px-2.5 text-xs font-medium text-ink-800"
                 >
-                  <PhoneIcon size={13} /> Call shop
+                  <PhoneIcon size={13} /> {t("Call shop")}
                 </a>
               ) : null}
               {shop.whatsappNumber ? (
@@ -106,31 +108,37 @@ export function BookingSummaryCard({
         </div>
 
         <div className="space-y-2.5 px-5 py-4 text-sm">
-          <BookingRow label="Service" value={booking.serviceName} />
-          <BookingRow label="Barber" value={booking.staffName ?? "Any barber"} />
-          <BookingRow label="Duration" value={formatDuration(booking.durationMinutes)} />
-          <BookingRow label="Name" value={booking.customerName} />
-          <BookingRow label="Phone" value={booking.customerPhone} />
+          <BookingRow label={t("Service")} value={booking.serviceName} />
+          <BookingRow
+            label={t("Barber")}
+            value={booking.staffName ?? t("Any barber")}
+          />
+          <BookingRow
+            label={t("Duration")}
+            value={formatDuration(booking.durationMinutes)}
+          />
+          <BookingRow label={t("Name")} value={booking.customerName} />
+          <BookingRow label={t("Phone")} value={booking.customerPhone} />
           {booking.customerNote ? (
-            <BookingRow label="Your note" value={booking.customerNote} />
+            <BookingRow label={t("Your note")} value={booking.customerNote} />
           ) : null}
         </div>
 
         <div className="space-y-2 px-5 py-4 text-sm">
           <BookingRow
-            label="Service price"
+            label={t("Service price")}
             value={formatMoney(booking.servicePriceCents, shop.currency)}
           />
           <BookingRow
-            label="Appointment fee"
+            label={t("Appointment fee")}
             value={
               booking.appointmentFeeCents === 0
-                ? "Free"
+                ? t("Free")
                 : formatMoney(booking.appointmentFeeCents, shop.currency)
             }
           />
           <div className="flex items-center justify-between border-t border-ink-100 pt-2.5 text-base font-semibold text-ink-950">
-            <span>Pay at the shop</span>
+            <span>{t("Pay at the shop")}</span>
             <span className="tabular-nums">
               {formatMoney(booking.totalCents, shop.currency)}
             </span>
@@ -146,9 +154,13 @@ export function BookingSummaryCard({
           <div className="flex items-start gap-2 px-5 py-4 text-sm text-danger-600">
             <AlertIcon size={16} className="mt-0.5" />
             <p>
-              This booking is {booking.status}
-              {booking.cancelReason ? `: ${booking.cancelReason}` : "."} You are
-              welcome to book a new time.
+              {t(
+                "This booking is {status}{reason}. You are welcome to book a new time.",
+                {
+                  status: t(booking.status === "rejected" ? "Rejected" : "Cancelled"),
+                  reason: booking.cancelReason ? `: ${booking.cancelReason}` : ".",
+                },
+              )}
             </p>
           </div>
         ) : null}

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Logo } from "../../../components/brand";
+import { useI18n } from "../../../lib/i18n";
 import {
   CheckIcon,
   ChevronRightIcon,
@@ -22,6 +23,8 @@ const shopLinks: Array<{ label: string; to: string }> = [
 const guarantees = ["Live availability", "Pay at the shop", "No app needed"];
 
 export function HomeFooter() {
+  const { t } = useI18n();
+
   return (
     <footer className="relative overflow-hidden border-t border-ink-100 bg-paper/80">
       <div className="pointer-events-none absolute -left-24 top-0 h-64 w-64 rounded-full bg-brand-500/10 blur-3xl" />
@@ -38,8 +41,9 @@ export function HomeFooter() {
           <div>
             <Logo />
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-500">
-              Your next cut is one tap away. Real availability from local
-              barbershops — grab a slot, walk in, and pay at the shop.
+              {t(
+                "Your next cut is one tap away. Real availability from local barbershops — grab a slot, walk in, and pay at the shop.",
+              )}
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               {guarantees.map((item) => (
@@ -48,15 +52,15 @@ export function HomeFooter() {
                   className="inline-flex items-center gap-1 rounded-full border border-ink-200 bg-cream/50 px-2.5 py-1 text-[11px] font-medium text-ink-600"
                 >
                   <CheckIcon size={11} className="text-brand-600" />
-                  {item}
+                  {t(item)}
                 </span>
               ))}
             </div>
           </div>
 
-          <nav aria-label="Customers">
+          <nav aria-label={t("Customers")}>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-400">
-              Customers
+              {t("Customers")}
             </p>
             <ul className="mt-4 space-y-2.5">
               {customerLinks.map((link) => (
@@ -66,14 +70,14 @@ export function HomeFooter() {
                       href={link.href}
                       className="text-sm text-ink-600 transition hover:text-ink-950"
                     >
-                      {link.label}
+                      {t(link.label)}
                     </a>
                   ) : (
                     <Link
                       to={link.to ?? "/"}
                       className="text-sm text-ink-600 transition hover:text-ink-950"
                     >
-                      {link.label}
+                      {t(link.label)}
                     </Link>
                   )}
                 </li>
@@ -81,9 +85,9 @@ export function HomeFooter() {
             </ul>
           </nav>
 
-          <nav aria-label="For barbershops">
+          <nav aria-label={t("For barbershops")}>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-400">
-              For barbershops
+              {t("For barbershops")}
             </p>
             <ul className="mt-4 space-y-2.5">
               {shopLinks.map((link) => (
@@ -92,7 +96,7 @@ export function HomeFooter() {
                     to={link.to}
                     className="text-sm text-ink-600 transition hover:text-ink-950"
                   >
-                    {link.label}
+                    {t(link.label)}
                   </Link>
                 </li>
               ))}
@@ -104,27 +108,31 @@ export function HomeFooter() {
               <HeartIcon size={18} />
             </span>
             <p className="mt-3 text-sm font-semibold text-ink-950">
-              Keep your barber close
+              {t("Keep your barber close")}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-ink-500">
-              Tap the heart on any shop and it stays in your favourites — no
-              more searching for the same place every time.
+              {t(
+                "Tap the heart on any shop and it stays in your favourites — no more searching for the same place every time.",
+              )}
             </p>
             <a
               href="#shops"
               className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 transition hover:text-brand-800"
             >
-              Find a shop
+              {t("Find a shop")}
               <ChevronRightIcon size={13} />
             </a>
           </div>
         </div>
 
         <div className="mt-12 flex flex-col gap-3 border-t border-ink-100 pt-6 text-xs text-ink-400 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} BarberBook · Made for Sri Lankan barbershops</p>
+          <p>
+            © {new Date().getFullYear()} BarberBook ·{" "}
+            {t("Made for Sri Lankan barbershops")}
+          </p>
           <p className="inline-flex items-center gap-1.5">
             <HeartIcon size={12} className="text-danger-500" fill="currentColor" />
-            No apps, no online payment — just good cuts.
+            {t("No apps, no online payment — just good cuts.")}
           </p>
         </div>
       </div>

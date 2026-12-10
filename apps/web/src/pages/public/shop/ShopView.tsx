@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { PublicShop } from "@barberbook/shared";
 import { Logo } from "../../../components/brand";
 import { FavoriteButton } from "../../../components/favorite-button";
+import { LanguageSwitcher } from "../../../components/language-switcher";
+import { useI18n } from "../../../lib/i18n";
 import { accentVars } from "../../../lib/theme";
 import { ShopChooser } from "../home/ShopChooser";
 import { BookingPanel } from "./BookingPanel";
@@ -14,6 +16,7 @@ import { todayHoursLabel } from "./opening-hours";
 import { useShopBooking } from "./useShopBooking";
 
 export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
+  const { t } = useI18n();
   const booking = useShopBooking(slug, shop);
   const suspended = shop.status !== "active";
   const location = useLocation();
@@ -44,13 +47,14 @@ export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
     <div style={accentVars(shop.accentColor)} className="min-h-screen pb-28 lg:pb-10">
       <header className="safe-top border-b border-ink-100 bg-paper/80 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <Logo to="/" />
-          <div className="flex items-center gap-2 sm:gap-3">
+          <Logo to="/" responsive />
+          <div className="flex items-center gap-1 sm:gap-3">
+            <LanguageSwitcher compact />
             <Link
               to="/find-booking"
-              className="text-xs font-medium text-ink-600 hover:text-ink-950 sm:text-sm"
+              className="whitespace-nowrap text-xs font-medium text-ink-600 hover:text-ink-950 sm:text-sm"
             >
-              Find my booking
+              {t("Find my booking")}
             </Link>
             <FavoriteButton
               shop={{ id: shop.id, slug: shop.slug, name: shop.name }}
@@ -62,8 +66,9 @@ export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
       {suspended ? (
         <div className="mx-auto mt-4 max-w-5xl px-4">
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-            This shop is not taking online bookings right now. You can still call
-            them directly.
+            {t(
+              "This shop is not taking online bookings right now. You can still call them directly.",
+            )}
           </div>
         </div>
       ) : null}
@@ -71,7 +76,7 @@ export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
       <main className="mx-auto max-w-5xl px-4">
         <ShopHero
           shop={shop}
-          todayLabel={todayHoursLabel(shop.workingHours, shop.timezone)}
+          todayLabel={t(todayHoursLabel(shop.workingHours, shop.timezone))}
           live={<LiveQueue shop={shop} />}
         />
         <OpeningHoursCard workingHours={shop.workingHours} />
@@ -82,7 +87,7 @@ export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
           <Link to="/" className="font-semibold text-ink-600">
             BarberBook
           </Link>{" "}
-          · Made for Sri Lankan barbershops
+          · {t("Made for Sri Lankan barbershops")}
         </footer>
       </main>
 

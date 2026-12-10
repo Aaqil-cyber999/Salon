@@ -12,6 +12,7 @@ import {
   formatMoney,
   formatTime,
 } from "../../../lib/format";
+import { useI18n } from "../../../lib/i18n";
 import type { ShopBooking } from "./useShopBooking";
 
 export function DetailsStep({
@@ -21,6 +22,7 @@ export function DetailsStep({
   shop: PublicShop;
   booking: ShopBooking;
 }) {
+  const { t } = useI18n();
   const { service, slot, form, create } = booking;
   if (!service || !slot) return null;
 
@@ -55,13 +57,13 @@ export function DetailsStep({
           onClick={() => booking.setStep(2)}
           className="mt-1.5 text-xs font-semibold accent-text underline underline-offset-2"
         >
-          Change time
+          {t("Change time")}
         </button>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Field
-          label="Your name"
+          label={t("Your name")}
           error={form.formState.errors.customerName?.message}
           required
         >
@@ -72,8 +74,8 @@ export function DetailsStep({
           />
         </Field>
         <Field
-          label="Phone number"
-          hint="Sri Lankan mobile"
+          label={t("Phone number")}
+          hint={t("Sri Lankan mobile")}
           error={form.formState.errors.customerPhone?.message}
           required
         >
@@ -87,8 +89,8 @@ export function DetailsStep({
       </div>
 
       <Field
-        label="Note for the barber"
-        hint="Optional"
+        label={t("Note for the barber")}
+        hint={t("Optional")}
         error={form.formState.errors.customerNote?.message}
       >
         <Textarea
@@ -106,15 +108,15 @@ export function DetailsStep({
           </span>
         </div>
         <div className="mt-1.5 flex items-center justify-between text-sm text-ink-600">
-          <span>Appointment fee</span>
+          <span>{t("Appointment fee")}</span>
           <span className="tabular-nums">
             {service.appointmentFeeCents === 0
-              ? "Free"
+              ? t("Free")
               : formatMoney(service.appointmentFeeCents, shop.currency)}
           </span>
         </div>
         <div className="mt-3 flex items-center justify-between border-t border-ink-100 pt-3 text-base font-semibold text-ink-950">
-          <span>Pay at the shop</span>
+          <span>{t("Pay at the shop")}</span>
           <span className="tabular-nums">
             {formatMoney(service.totalCents, shop.currency)}
           </span>
@@ -138,10 +140,12 @@ export function DetailsStep({
           {...form.register("consent")}
         />
         <span>
-          I agree to the shop&apos;s booking and cancellation rules.
+          {t("I agree to the shop's booking and cancellation rules.")}{" "}
           {shop.allowCustomerCancel
-            ? ` I can cancel online up to ${formatDuration(shop.cancelCutoffMinutes)} before my appointment.`
-            : " Online cancellation is not available; call the shop instead."}
+            ? t("I can cancel online up to {cutoff} before my appointment.", {
+                cutoff: formatDuration(shop.cancelCutoffMinutes),
+              })
+            : t("Online cancellation is not available; call the shop instead.")}
         </span>
       </label>
       {form.formState.errors.consent ? (
@@ -152,10 +156,10 @@ export function DetailsStep({
 
       <div className="flex items-center justify-between gap-3">
         <Button type="button" variant="ghost" onClick={() => booking.setStep(2)}>
-          <ChevronLeftIcon size={16} /> Back
+          <ChevronLeftIcon size={16} /> {t("Back")}
         </Button>
         <Button type="submit" variant="accent" loading={create.isPending}>
-          {create.isPending ? "Confirming" : "Confirm booking"}{" "}
+          {create.isPending ? t("Confirming") : t("Confirm booking")}{" "}
           {create.isPending ? null : <CheckIcon size={16} />}
         </Button>
       </div>

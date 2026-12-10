@@ -7,6 +7,8 @@ import { normalizeSriLankanPhone } from "@barberbook/shared";
 import { ApiError } from "../../lib/api";
 import { publicApi } from "../../lib/public-api";
 import { Logo } from "../../components/brand";
+import { LanguageSwitcher } from "../../components/language-switcher";
+import { useI18n } from "../../lib/i18n";
 import { Turnstile } from "../../components/Turnstile";
 import { Button, Card, ErrorState, Field, Input } from "../../components/ui";
 import { ChevronLeftIcon, ClockIcon, LockIcon } from "../../components/icons";
@@ -36,6 +38,8 @@ const schema = z.object({
 type FormValues = z.input<typeof schema>;
 
 export default function FindBookingPage() {
+  const { t } = useI18n();
+  const maybeT = (message?: string) => (message ? t(message) : undefined);
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [formError, setFormError] = useState<string | null>(null);
@@ -64,7 +68,7 @@ export default function FindBookingPage() {
       setFormError(
         error instanceof ApiError
           ? error.message
-          : "We could not find that booking. Check the details and try again.",
+          : t("We could not find that booking. Check the details and try again."),
       );
       if (error instanceof ApiError && error.code === "turnstile_failed") {
         setTurnstileKey((key) => key + 1);
@@ -73,17 +77,18 @@ export default function FindBookingPage() {
   }
 
   useEffect(() => {
-    document.title = "Find your booking · BarberBook";
+    document.title = `${t("Find your booking")} · BarberBook`;
     return () => {
       document.title = "BarberBook";
     };
-  }, []);
+  }, [t]);
 
   return (
     <div className="min-h-screen">
       <header className="safe-top border-b border-ink-100 bg-paper/80 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
           <Logo />
+          <LanguageSwitcher compact />
         </div>
       </header>
 
@@ -92,15 +97,16 @@ export default function FindBookingPage() {
           to="/"
           className="inline-flex items-center gap-1 text-sm font-medium text-ink-500 hover:text-ink-900"
         >
-          <ChevronLeftIcon size={16} /> Home
+          <ChevronLeftIcon size={16} /> {t("Home")}
         </Link>
 
         <h1 className="mt-4 text-3xl font-semibold text-ink-950">
-          Find your booking
+          {t("Find your booking")}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-500">
-          Enter the shop link and the details you booked with. We will open your
-          booking page where you can cancel or pick a new time.
+          {t(
+            "Enter the shop link and the details you booked with. We will open your booking page where you can cancel or pick a new time.",
+          )}
         </p>
 
         <Card className="mt-6 p-5 sm:p-6">
@@ -108,9 +114,9 @@ export default function FindBookingPage() {
             {formError ? <ErrorState message={formError} /> : null}
 
             <Field
-              label="Shop link"
-              hint="The part after /shop/"
-              error={form.formState.errors.slug?.message}
+              label={t("Shop link")}
+              hint={t("The part after /shop/")}
+              error={maybeT(form.formState.errors.slug?.message)}
               required
             >
               <div className="relative">
@@ -128,9 +134,9 @@ export default function FindBookingPage() {
             </Field>
 
             <Field
-              label="Booking reference"
-              hint="Looks like BK-ABC123"
-              error={form.formState.errors.reference?.message}
+              label={t("Booking reference")}
+              hint={t("Looks like BK-ABC123")}
+              error={maybeT(form.formState.errors.reference?.message)}
               required
             >
               <Input
@@ -141,9 +147,9 @@ export default function FindBookingPage() {
             </Field>
 
             <Field
-              label="Phone number"
-              hint="Used for the booking"
-              error={form.formState.errors.phone?.message}
+              label={t("Phone number")}
+              hint={t("Used for the booking")}
+              error={maybeT(form.formState.errors.phone?.message)}
               required
             >
               <Input
@@ -162,7 +168,7 @@ export default function FindBookingPage() {
               className="w-full"
               loading={form.formState.isSubmitting}
             >
-              Find my booking
+              {t("Find my booking")}
             </Button>
           </form>
         </Card>
@@ -170,16 +176,18 @@ export default function FindBookingPage() {
         <div className="mt-5 flex items-start gap-3 rounded-2xl border border-ink-100 bg-paper/60 p-4 text-xs leading-relaxed text-ink-500">
           <ClockIcon size={16} className="mt-0.5 shrink-0 text-ink-400" />
           <p>
-            Your booking link is the easiest way back. If you saved it, open it
-            directly. Booking links expire 30 days after the appointment.
+            {t(
+              "Your booking link is the easiest way back. If you saved it, open it directly. Booking links expire 30 days after the appointment.",
+            )}
           </p>
         </div>
 
         <div className="mt-3 flex items-start gap-3 rounded-2xl border border-ink-100 bg-paper/60 p-4 text-xs leading-relaxed text-ink-500">
           <LockIcon size={16} className="mt-0.5 shrink-0 text-ink-400" />
           <p>
-            We only show a booking when the reference and phone number match.
-            The shop never sees this search.
+            {t(
+              "We only show a booking when the reference and phone number match. The shop never sees this search.",
+            )}
           </p>
         </div>
       </main>

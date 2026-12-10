@@ -1,5 +1,6 @@
 import type { PublicShop } from "@barberbook/shared";
 import { Card } from "../../../components/ui";
+import { useI18n } from "../../../lib/i18n";
 import { DetailsStep } from "./DetailsStep";
 import { ScheduleStep } from "./ScheduleStep";
 import { ServiceStep } from "./ServiceStep";
@@ -12,6 +13,8 @@ export function BookingPanel({
   shop: PublicShop;
   booking: ShopBooking;
 }) {
+  const { t } = useI18n();
+
   return (
     <section id="book" className="mt-10 scroll-mt-4">
       <Card className="overflow-hidden">
@@ -19,9 +22,11 @@ export function BookingPanel({
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold text-ink-950">
-                Book an appointment
+                {t("Book an appointment")}
               </h2>
-              <p className="text-sm text-ink-500">Takes about a minute.</p>
+              <p className="text-sm text-ink-500">
+                {t("Takes about a minute.")}
+              </p>
             </div>
             <div className="flex items-center gap-1.5">
               {[1, 2, 3].map((entry) => (

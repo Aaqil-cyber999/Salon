@@ -4,7 +4,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { useMe } from "../../lib/shop";
+import { useI18n } from "../../lib/i18n";
 import { Logo } from "../../components/brand";
+import { LanguageSwitcher } from "../../components/language-switcher";
 import {
   Button,
   Card,
@@ -32,6 +34,7 @@ function toSlug(value: string): string {
 }
 
 export default function OnboardingPage() {
+  const { t } = useI18n();
   const { user, signOut } = useAuth();
   const me = useMe();
   const navigate = useNavigate();
@@ -57,9 +60,10 @@ export default function OnboardingPage() {
     onSuccess: async () => {
       toast.push({
         tone: "success",
-        title: "Shop request sent.",
-        description:
+        title: t("Shop request sent."),
+        description: t(
           "A platform administrator will review and approve your shop.",
+        ),
       });
       await queryClient.invalidateQueries({ queryKey: ["me"] });
       navigate("/dashboard/today", { replace: true });
@@ -73,7 +77,7 @@ export default function OnboardingPage() {
         setError(caught.message);
         return;
       }
-      setError("Could not create the shop. Please try again.");
+      setError(t("Could not create the shop. Please try again."));
     },
   });
 
@@ -87,7 +91,8 @@ export default function OnboardingPage() {
     <div className="min-h-screen">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top))]">
         <Logo />
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
+          <LanguageSwitcher compact />
           {user?.email ? (
             <span className="hidden text-xs text-ink-400 sm:inline">{user.email}</span>
           ) : null}
@@ -96,7 +101,7 @@ export default function OnboardingPage() {
             onClick={() => void signOut()}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-ink-500 transition hover:bg-ink-100 hover:text-ink-900"
           >
-            <LogOutIcon size={15} /> Sign out
+            <LogOutIcon size={15} /> {t("Sign out")}
           </button>
         </div>
       </header>
@@ -107,13 +112,14 @@ export default function OnboardingPage() {
             <ScissorsIcon size={23} />
           </span>
           <h1 className="mt-5 text-4xl font-semibold leading-tight text-ink-950">
-            Set up your shop.
+            {t("Set up your shop.")}
             <br />
-            Take bookings today.
+            {t("Take bookings today.")}
           </h1>
           <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ink-500">
-            One account can run more than one shop. You can invite barbers and
-            fine-tune every rule once you are in.
+            {t(
+              "One account can run more than one shop. You can invite barbers and fine-tune every rule once you are in.",
+            )}
           </p>
           <ul className="mt-7 space-y-3">
             {perks.map((perk) => (
@@ -121,25 +127,27 @@ export default function OnboardingPage() {
                 <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700">
                   <CheckIcon size={13} />
                 </span>
-                {perk}
+                {t(perk)}
               </li>
             ))}
           </ul>
         </section>
 
         <Card className="p-6 sm:p-8">
-          <h2 className="text-2xl font-semibold text-ink-950">Create your shop</h2>
+          <h2 className="text-2xl font-semibold text-ink-950">{t("Create your shop")}</h2>
           <p className="mt-1 text-sm text-ink-500">
-            Start with the name and public link. You can change them later.
+            {t("Start with the name and public link. You can change them later.")}
           </p>
 
           {blocked ? (
             <div className="mt-5 space-y-3">
               <ErrorState
-                message="Self-service shop creation is currently closed. Ask the BarberBook team to set up your shop, then refresh this page."
+                message={t(
+                  "Self-service shop creation is currently closed. Ask the BarberBook team to set up your shop, then refresh this page.",
+                )}
               />
               <Button variant="secondary" onClick={() => void me.refetch()}>
-                Check again
+                {t("Check again")}
               </Button>
             </div>
           ) : (
@@ -149,17 +157,19 @@ export default function OnboardingPage() {
                 event.preventDefault();
                 setError(null);
                 if (name.trim().length < 2) {
-                  setError("Enter your shop name.");
+                  setError(t("Enter your shop name."));
                   return;
                 }
                 if (!slugValid) {
-                  setError("Use a link of 3–40 lowercase letters, numbers or hyphens.");
+                  setError(
+                    t("Use a link of 3–40 lowercase letters, numbers or hyphens."),
+                  );
                   return;
                 }
                 create.mutate();
               }}
             >
-              <Field label="Shop name" required>
+              <Field label={t("Shop name")} required>
                 <Input
                   placeholder="Ceylon Fade Studio"
                   autoFocus
@@ -169,7 +179,7 @@ export default function OnboardingPage() {
               </Field>
 
               <Field
-                label="Public link"
+                label={t("Public link")}
                 required
                 hint={
                   <span className="inline-flex items-center gap-1">
@@ -203,12 +213,12 @@ export default function OnboardingPage() {
                 loading={create.isPending}
                 disabled={!name.trim() || !slugValid}
               >
-                Create shop
+                {t("Create shop")}
               </Button>
               <p className="text-center text-[11px] leading-relaxed text-ink-400">
-                Your shop stays hidden from customers until a platform
-                administrator approves it. You can set up services and hours in
-                the meantime.
+                {t(
+                  "Your shop stays hidden from customers until a platform administrator approves it. You can set up services and hours in the meantime.",
+                )}
               </p>
             </form>
           )}

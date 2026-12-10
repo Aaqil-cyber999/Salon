@@ -1,6 +1,7 @@
 import { Button } from "../../../components/ui";
 import { CheckIcon, ScissorsIcon } from "../../../components/icons";
 import { formatDuration, formatMoney } from "../../../lib/format";
+import { useI18n } from "../../../lib/i18n";
 import type { PublicShop } from "@barberbook/shared";
 import { BarberAvatar } from "./BarberAvatar";
 import type { ShopBooking } from "./useShopBooking";
@@ -12,10 +13,14 @@ export function ServiceStep({
   shop: PublicShop;
   booking: ShopBooking;
 }) {
+  const { t } = useI18n();
+
   return (
     <div className="space-y-5">
       <div>
-        <p className="text-sm font-semibold text-ink-900">1. Pick a service</p>
+        <p className="text-sm font-semibold text-ink-900">
+          {t("1. Pick a service")}
+        </p>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {shop.services.map((entry) => (
             <button
@@ -49,8 +54,8 @@ export function ServiceStep({
 
       <div>
         <p className="text-sm font-semibold text-ink-900">
-          2. Choose a barber{" "}
-          <span className="font-normal text-ink-400">(optional)</span>
+          {t("2. Choose a barber")}{" "}
+          <span className="font-normal text-ink-400">{t("(optional)")}</span>
         </p>
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
           <button
@@ -65,7 +70,7 @@ export function ServiceStep({
             <span className="flex h-14 w-14 items-center justify-center rounded-full bg-ink-100 text-ink-500">
               <ScissorsIcon size={22} />
             </span>
-            <span className="text-sm font-medium">Any barber</span>
+            <span className="text-sm font-medium">{t("Any barber")}</span>
           </button>
           {booking.selectableStaff.map((barber, index) => {
             const selected = booking.staffId === barber.id;
@@ -103,7 +108,7 @@ export function ServiceStep({
           onClick={booking.nextFromStepOne}
           disabled={!booking.serviceId}
         >
-          Choose a time <ChevronRightIcon size={16} />
+          {t("Choose a time")} <ChevronRightIcon size={16} />
         </Button>
       </div>
     </div>

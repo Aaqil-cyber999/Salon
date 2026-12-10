@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { Sheet } from "../../../components/ui";
 import { CalendarIcon, ScissorsIcon } from "../../../components/icons";
+import { useI18n } from "../../../lib/i18n";
 
 /**
  * Customer-facing twin of the dashboard "Add to the queue" chooser. It opens
@@ -20,6 +21,7 @@ export function ShopChooser({
   onShopPage?: boolean;
 }) {
   const navigate = useNavigate();
+  const { t } = useI18n();
   if (!shop) return null;
 
   const go = (mode: "walkin" | "appointment") => {
@@ -44,7 +46,7 @@ export function ShopChooser({
       open={open}
       onClose={onClose}
       title={shop.name}
-      description="Are you at the shop now, or booking ahead?"
+      description={t("Are you at the shop now, or booking ahead?")}
       variant="dialog"
       size="sm"
     >
@@ -59,11 +61,12 @@ export function ShopChooser({
           </span>
           <span className="min-w-0">
             <span className="block font-semibold text-ink-950">
-              Walk in — join the queue
+              {t("Walk in — join the queue")}
             </span>
             <span className="mt-0.5 block text-xs text-ink-500">
-              Join today&apos;s live queue in arrival order and get a W-###
-              ticket.
+              {t(
+                "Join today's live queue in arrival order and get a W-### ticket.",
+              )}
             </span>
           </span>
         </button>
@@ -78,10 +81,10 @@ export function ShopChooser({
           </span>
           <span className="min-w-0">
             <span className="block font-semibold text-ink-950">
-              Book an appointment
+              {t("Book an appointment")}
             </span>
             <span className="mt-0.5 block text-xs text-ink-500">
-              Reserve a future time and get an A-### ticket.
+              {t("Reserve a future time and get an A-### ticket.")}
             </span>
           </span>
         </button>

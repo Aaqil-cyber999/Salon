@@ -2,6 +2,7 @@ import type { AvailabilitySlot } from "@barberbook/shared";
 import { DateStrip, TimeSlotGrid } from "../../../components/booking-controls";
 import { Button, Sheet, Skeleton } from "../../../components/ui";
 import { formatLongDate, formatTime } from "../../../lib/format";
+import { useI18n } from "../../../lib/i18n";
 import type { BookingResponse } from "../../../types";
 
 export function RescheduleSheet({
@@ -39,17 +40,21 @@ export function RescheduleSheet({
   onConfirm: () => void;
   loading: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      title="Pick a new time"
-      description={`Currently ${formatLongDate(booking.startsAt, timeZone)} at ${formatTime(booking.startsAt, timeZone)}`}
+      title={t("Pick a new time")}
+      description={t("Currently {date} at {time}", {
+        date: formatLongDate(booking.startsAt, timeZone),
+        time: formatTime(booking.startsAt, timeZone),
+      })}
       size="lg"
       footer={
         <div className="flex gap-2">
           <Button variant="secondary" className="flex-1" onClick={onClose}>
-            Back
+            {t("Back")}
           </Button>
           <Button
             variant="accent"
@@ -58,7 +63,7 @@ export function RescheduleSheet({
             loading={loading}
             onClick={onConfirm}
           >
-            Confirm new time
+            {t("Confirm new time")}
           </Button>
         </div>
       }
@@ -95,7 +100,7 @@ export function RescheduleSheet({
           />
         ) : (
           <p className="rounded-xl bg-ink-50 px-4 py-6 text-center text-sm text-ink-500">
-            No open times on this day. Try another date above.
+            {t("No open times on this day. Try another date above.")}
           </p>
         )}
       </div>

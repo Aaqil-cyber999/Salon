@@ -18,6 +18,7 @@ import {
 } from "../lib/booking-actions";
 import { useStaff } from "../lib/dashboard";
 import { publicApi } from "../lib/public-api";
+import { useI18n } from "../lib/i18n";
 import { cn } from "../lib/cn";
 import { DateStrip, TimeSlotGrid } from "./booking-controls";
 import { Button, Select, Sheet, StatusBadge } from "./ui";
@@ -54,6 +55,7 @@ export function BookingCard({
   /** Platform-admin lists span shops, so show which one this is. */
   showShop?: boolean;
 }) {
+  const { t } = useI18n();
   const quick = dashboardActions(booking.status).filter(
     (status) => status !== "cancelled" && status !== "rejected",
   )[0];
@@ -106,7 +108,8 @@ export function BookingCard({
           ) : null}
         </p>
         <p className="mt-0.5 text-xs text-ink-400">
-          {formatMoney(booking.totalCents, booking.shop.currency)} · pay at shop
+          {formatMoney(booking.totalCents, booking.shop.currency)} ·{" "}
+          {t("pay at shop")}
         </p>
       </div>
 
@@ -121,7 +124,7 @@ export function BookingCard({
               onQuickAction(quick);
             }}
           >
-            {actionLabel(quick)}
+            {t(actionLabel(quick))}
           </Button>
         </div>
       ) : (
@@ -154,6 +157,7 @@ export function BookingSheet({
   /** Platform-admin view: status changes go through the admin endpoint. */
   admin?: boolean;
 }) {
+  const { t } = useI18n();
   const shopStatus = useBookingStatus(shopId);
   const adminStatus = useAdminBookingStatus();
   const status = admin ? adminStatus : shopStatus;
@@ -195,7 +199,7 @@ export function BookingSheet({
                   loading={status.isPending && status.variables?.to === to}
                   onClick={() => status.mutate({ id: booking.id, to })}
                 >
-                  {actionLabel(to)}
+                  {t(actionLabel(to))}
                 </Button>
               ))}
             </div>
@@ -205,7 +209,7 @@ export function BookingSheet({
                 className="inline-flex items-center gap-1 text-xs font-medium text-ink-400 hover:text-danger-600"
                 onClick={() => {
                   const reason = window.prompt(
-                    "Reason (optional). The customer may see this.",
+                    t("Reason (optional). The customer may see this."),
                     "",
                   );
                   if (reason === null) return;
@@ -215,13 +219,13 @@ export function BookingSheet({
                   status.mutate({ id: booking.id, to: target, reason });
                 }}
               >
-                <XIcon size={13} /> Cancel with a reason
+                <XIcon size={13} /> {t("Cancel with a reason")}
               </button>
             ) : null}
           </div>
         ) : (
           <Button variant="secondary" className="w-full" onClick={onClose}>
-            Close
+            {t("Close")}
           </Button>
         )
       }

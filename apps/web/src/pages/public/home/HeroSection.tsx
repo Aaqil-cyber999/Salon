@@ -13,6 +13,7 @@ import {
   SparkleIcon,
 } from "../../../components/icons";
 import { useFavoriteShops } from "../../../lib/favorites";
+import { useI18n } from "../../../lib/i18n";
 
 const slots = ["8:00", "8:45", "9:30", "10:15", "11:00", "11:45"];
 
@@ -25,13 +26,16 @@ export function HeroSection({
   search: string;
   onSearch: (value: string) => void;
 }) {
+  const { t } = useI18n();
   const { shops: favourites } = useFavoriteShops();
   const favouriteNames = favourites.slice(0, 2).map((shop) => shop.name);
   const placeholder = favouriteNames.length
-    ? `Your favourites: ${favouriteNames.join(" · ")}${
-        favourites.length > 2 ? ` +${favourites.length - 2}` : ""
-      }`
-    : "Search a shop or city";
+    ? t("Your favourites: {names}", {
+        names: `${favouriteNames.join(" · ")}${
+          favourites.length > 2 ? ` +${favourites.length - 2}` : ""
+        }`,
+      })
+    : t("Search a shop or city");
 
   function showShops(event: FormEvent) {
     event.preventDefault();
@@ -52,21 +56,24 @@ export function HeroSection({
       </div>
 
       <div className="relative mx-auto grid max-w-6xl gap-12 px-4 py-14 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-20">
-        <div>
-          <span className="inline-flex items-center gap-2 rounded-full bg-paper/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-paper/80 ring-1 ring-inset ring-paper/15">
-            <SparkleIcon size={14} className="text-gold-400" />
-            Book a barbershop near you
+        <div className="min-w-0">
+          <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-paper/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-paper/80 ring-1 ring-inset ring-paper/15">
+            <SparkleIcon size={14} className="shrink-0 text-gold-400" />
+            <span className="min-w-0 break-words">
+              {t("Book a barbershop near you")}
+            </span>
           </span>
 
-          <h1 className="mt-5 text-4xl font-semibold leading-[1.04] sm:text-5xl lg:text-[3.75rem]">
-            Find your barber.
+          <h1 className="mt-5 break-words text-4xl font-semibold leading-[1.04] sm:text-5xl lg:text-[3.75rem]">
+            {t("Find your barber.")}
             <br />
-            <span className="text-gold-400">Grab your slot.</span>
+            <span className="text-gold-400">{t("Grab your slot.")}</span>
           </h1>
 
           <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-paper/65 sm:text-base">
-            See real availability from local shops, pick your service and time,
-            then pay at the shop. Booking takes less than a minute.
+            {t(
+              "See real availability from local shops, pick your service and time, then pay at the shop. Booking takes less than a minute.",
+            )}
           </p>
 
           <form
@@ -84,12 +91,12 @@ export function HeroSection({
                 onChange={(event) => onSearch(event.target.value)}
                 placeholder={placeholder}
                 autoComplete="off"
-                aria-label="Search shops by name or city"
+                aria-label={t("Search shops by name or city")}
                 className="h-11 w-full rounded-xl bg-transparent pl-10 pr-3 text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none"
               />
             </div>
             <Button type="submit" variant="accent" className="shrink-0 px-5">
-              Find shops
+              {t("Find shops")}
             </Button>
           </form>
 
@@ -97,7 +104,7 @@ export function HeroSection({
             {guarantees.map((item) => (
               <span key={item} className="inline-flex items-center gap-1.5">
                 <CheckIcon size={13} className="text-brand-300" />
-                {item}
+                {t(item)}
               </span>
             ))}
           </div>
@@ -110,7 +117,7 @@ export function HeroSection({
                   className="text-danger-500"
                   fill="currentColor"
                 />
-                Your favourites
+                {t("Your favourites")}
               </span>
               {favourites.slice(0, 3).map((shop) => (
                 <Link
@@ -124,7 +131,7 @@ export function HeroSection({
               ))}
               {favourites.length > 3 ? (
                 <span className="text-paper/50">
-                  +{favourites.length - 3} more
+                  {t("+{count} more", { count: favourites.length - 3 })}
                 </span>
               ) : null}
             </div>
@@ -138,6 +145,8 @@ export function HeroSection({
 }
 
 function HeroPreview() {
+  const { t } = useI18n();
+
   return (
     <div className="relative mx-auto hidden w-full max-w-md lg:block lg:max-w-none">
       <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur sm:p-6">
@@ -154,17 +163,17 @@ function HeroPreview() {
             </div>
           </div>
           <span className="rounded-full bg-brand-400/20 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-brand-100 ring-1 ring-inset ring-brand-300/30">
-            Open today
+            {t("Open today")}
           </span>
         </div>
 
         <div className="mt-5 rounded-2xl bg-paper p-4 text-ink-950 shadow-card">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">
-              Today · available
+              {t("Today · available")}
             </p>
             <span className="text-[11px] font-medium text-brand-700">
-              {slots.length} slots
+              {t("{count} slots", { count: slots.length })}
             </span>
           </div>
           <div className="mt-2.5 grid grid-cols-3 gap-2">
@@ -192,17 +201,17 @@ function HeroPreview() {
               to="/shop/ceylon-fade"
               className="inline-flex h-9 items-center rounded-lg bg-ink-950 px-3.5 text-xs font-semibold text-paper transition hover:bg-ink-800"
             >
-              Book
+              {t("Book")}
             </Link>
           </div>
         </div>
 
         <div className="mt-4 flex items-center justify-between text-xs text-paper/50">
           <span className="inline-flex items-center gap-1.5">
-            <CheckIcon size={13} /> Instant confirmation
+            <CheckIcon size={13} /> {t("Instant confirmation")}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <CalendarIcon size={13} /> Free to book
+            <CalendarIcon size={13} /> {t("Free to book")}
           </span>
         </div>
       </div>
@@ -212,7 +221,7 @@ function HeroPreview() {
         className="mx-auto mt-4 flex w-fit items-center gap-2 rounded-full border border-white/15 bg-ink-900/70 px-4 py-2 text-xs font-medium text-paper transition hover:bg-ink-900"
       >
         <SparkleIcon size={13} className="text-gold-400" />
-        Try the demo shop
+        {t("Try the demo shop")}
       </Link>
     </div>
   );

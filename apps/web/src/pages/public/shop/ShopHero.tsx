@@ -11,6 +11,7 @@ import {
   WhatsAppIcon,
 } from "../../../components/icons";
 import { mapsLink, whatsappLink } from "../../../lib/format";
+import { useI18n } from "../../../lib/i18n";
 
 export function ShopHero({
   shop,
@@ -21,6 +22,7 @@ export function ShopHero({
   todayLabel: string;
   live?: ReactNode;
 }) {
+  const { t } = useI18n();
   const address = [shop.addressLine, shop.city].filter(Boolean).join(", ");
 
   return (
@@ -36,7 +38,7 @@ export function ShopHero({
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-semibold sm:text-3xl">{shop.name}</h1>
               {shop.status === "active" ? (
-                <Badge tone="success">Book online</Badge>
+                <Badge tone="success">{t("Book online")}</Badge>
               ) : null}
             </div>
             {shop.description ? (
@@ -64,7 +66,7 @@ export function ShopHero({
               href={`tel:${shop.phone.replace(/\s/g, "")}`}
               className="inline-flex h-10 items-center gap-2 rounded-xl bg-paper/10 px-3.5 text-sm font-medium text-paper transition hover:bg-paper/20"
             >
-              <PhoneIcon size={16} /> Call
+              <PhoneIcon size={16} /> {t("Call")}
             </a>
           ) : null}
           {shop.whatsappNumber ? (
@@ -85,13 +87,15 @@ export function ShopHero({
 
       <div className="relative mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-paper/60">
         <span className="inline-flex items-center gap-1.5">
-          <ClockIcon size={14} /> Today · {todayLabel}
+          <ClockIcon size={14} /> {t("Today · {hours}", { hours: todayLabel })}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <CalendarIcon size={14} /> Book up to {shop.maxAdvanceDays} days ahead
+          <CalendarIcon size={14} />{" "}
+          {t("Book up to {days} days ahead", { days: shop.maxAdvanceDays })}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <ScissorsIcon size={14} /> Pay at the shop · {shop.currency}
+          <ScissorsIcon size={14} />{" "}
+          {t("Pay at the shop · {currency}", { currency: shop.currency })}
         </span>
       </div>
     </section>

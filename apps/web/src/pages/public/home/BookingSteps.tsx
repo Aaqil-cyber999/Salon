@@ -3,6 +3,7 @@ import {
   ScissorsIcon,
   WalletIcon,
 } from "../../../components/icons";
+import { useI18n } from "../../../lib/i18n";
 
 const steps = [
   {
@@ -23,6 +24,8 @@ const steps = [
 ];
 
 export function BookingSteps() {
+  const { t } = useI18n();
+
   return (
     <section
       id="how-it-works"
@@ -47,9 +50,9 @@ export function BookingSteps() {
               <div>
                 <p className="text-sm font-semibold text-ink-950">
                   <span className="mr-1.5 text-ink-300">{index + 1}.</span>
-                  {step.title}
+                  {t(step.title)}
                 </p>
-                <p className="text-xs text-ink-500">{step.body}</p>
+                <p className="text-xs text-ink-500">{t(step.body)}</p>
               </div>
             </li>
           ))}
@@ -60,6 +63,8 @@ export function BookingSteps() {
 }
 
 function TickerGroup({ duplicate = false }: { duplicate?: boolean }) {
+  const { t } = useI18n();
+
   return (
     <ul
       aria-hidden={duplicate || undefined}
@@ -72,7 +77,7 @@ function TickerGroup({ duplicate = false }: { duplicate?: boolean }) {
           </span>
           <span className="whitespace-nowrap text-sm font-medium text-ink-800">
             <span className="mr-1 text-ink-300">{index + 1}.</span>
-            {step.title}
+            {t(step.title)}
           </span>
         </li>
       ))}

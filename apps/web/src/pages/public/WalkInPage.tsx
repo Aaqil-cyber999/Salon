@@ -6,6 +6,8 @@ import { accentVars } from "../../lib/theme";
 import { publicApi } from "../../lib/public-api";
 import { formatDuration, formatMoney, formatTime } from "../../lib/format";
 import { Logo, ShopMark } from "../../components/brand";
+import { LanguageSwitcher } from "../../components/language-switcher";
+import { useI18n } from "../../lib/i18n";
 import {
   Button,
   Card,
@@ -44,6 +46,7 @@ function writeToken(slug: string, token: string | null) {
 
 export default function WalkInPage() {
   const { slug = "" } = useParams();
+  const { t } = useI18n();
   const [token, setToken] = useState<string | null>(() => readToken(slug));
   const [serviceId, setServiceId] = useState("");
   const [name, setName] = useState("");
@@ -131,13 +134,13 @@ export default function WalkInPage() {
     const message =
       shopQuery.error instanceof ApiError
         ? shopQuery.error.message
-        : "We could not load this shop.";
+        : t("We could not load this shop.");
     return (
       <div className="mx-auto max-w-lg px-4 py-16">
         <ErrorState message={message} onRetry={() => void shopQuery.refetch()} />
         <p className="mt-6 text-center text-sm text-ink-500">
           <Link to="/" className="font-semibold text-ink-900 underline underline-offset-4">
-            Go to the BarberBook home page
+            {t("Go to the BarberBook home page")}
           </Link>
         </p>
       </div>
@@ -155,12 +158,15 @@ export default function WalkInPage() {
       <header className="safe-top border-b border-ink-100 bg-paper/80 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
           <Logo to="/" />
-          <Link
-            to={`/shop/${shop.slug}`}
-            className="text-xs font-medium text-ink-600 hover:text-ink-950 sm:text-sm"
-          >
-            View shop
-          </Link>
+          <div className="flex items-center gap-1 sm:gap-2">
+            <LanguageSwitcher compact />
+            <Link
+              to={`/shop/${shop.slug}`}
+              className="text-xs font-medium text-ink-600 hover:text-ink-950 sm:text-sm"
+            >
+              {t("View shop")}
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -174,14 +180,14 @@ export default function WalkInPage() {
             <ShopMark name={shop.name} logoUrl={shop.logoUrl} size={56} />
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-paper/60">
-                Walk-in queue
+                {t("Walk-in queue")}
               </p>
               <h1 className="mt-1 text-2xl font-semibold sm:text-3xl">
                 {shop.name}
               </h1>
               <p className="mt-1 text-sm text-paper/70">
                 {[shop.addressLine, shop.city].filter(Boolean).join(", ") ||
-                  "Join today's queue from your phone."}
+                  t("Join today's queue from your phone.")}
               </p>
             </div>
           </div>
@@ -191,7 +197,7 @@ export default function WalkInPage() {
               <ScissorsIcon size={16} className="mx-auto text-paper/70" />
               <p className="mt-1 text-lg font-semibold">{queue?.inChair ?? "—"}</p>
               <p className="text-[10px] uppercase tracking-wide text-paper/60">
-                In chair
+                {t("In chair")}
               </p>
             </div>
             <div className="rounded-2xl bg-paper/10 px-2 py-3">
@@ -200,7 +206,7 @@ export default function WalkInPage() {
                 {queue?.walkInsWaiting ?? "—"}
               </p>
               <p className="text-[10px] uppercase tracking-wide text-paper/60">
-                Waiting
+                {t("Waiting")}
               </p>
             </div>
             <div className="rounded-2xl bg-paper/10 px-2 py-3">
@@ -209,7 +215,7 @@ export default function WalkInPage() {
                 {queue ? `${queue.estimatedWaitMinutes}m` : "—"}
               </p>
               <p className="text-[10px] uppercase tracking-wide text-paper/60">
-                Est. wait
+                {t("Est. wait")}
               </p>
             </div>
           </div>
@@ -227,28 +233,31 @@ export default function WalkInPage() {
         ) : walkInsOff ? (
           <Card className="mt-4 p-5">
             <h2 className="text-base font-semibold text-ink-950">
-              Walk-ins are closed right now
+              {t("Walk-ins are closed right now")}
             </h2>
             <p className="mt-1 text-sm text-ink-600">
               {suspended
-                ? "This shop is paused and is not taking queue tickets."
-                : "The shop has turned off walk-ins for now. You can still book an appointment ahead."}
+                ? t("This shop is paused and is not taking queue tickets.")
+                : t(
+                    "The shop has turned off walk-ins for now. You can still book an appointment ahead.",
+                  )}
             </p>
             <Link
               to={`/shop/${shop.slug}`}
               className={buttonClasses({ variant: "primary", className: "mt-4" })}
             >
-              Book an appointment
+              {t("Book an appointment")}
             </Link>
           </Card>
         ) : (
           <Card className="mt-4 p-5 sm:p-6">
             <h2 className="text-base font-semibold text-ink-950">
-              Join today&apos;s queue
+              {t("Join today's queue")}
             </h2>
             <p className="mt-1 text-sm text-ink-600">
-              We&apos;ll give you a ticket number. The shop serves walk-ins in
-              arrival order, so keep this page open to follow your place.
+              {t(
+                "We'll give you a ticket number. The shop serves walk-ins in arrival order, so keep this page open to follow your place.",
+              )}
             </p>
 
             <form
@@ -259,13 +268,13 @@ export default function WalkInPage() {
                 join.mutate();
               }}
             >
-              <Field label="Service" required>
+              <Field label={t("Service")} required>
                 <Select
                   value={serviceId}
                   onChange={(event) => setServiceId(event.target.value)}
                   required
                 >
-                  <option value="">Choose a service</option>
+                  <option value="">{t("Choose a service")}</option>
                   {shop.services.map((service) => (
                     <option key={service.id} value={service.id}>
                       {service.name} · {formatMoney(service.totalCents, shop.currency)} ·{" "}
@@ -275,11 +284,11 @@ export default function WalkInPage() {
                 </Select>
               </Field>
 
-              <Field label="Your name" required>
+              <Field label={t("Your name")} required>
                 <Input
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="Name for the barber"
+                  placeholder={t("Name for the barber")}
                   autoComplete="name"
                   minLength={2}
                   maxLength={80}
@@ -287,7 +296,11 @@ export default function WalkInPage() {
                 />
               </Field>
 
-              <Field label="Phone number" hint="So the shop can reach you" required>
+              <Field
+                label={t("Phone number")}
+                hint={t("So the shop can reach you")}
+                required
+              >
                 <Input
                   value={phone}
                   onChange={(event) => setPhone(event.target.value)}
@@ -302,7 +315,7 @@ export default function WalkInPage() {
                 <p className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2 text-sm text-danger-700">
                   {join.error instanceof ApiError
                     ? join.error.message
-                    : "Could not join the queue. Please try again."}
+                    : t("Could not join the queue. Please try again.")}
                 </p>
               ) : null}
 
@@ -313,7 +326,7 @@ export default function WalkInPage() {
                 loading={join.isPending}
                 disabled={!serviceId || name.trim().length < 2 || phone.trim().length < 7}
               >
-                Get my queue ticket
+                {t("Get my queue ticket")}
               </Button>
             </form>
           </Card>
@@ -350,6 +363,7 @@ function TicketCard({
   onRefresh: () => void;
   refreshing: boolean;
 }) {
+  const { t } = useI18n();
   if (loading) {
     return (
       <Card className="mt-4 space-y-3 p-5">
@@ -364,10 +378,12 @@ function TicketCard({
     return (
       <Card className="mt-4 p-5">
         <p className="text-sm text-ink-600">
-          We could not refresh your ticket. Check your connection and try again.
+          {t(
+            "We could not refresh your ticket. Check your connection and try again.",
+          )}
         </p>
         <Button variant="secondary" size="sm" className="mt-3" onClick={onRefresh}>
-          Retry
+          {t("Retry")}
         </Button>
       </Card>
     );
@@ -376,21 +392,21 @@ function TicketCard({
   const active = status.status === "arrived" || status.status === "in_progress";
   const heading =
     status.status === "in_progress"
-      ? "You're in the chair"
+      ? t("You're in the chair")
       : status.status === "completed"
-        ? "All done — thanks for visiting"
+        ? t("All done — thanks for visiting")
         : status.status === "cancelled" || status.status === "no_show"
-          ? "This ticket is no longer active"
+          ? t("This ticket is no longer active")
           : status.position <= 1
-            ? "You're next in line"
-            : `${status.position - 1} ahead of you`;
+            ? t("You're next in line")
+            : t("{count} ahead of you", { count: status.position - 1 });
 
   return (
     <Card className="mt-4 p-5 sm:p-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-500">
-            Your queue ticket
+            {t("Your queue ticket")}
           </p>
           <p className="mt-1 text-4xl font-semibold tracking-tight text-ink-950">
             {status.token ?? "—"}
@@ -411,7 +427,7 @@ function TicketCard({
           ) : (
             <CheckIcon size={12} />
           )}
-          {status.status.replace("_", " ")}
+          {t(status.status.replace("_", " "))}
         </span>
       </div>
 
@@ -419,31 +435,33 @@ function TicketCard({
 
       {status.status === "arrived" ? (
         <p className="mt-1 text-sm text-ink-600">
-          Estimated wait{" "}
+          {t("Estimated wait")}{" "}
           <span className="font-semibold text-ink-900">
             {status.estimatedWaitMinutes <= 0
-              ? "under 5 minutes"
-              : `about ${status.estimatedWaitMinutes} minutes`}
+              ? t("under 5 minutes")
+              : t("about {minutes} minutes", {
+                  minutes: status.estimatedWaitMinutes,
+                })}
           </span>
-          . The shop will call your name.
+          . {t("The shop will call your name.")}
         </p>
       ) : null}
 
       <dl className="mt-4 grid gap-2 rounded-2xl border border-ink-100 bg-cream/50 p-4 text-sm">
         <div className="flex items-center justify-between gap-3">
-          <dt className="text-ink-500">Service</dt>
+          <dt className="text-ink-500">{t("Service")}</dt>
           <dd className="text-right font-medium text-ink-900">
             {status.serviceName}
           </dd>
         </div>
         <div className="flex items-center justify-between gap-3">
-          <dt className="text-ink-500">Barber</dt>
+          <dt className="text-ink-500">{t("Barber")}</dt>
           <dd className="text-right font-medium text-ink-900">
-            {status.staffName ?? "Next available"}
+            {status.staffName ?? t("Next available")}
           </dd>
         </div>
         <div className="flex items-center justify-between gap-3">
-          <dt className="text-ink-500">Joined</dt>
+          <dt className="text-ink-500">{t("Joined")}</dt>
           <dd className="text-right font-medium text-ink-900">
             {formatTime(status.joinedAt, status.shop.timezone)}
           </dd>
@@ -452,8 +470,9 @@ function TicketCard({
 
       <div className="mt-4 flex items-center justify-between gap-3">
         <p className="text-[11px] text-ink-400">
-          Updated {formatTime(status.updatedAt, status.shop.timezone)} · refreshes
-          every 20s
+          {t("Updated {time} · refreshes every 20s", {
+            time: formatTime(status.updatedAt, status.shop.timezone),
+          })}
         </p>
         <Button
           variant="secondary"
@@ -461,7 +480,7 @@ function TicketCard({
           onClick={onRefresh}
           loading={refreshing}
         >
-          Refresh
+          {t("Refresh")}
         </Button>
       </div>
 
@@ -473,7 +492,7 @@ function TicketCard({
             className: "mt-4 w-full",
           })}
         >
-          Book another visit
+          {t("Book another visit")}
         </Link>
       ) : null}
     </Card>

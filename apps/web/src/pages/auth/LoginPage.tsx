@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuth } from "../../lib/auth";
 import { fetchMe } from "../../lib/me";
+import { useI18n } from "../../lib/i18n";
 import {
   Button,
   ErrorState,
@@ -23,6 +24,8 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 export default function LoginPage() {
+  const { t } = useI18n();
+  const maybeT = (message?: string) => (message ? t(message) : undefined);
   const { configured, signIn } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
@@ -40,25 +43,29 @@ export default function LoginPage() {
     try {
       await signIn(values.email, values.password);
       const me = await fetchMe();
-      toast.push({ tone: "success", title: "Welcome back." });
+      toast.push({ tone: "success", title: t("Welcome back.") });
       navigate(me.isPlatformAdmin ? "/admin" : next, { replace: true });
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Could not sign in.");
+      setFormError(
+        error instanceof Error ? error.message : t("Could not sign in."),
+      );
     }
   }
 
   return (
     <AuthShell
-      title="Sign in"
-      subtitle="Manage today's queue, your services and your booking link."
+      title={t("Sign in")}
+      subtitle={t(
+        "Manage today's queue, your services and your booking link.",
+      )}
       footer={
         <span className="block text-ink-500">
-          New to BarberBook?{" "}
+          {t("New to BarberBook?")}{" "}
           <Link
             to="/signup"
             className="font-semibold text-brand-700 underline underline-offset-4"
           >
-            Create an account
+            {t("Create an account")}
           </Link>
         </span>
       }
@@ -70,8 +77,8 @@ export default function LoginPage() {
           {formError ? <ErrorState message={formError} /> : null}
 
           <Field
-            label="Email"
-            error={form.formState.errors.email?.message}
+            label={t("Email")}
+            error={maybeT(form.formState.errors.email?.message)}
             required
           >
             <Input
@@ -83,14 +90,14 @@ export default function LoginPage() {
           </Field>
 
           <Field
-            label="Password"
-            error={form.formState.errors.password?.message}
+            label={t("Password")}
+            error={maybeT(form.formState.errors.password?.message)}
             hint={
               <Link
                 to="/forgot-password"
                 className="font-medium text-brand-700 underline underline-offset-2"
               >
-                Forgot?
+                {t("Forgot?")}
               </Link>
             }
             required
@@ -109,7 +116,7 @@ export default function LoginPage() {
             loading={form.formState.isSubmitting}
             disabled={!configured}
           >
-            Sign in
+            {t("Sign in")}
           </Button>
         </form>
       )}

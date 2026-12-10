@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useI18n } from "../lib/i18n";
 import { ShareIcon, XIcon } from "./icons";
 
 type InstallEvent = Event & {
@@ -17,6 +18,7 @@ function isStandalone(): boolean {
 }
 
 export function InstallPrompt() {
+  const { t } = useI18n();
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
   const [iosHint, setIosHint] = useState(false);
 
@@ -68,11 +70,11 @@ export function InstallPrompt() {
           className="mt-0.5 h-10 w-10 shrink-0 rounded-xl"
         />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">Install BarberBook</p>
+          <p className="text-sm font-semibold">{t("Install BarberBook")}</p>
           {installEvent ? (
             <>
               <p className="mt-0.5 text-xs leading-relaxed text-paper/70">
-                One tap from your home screen. Book faster next time.
+                {t("One tap from your home screen. Book faster next time.")}
               </p>
               <div className="mt-2.5 flex items-center gap-2">
                 <button
@@ -80,25 +82,25 @@ export function InstallPrompt() {
                   onClick={() => void install()}
                   className="h-8 rounded-lg bg-paper px-3 text-xs font-semibold text-ink-950 transition hover:bg-ink-50"
                 >
-                  Install
+                  {t("Install")}
                 </button>
                 <button
                   type="button"
                   onClick={dismiss}
                   className="h-8 rounded-lg px-3 text-xs font-medium text-paper/70 transition hover:text-paper"
                 >
-                  Not now
+                  {t("Not now")}
                 </button>
               </div>
             </>
           ) : (
             <>
               <p className="mt-0.5 flex items-center gap-1.5 text-xs leading-relaxed text-paper/70">
-                Tap
+                {t("Tap")}
                 <ShareIcon size={12} className="text-paper" />
-                Share, then
+                {t("Share, then")}
                 <span className="font-semibold text-paper">
-                  Add to Home Screen
+                  {t("Add to Home Screen")}
                 </span>
                 .
               </p>
@@ -107,7 +109,7 @@ export function InstallPrompt() {
                 onClick={dismiss}
                 className="mt-2 h-8 rounded-lg px-3 text-xs font-medium text-paper/70 transition hover:text-paper"
               >
-                Got it
+                {t("Got it")}
               </button>
             </>
           )}
@@ -115,7 +117,7 @@ export function InstallPrompt() {
         <button
           type="button"
           onClick={dismiss}
-          aria-label="Dismiss install prompt"
+          aria-label={t("Dismiss install prompt")}
           className="-my-1 -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-paper/50 transition hover:bg-paper/10 hover:text-paper"
         >
           <XIcon size={16} />

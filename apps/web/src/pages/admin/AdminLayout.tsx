@@ -4,8 +4,10 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useMe } from "../../lib/shop";
 import { useAuth } from "../../lib/auth";
 import { prefetchAdminDashboard } from "../../lib/dashboard";
+import { useI18n } from "../../lib/i18n";
 import { cn } from "../../lib/cn";
 import { Logo } from "../../components/brand";
+import { LanguageSwitcher } from "../../components/language-switcher";
 import { ThemeToggle } from "../../components/theme-toggle";
 import { Badge, Skeleton, Spinner } from "../../components/ui";
 import { AdminForbidden } from "./AdminForbidden";
@@ -27,6 +29,7 @@ const adminNav = [
 ];
 
 export default function AdminLayout() {
+  const { t } = useI18n();
   const me = useMe();
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
@@ -73,7 +76,7 @@ export default function AdminLayout() {
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
           <Logo to="/admin" responsive />
           <Badge tone="gold" className="hidden sm:inline-flex">
-            <ShieldIcon size={12} /> Platform
+            <ShieldIcon size={12} /> {t("Platform")}
           </Badge>
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             {user?.email ? (
@@ -81,13 +84,14 @@ export default function AdminLayout() {
                 {user.email}
               </span>
             ) : null}
+            <LanguageSwitcher compact />
             <ThemeToggle />
             <Link
               to="/"
               aria-label="Home"
               className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-ink-600 transition hover:bg-ink-100 hover:text-ink-950"
             >
-              <HomeIcon size={15} /> <span className="hidden sm:inline">Home</span>
+              <HomeIcon size={15} /> <span className="hidden sm:inline">{t("Home")}</span>
             </Link>
             <Link
               to="/dashboard/today"
@@ -95,7 +99,7 @@ export default function AdminLayout() {
               className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-ink-600 transition hover:bg-ink-100 hover:text-ink-950"
             >
               <ChevronLeftIcon size={15} />{" "}
-              <span className="hidden sm:inline">Dashboard</span>
+              <span className="hidden sm:inline">{t("Dashboard")}</span>
             </Link>
             <button
               type="button"
@@ -104,7 +108,7 @@ export default function AdminLayout() {
               }
               className="inline-flex h-9 items-center rounded-lg px-2.5 text-xs font-medium text-ink-500 transition hover:bg-ink-100 hover:text-ink-900"
             >
-              Sign out
+              {t("Sign out")}
             </button>
           </div>
         </div>
@@ -124,7 +128,7 @@ export default function AdminLayout() {
               }
             >
               <item.icon size={15} />
-              {item.label}
+              {t(item.label)}
             </NavLink>
           ))}
         </nav>

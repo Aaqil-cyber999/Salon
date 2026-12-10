@@ -12,6 +12,8 @@ import {
   upcomingDates,
 } from "../../lib/format";
 import { Logo } from "../../components/brand";
+import { LanguageSwitcher } from "../../components/language-switcher";
+import { useI18n } from "../../lib/i18n";
 import {
   Button,
   Card,
@@ -33,6 +35,7 @@ import { RescheduleSheet } from "./booking/RescheduleSheet";
 import { downloadIcs } from "./booking/download-ics";
 
 export default function BookingPage() {
+  const { t } = useI18n();
   const { token = "" } = useParams();
   const location = useLocation();
   const toast = useToast();
@@ -60,9 +63,12 @@ export default function BookingPage() {
     const remaining = new Date(booking.startsAt).getTime() - Date.now();
     if (remaining <= 0 || remaining > 24 * 60 * 60 * 1000) return null;
     const hours = remaining / 3_600_000;
-    if (hours < 1) return "starting in less than an hour";
-    if (hours < 2) return "starting in about an hour";
-    return `starting in about ${Math.round(hours)} hours`;
+    if (hours < 1) return { key: "starting in less than an hour" };
+    if (hours < 2) return { key: "starting in about an hour" };
+    return {
+      key: "starting in about {hours} hours",
+      vars: { hours: Math.round(hours) },
+    };
   }, [booking]);
 
   const months = useMemo(
@@ -125,7 +131,7 @@ export default function BookingPage() {
 
   const reschedule = useMutation({
     mutationFn: () => {
-      if (!slot) throw new Error("Pick a new time first.");
+      if (!slot) throw new Error(t("Pick a new time first."));
       return publicApi.rescheduleBooking(token, slot);
     },
     onSuccess: (response) => {
@@ -134,16 +140,18 @@ export default function BookingPage() {
       setSlot(null);
       toast.push({
         tone: "success",
-        title: "New time confirmed.",
-        description: "Your booking reference has not changed.",
+        title: t("New time confirmed."),
+        description: t("Your booking reference has not changed."),
       });
     },
     onError: (error) => {
       toast.push({
         tone: "error",
-        title: "Could not change the time",
+        title: t("Could not change the time"),
         description:
-          error instanceof ApiError ? error.message : "Please try another slot.",
+          error instanceof ApiError
+            ? error.message
+            : t("Please try another slot."),
       });
       if (error instanceof ApiError && error.code === "slot_unavailable") {
         setSlot(null);
@@ -175,17 +183,19 @@ export default function BookingPage() {
           message={
             bookingQuery.error instanceof ApiError
               ? bookingQuery.error.message
-              : "We could not load this booking."
+              : t("We could not load this booking.")
           }
           onRetry={() => void bookingQuery.refetch()}
         />
         <p className="mt-4 text-center text-sm text-ink-500">
-          Booking links expire 30 days after the appointment. If you need help,{" "}
+          {t(
+            "Booking links expire 30 days after the appointment. If you need help,",
+          )}{" "}
           <Link
             to="/find-booking"
             className="font-semibold text-ink-900 underline underline-offset-4"
           >
-            find your booking by reference
+            {t("find your booking by reference")}
           </Link>
           .
         </p>
@@ -204,13 +214,16 @@ export default function BookingPage() {
     <div style={accentVars(shop.accentColor)} className="min-h-screen pb-16">
       <header className="safe-top border-b border-ink-100 bg-paper/80 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
-          <Logo to="/" />
-          <Link
-            to={`/shop/${shop.slug}`}
-            className="text-sm font-medium text-ink-600 hover:text-ink-950"
-          >
-            Visit shop
-          </Link>
+          <Logo to="/" responsive />
+          <div className="flex items-center gap-1 sm:gap-2">
+            <LanguageSwitcher compact />
+            <Link
+              to={`/shop/${shop.slug}`}
+              className="whitespace-nowrap text-sm font-medium text-ink-600 hover:text-ink-950"
+            >
+              {t("Visit shop")}
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -220,11 +233,14 @@ export default function BookingPage() {
             <CheckIcon size={18} className="mt-0.5 shrink-0" />
             <div>
               <p className="font-semibold">
-                {booking.status === "pending" ? "Request sent" : "You are booked"}
+                {booking.status === "pending"
+                  ? t("Request sent")
+                  : t("You are booked")}
               </p>
               <p className="mt-0.5 text-brand-700">
-                Save this page — it is your booking link. The shop also has your
-                phone number.
+                {t(
+                  "Save this page — it is your booking link. The shop also has your phone number.",
+                )}
               </p>
             </div>
           </div>
@@ -234,13 +250,19 @@ export default function BookingPage() {
           <div className="flex items-start gap-3 rounded-2xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
             <ClockIcon size={18} className="mt-0.5 shrink-0" />
             <div>
-              <p className="font-semibold">Your appointment is {reminder}</p>
+              <p className="font-semibold">
+                {t("Your appointment is {when}", {
+                  when: t(reminder.key, reminder.vars),
+                })}
+              </p>
               <p className="mt-0.5 text-brand-700">
-                {booking.serviceName} with{" "}
-                {booking.staffName ?? "the shop"} at{" "}
-                {formatTime(booking.startsAt, timeZone)},{" "}
-                {formatLongDate(booking.startsAt, timeZone)}. Add it to your
-                calendar so the reminder reaches you.
+                {t("{service} with {barber} at {time}, {date}.", {
+                  service: booking.serviceName,
+                  barber: booking.staffName ?? t("the shop"),
+                  time: formatTime(booking.startsAt, timeZone),
+                  date: formatLongDate(booking.startsAt, timeZone),
+                })}{" "}
+                {t("Add it to your calendar so the reminder reaches you.")}
               </p>
             </div>
           </div>
@@ -250,10 +272,13 @@ export default function BookingPage() {
 
         {booking.status === "pending" ? (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
-            <p className="font-semibold">Waiting for the shop to confirm</p>
+            <p className="font-semibold">
+              {t("Waiting for the shop to confirm")}
+            </p>
             <p className="mt-0.5 text-amber-700 dark:text-amber-200/80">
-              This shop reviews requests. You will get a call or message if the
-              time changes.
+              {t(
+                "This shop reviews requests. You will get a call or message if the time changes.",
+              )}
             </p>
           </div>
         ) : null}
@@ -263,7 +288,7 @@ export default function BookingPage() {
             variant="secondary"
             onClick={() => downloadIcs(booking, reminderLead)}
           >
-            <CalendarIcon size={16} /> Add to calendar
+            <CalendarIcon size={16} /> {t("Add to calendar")}
           </Button>
           <a
             href={`https://wa.me/?text=${encodeURIComponent(shareMessage)}`}
@@ -271,33 +296,36 @@ export default function BookingPage() {
             rel="noreferrer"
             className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-paper px-4 text-sm font-medium text-ink-900 ring-1 ring-inset ring-ink-200 hover:bg-ink-50"
           >
-            <ShareIcon size={16} /> Share
+            <ShareIcon size={16} /> {t("Share")}
           </a>
         </div>
 
         <label className="flex items-center justify-center gap-2 text-xs text-ink-500">
-          <span>Calendar reminder</span>
+          <span>{t("Calendar reminder")}</span>
           <Select
             value={reminderLead}
             onChange={(event) => setReminderLead(Number(event.target.value))}
             className="h-9 w-auto text-xs"
-            aria-label="Calendar reminder time"
+            aria-label={t("Calendar reminder time")}
           >
-            <option value={0}>No reminder</option>
-            <option value={15}>15 minutes before</option>
-            <option value={30}>30 minutes before</option>
-            <option value={60}>1 hour before</option>
-            <option value={120}>2 hours before</option>
+            <option value={0}>{t("No reminder")}</option>
+            <option value={15}>{t("15 minutes before")}</option>
+            <option value={30}>{t("30 minutes before")}</option>
+            <option value={60}>{t("1 hour before")}</option>
+            <option value={120}>{t("2 hours before")}</option>
           </Select>
         </label>
 
         {booking.serviceId ? (
           <Card className="p-4">
-            <p className="text-sm font-semibold text-ink-900">Book this again</p>
+            <p className="text-sm font-semibold text-ink-900">
+              {t("Book this again")}
+            </p>
             <p className="mt-0.5 text-xs leading-relaxed text-ink-500">
-              Opens a new booking at {shop.name} with{" "}
-              {booking.serviceName} prefilled. You can change the service,
-              barber, day or time before confirming.
+              {t(
+                "Opens a new booking at {shop} with {service} prefilled. You can change the service, barber, day or time before confirming.",
+                { shop: shop.name, service: booking.serviceName },
+              )}
             </p>
             <Link
               to={rebookHref}
@@ -307,7 +335,7 @@ export default function BookingPage() {
                 className: "mt-3",
               })}
             >
-              Book again
+              {t("Book again")}
             </Link>
           </Card>
         ) : null}
@@ -315,12 +343,12 @@ export default function BookingPage() {
         {booking.canReschedule ? (
           <Card className="p-4">
             <p className="text-sm font-semibold text-ink-900">
-              Need a different time?
+              {t("Need a different time?")}
             </p>
             <p className="mt-0.5 text-xs text-ink-500">
-              Rescheduling closes{" "}
-              {formatDuration(shop.rescheduleCutoffMinutes)} before the
-              appointment.
+              {t("Rescheduling closes {cutoff} before the appointment.", {
+                cutoff: formatDuration(shop.rescheduleCutoffMinutes),
+              })}
             </p>
             <div className="mt-3">
               <Button
@@ -331,19 +359,22 @@ export default function BookingPage() {
                   setPanel("reschedule");
                 }}
               >
-                Reschedule
+                {t("Reschedule")}
               </Button>
             </div>
           </Card>
         ) : booking.status === "pending" || booking.status === "confirmed" ? (
           <p className="px-1 text-center text-xs text-ink-500">
-            Need to change something? Call the shop and they will sort it out.
+            {t(
+              "Need to change something? Call the shop and they will sort it out.",
+            )}
           </p>
         ) : null}
 
         <p className="px-2 pb-4 text-center text-xs leading-relaxed text-ink-400">
-          Save this page. This link is the only way to manage the booking online
-          and expires 30 days after your appointment.
+          {t(
+            "Save this page. This link is the only way to manage the booking online and expires 30 days after your appointment.",
+          )}
         </p>
       </main>
 

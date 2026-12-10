@@ -1,6 +1,7 @@
 import type { AvailabilitySlot } from "@barberbook/shared";
 import { cn } from "../lib/cn";
 import { dateLabel, formatTime } from "../lib/format";
+import { useI18n } from "../lib/i18n";
 
 export function DateStrip({
   dates,
@@ -67,6 +68,7 @@ export function TimeSlotGrid({
   onSelect: (startsAt: string) => void;
   timeZone?: string;
 }) {
+  const { t } = useI18n();
   const groups = slots.reduce<Record<string, AvailabilitySlot[]>>(
     (accumulator, slot) => {
       const hour = Number(
@@ -93,7 +95,7 @@ export function TimeSlotGrid({
         return (
           <div key={label}>
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-400">
-              {label}
+              {t(label)}
             </p>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {entries.map((slot) => {

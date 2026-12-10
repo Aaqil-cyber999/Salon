@@ -2,6 +2,7 @@ import type { PublicShop } from "@barberbook/shared";
 import { Button } from "../../../components/ui";
 import { CalendarIcon } from "../../../components/icons";
 import { formatMoney } from "../../../lib/format";
+import { useI18n } from "../../../lib/i18n";
 import type { ShopBooking } from "./useShopBooking";
 
 export function MobileBookingBar({
@@ -13,6 +14,7 @@ export function MobileBookingBar({
   booking: ShopBooking;
   suspended: boolean;
 }) {
+  const { t } = useI18n();
   const { service } = booking;
 
   return (
@@ -20,12 +22,12 @@ export function MobileBookingBar({
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-ink-900">
-            {service ? service.name : "Choose a service"}
+            {service ? service.name : t("Choose a service")}
           </p>
           <p className="text-xs text-ink-500">
             {service
               ? formatMoney(service.totalCents, shop.currency)
-              : `${shop.services.length} services`}
+              : t("{count} services", { count: shop.services.length })}
           </p>
         </div>
         <Button
@@ -33,7 +35,7 @@ export function MobileBookingBar({
           onClick={booking.scrollToBook}
           disabled={suspended}
         >
-          <CalendarIcon size={16} /> Book appointment
+          <CalendarIcon size={16} /> {t("Book appointment")}
         </Button>
       </div>
     </div>

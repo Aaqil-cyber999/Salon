@@ -11,6 +11,7 @@ import {
   ChevronLeftIcon,
 } from "../../../components/icons";
 import { ApiError } from "../../../lib/api";
+import { useI18n } from "../../../lib/i18n";
 import type { ShopBooking } from "./useShopBooking";
 
 export function ScheduleStep({
@@ -20,15 +21,18 @@ export function ScheduleStep({
   shop: PublicShop;
   booking: ShopBooking;
 }) {
+  const { t } = useI18n();
   const { daysQuery, slotsQuery, available } = booking;
 
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-ink-900">Pick a day</p>
+          <p className="text-sm font-semibold text-ink-900">{t("Pick a day")}</p>
           <p className="text-xs text-ink-500">
-            Next 14 days · {booking.service?.name}
+            {t("Next 14 days · {service}", {
+              service: booking.service?.name ?? "",
+            })}
           </p>
         </div>
         <button
@@ -36,7 +40,7 @@ export function ScheduleStep({
           onClick={() => booking.setStep(1)}
           className="text-sm font-medium text-ink-500 hover:text-ink-900"
         >
-          Change service
+          {t("Change service")}
         </button>
       </div>
 
@@ -57,7 +61,7 @@ export function ScheduleStep({
       )}
 
       <div>
-        <p className="text-sm font-semibold text-ink-900">Pick a time</p>
+        <p className="text-sm font-semibold text-ink-900">{t("Pick a time")}</p>
         <div className="mt-2">
           {slotsQuery.isLoading ? (
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -70,7 +74,7 @@ export function ScheduleStep({
               message={
                 slotsQuery.error instanceof ApiError
                   ? slotsQuery.error.message
-                  : "Could not load times."
+                  : t("Could not load times.")
               }
               onRetry={() => void slotsQuery.refetch()}
             />
@@ -85,12 +89,16 @@ export function ScheduleStep({
             <EmptyState
               icon={<CalendarIcon size={22} />}
               title={
-                available?.size ? "No times left on this day" : "Closed or fully booked"
+                available?.size
+                  ? t("No times left on this day")
+                  : t("Closed or fully booked")
               }
               description={
                 available?.size
-                  ? "Try the next highlighted date in the strip above."
-                  : "There are no open days in the next two weeks. Call the shop if you need a special arrangement."
+                  ? t("Try the next highlighted date in the strip above.")
+                  : t(
+                      "There are no open days in the next two weeks. Call the shop if you need a special arrangement.",
+                    )
               }
             />
           )}
@@ -99,14 +107,14 @@ export function ScheduleStep({
 
       <div className="flex items-center justify-between gap-3">
         <Button variant="ghost" onClick={() => booking.setStep(1)}>
-          <ChevronLeftIcon size={16} /> Back
+          <ChevronLeftIcon size={16} /> {t("Back")}
         </Button>
         <Button
           variant="accent"
           onClick={booking.nextFromStepTwo}
           disabled={!booking.slot}
         >
-          Your details <ChevronRightIcon size={16} />
+          {t("Your details")} <ChevronRightIcon size={16} />
         </Button>
       </div>
     </div>

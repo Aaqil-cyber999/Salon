@@ -5,8 +5,10 @@ import { useAuth } from "../../lib/auth";
 import { useActiveShop } from "../../lib/shop";
 import { prefetchShopDashboard, useShopHome } from "../../lib/dashboard";
 import { accentVars } from "../../lib/theme";
+import { useI18n } from "../../lib/i18n";
 import { cn } from "../../lib/cn";
 import { Logo, ShopMark } from "../../components/brand";
+import { LanguageSwitcher } from "../../components/language-switcher";
 import { ThemeToggle } from "../../components/theme-toggle";
 import {
   AddBookingChooserProvider,
@@ -49,6 +51,7 @@ export default function DashboardLayout() {
 }
 
 function DashboardShell() {
+  const { t } = useI18n();
   const { active, memberships, isLoading, setShopId } = useActiveShop();
   const { open: openAddChooser } = useAddChooser();
   const { user } = useAuth();
@@ -118,7 +121,10 @@ function DashboardShell() {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-ink-100 bg-paper/80 px-4 py-5 backdrop-blur lg:flex">
         <div className="flex items-center justify-between">
           <Logo />
-          <ThemeToggle />
+          <div className="flex items-center gap-1">
+            <LanguageSwitcher compact />
+            <ThemeToggle />
+          </div>
         </div>
 
         <div className="mt-6 rounded-2xl border border-ink-100 bg-paper p-3">
@@ -133,14 +139,14 @@ function DashboardShell() {
                 {shop?.name ?? active.shopName}
               </p>
               <p className="text-[11px] font-medium uppercase tracking-wide text-ink-400">
-                {role === "owner" ? "Owner" : "Barber"}
+                {t(role === "owner" ? "Owner" : "Barber")}
               </p>
             </div>
           </div>
           {memberships.length > 1 ? (
             <div className="mt-2.5">
               <Select
-                aria-label="Switch shop"
+                aria-label={t("Switch shop")}
                 value={active.shopId}
                 onChange={(event) => setShopId(event.target.value)}
                 className="h-9 text-xs"
@@ -148,7 +154,9 @@ function DashboardShell() {
                 {memberships.map((membership) => (
                   <option key={membership.shopId} value={membership.shopId}>
                     {membership.shopName}
-                    {membership.shopStatus === "pending" ? " (pending)" : ""}
+                    {membership.shopStatus === "pending"
+                      ? t(" (pending)")
+                      : ""}
                   </option>
                 ))}
               </Select>
@@ -158,7 +166,7 @@ function DashboardShell() {
 
         <nav className="mt-5 space-y-1">
           {sideNav.map((item) => (
-            <SideLink key={item.to} to={item.to} label={item.label}>
+            <SideLink key={item.to} to={item.to} label={t(item.label)}>
               <item.icon size={18} />
             </SideLink>
           ))}
@@ -166,24 +174,24 @@ function DashboardShell() {
 
         <div className="mt-5 border-t border-ink-100 pt-4">
           <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-400">
-            Shop tools
+            {t("Shop tools")}
           </p>
           <div className="mt-2 space-y-1">
             {role === "owner" ? (
               <>
-                <SideLink to="/dashboard/customers" label="Customers">
+                <SideLink to="/dashboard/customers" label={t("Customers")}>
                   <UsersIcon size={18} />
                 </SideLink>
-                <SideLink to="/dashboard/stats" label="Stats">
+                <SideLink to="/dashboard/stats" label={t("Stats")}>
                   <ChartIcon size={18} />
                 </SideLink>
               </>
             ) : null}
-            <SideLink to="/dashboard/share" label="Share & QR">
+            <SideLink to="/dashboard/share" label={t("Share & QR")}>
               <QrIcon size={18} />
             </SideLink>
             {role === "owner" ? (
-              <SideLink to="/dashboard/settings" label="Settings">
+              <SideLink to="/dashboard/settings" label={t("Settings")}>
                 <SettingsIcon size={18} />
               </SideLink>
             ) : null}
@@ -195,7 +203,7 @@ function DashboardShell() {
             to={`/shop/${active.shopSlug}`}
             className="flex h-10 items-center justify-center gap-2 rounded-xl border border-ink-200 bg-paper text-sm font-medium text-ink-800 hover:bg-ink-50"
           >
-            <CalendarIcon size={16} /> View public page
+            <CalendarIcon size={16} /> {t("View public page")}
           </Link>
           {user?.email ? (
             <p className="truncate px-1 text-center text-[11px] text-ink-400">
@@ -215,15 +223,16 @@ function DashboardShell() {
                 {shop?.name ?? active.shopName}
               </p>
               <p className="text-[10px] font-medium uppercase tracking-wide text-ink-400">
-                {role === "owner" ? "Owner" : "Barber"}
+                {t(role === "owner" ? "Owner" : "Barber")}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-1">
+            <LanguageSwitcher compact />
             <ThemeToggle />
             {memberships.length > 1 ? (
               <Select
-                aria-label="Switch shop"
+                aria-label={t("Switch shop")}
                 value={active.shopId}
                 onChange={(event) => setShopId(event.target.value)}
                 className="h-9 max-w-[130px] text-xs"
@@ -231,13 +240,15 @@ function DashboardShell() {
                 {memberships.map((membership) => (
                   <option key={membership.shopId} value={membership.shopId}>
                     {membership.shopName}
-                    {membership.shopStatus === "pending" ? " (pending)" : ""}
+                    {membership.shopStatus === "pending"
+                      ? t(" (pending)")
+                      : ""}
                   </option>
                 ))}
               </Select>
             ) : (
               <Badge tone={shop?.status === "suspended" ? "danger" : "success"}>
-                {shop?.status === "suspended" ? "Paused" : "Active"}
+                {t(shop?.status === "suspended" ? "Paused" : "Active")}
               </Badge>
             )}
           </div>
@@ -264,7 +275,7 @@ function DashboardShell() {
                 <span className="accent-bg -mt-4 flex h-9 w-9 items-center justify-center rounded-xl shadow-lift ring-4 ring-cream">
                   <item.icon size={22} />
                 </span>
-                <span>{item.label}</span>
+                <span>{t(item.label)}</span>
               </button>
             ) : (
               <NavLink
@@ -287,7 +298,7 @@ function DashboardShell() {
                     >
                       <item.icon size={19} />
                     </span>
-                    <span>{item.label}</span>
+                    <span>{t(item.label)}</span>
                   </>
                 )}
               </NavLink>

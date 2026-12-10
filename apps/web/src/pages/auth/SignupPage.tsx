@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuth } from "../../lib/auth";
+import { useI18n } from "../../lib/i18n";
 import {
   Button,
   Card,
@@ -30,6 +31,8 @@ const schema = z
 type FormValues = z.infer<typeof schema>;
 
 export default function SignupPage() {
+  const { t } = useI18n();
+  const maybeT = (message?: string) => (message ? t(message) : undefined);
   const { configured, signUp } = useAuth();
   const navigate = useNavigate();
   const [formError, setFormError] = useState<string | null>(null);
@@ -50,23 +53,28 @@ export default function SignupPage() {
       }
       navigate("/onboarding", { replace: true });
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Could not sign up.");
+      setFormError(
+        error instanceof Error ? error.message : t("Could not sign up."),
+      );
     }
   }
 
   if (needsConfirmation) {
     return (
       <AuthShell
-        title="Check your inbox"
-        subtitle="Confirm your email address to finish creating your account."
+        title={t("Check your inbox")}
+        subtitle={t(
+          "Confirm your email address to finish creating your account.",
+        )}
       >
         <Card className="border-brand-200 bg-brand-50/60 p-5 text-sm text-brand-800">
           <div className="flex items-start gap-3">
             <CheckIcon size={18} className="mt-0.5 shrink-0" />
             <p>
-              We sent a confirmation link to{" "}
-              <span className="font-semibold">{form.getValues("email")}</span>.
-              Open it, then sign in.
+              {t(
+                "We sent a confirmation link to {email}. Open it, then sign in.",
+                { email: form.getValues("email") },
+              )}
             </p>
           </div>
         </Card>
@@ -74,7 +82,7 @@ export default function SignupPage() {
           to="/login"
           className="mt-5 inline-flex text-sm font-semibold text-brand-700 underline underline-offset-4"
         >
-          Go to sign in
+          {t("Go to sign in")}
         </Link>
       </AuthShell>
     );
@@ -82,16 +90,18 @@ export default function SignupPage() {
 
   return (
     <AuthShell
-      title="Create your account"
-      subtitle="Set up your barbershop in a few minutes. No card required."
+      title={t("Create your account")}
+      subtitle={t(
+        "Set up your barbershop in a few minutes. No card required.",
+      )}
       footer={
         <span className="text-ink-500">
-          Already have an account?{" "}
+          {t("Already have an account?")}{" "}
           <Link
             to="/login"
             className="font-semibold text-brand-700 underline underline-offset-4"
           >
-            Sign in
+            {t("Sign in")}
           </Link>
         </span>
       }
@@ -103,8 +113,8 @@ export default function SignupPage() {
           {formError ? <ErrorState message={formError} /> : null}
 
           <Field
-            label="Full name"
-            error={form.formState.errors.fullName?.message}
+            label={t("Full name")}
+            error={maybeT(form.formState.errors.fullName?.message)}
             required
           >
             <Input
@@ -115,8 +125,8 @@ export default function SignupPage() {
           </Field>
 
           <Field
-            label="Email"
-            error={form.formState.errors.email?.message}
+            label={t("Email")}
+            error={maybeT(form.formState.errors.email?.message)}
             required
           >
             <Input
@@ -128,9 +138,9 @@ export default function SignupPage() {
           </Field>
 
           <Field
-            label="Password"
-            hint="At least 8 characters"
-            error={form.formState.errors.password?.message}
+            label={t("Password")}
+            hint={t("At least 8 characters")}
+            error={maybeT(form.formState.errors.password?.message)}
             required
           >
             <PasswordInput
@@ -141,8 +151,8 @@ export default function SignupPage() {
           </Field>
 
           <Field
-            label="Confirm password"
-            error={form.formState.errors.confirm?.message}
+            label={t("Confirm password")}
+            error={maybeT(form.formState.errors.confirm?.message)}
             required
           >
             <PasswordInput
@@ -159,7 +169,7 @@ export default function SignupPage() {
             loading={form.formState.isSubmitting}
             disabled={!configured}
           >
-            Create account
+            {t("Create account")}
           </Button>
         </form>
       )}
