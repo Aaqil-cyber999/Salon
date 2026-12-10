@@ -54,7 +54,7 @@ export function Logo({
             (dark ? "text-paper" : "text-ink-950")
           }
         >
-          bookbarber<span className="accent-text">.lk</span>
+          book<span className="accent-text">barber.lk</span>
         </span>
       )}
     </Link>
