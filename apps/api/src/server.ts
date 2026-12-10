@@ -26,6 +26,6 @@ serve(
     port,
   },
   (info) => {
-    console.log(`BarberBook API listening on http://localhost:${info.port}`);
+    console.log(`BookBarber API listening on http://localhost:${info.port}`);
   },
 );

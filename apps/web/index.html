@@ -21,15 +21,14 @@
     </script>
     <meta
       name="description"
-      content="BarberBook — simple online booking for Sri Lankan barbershops."
+      content="BookBarber — simple online booking for Sri Lankan barbershops."
     />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="BarberBook" />
+    <meta name="apple-mobile-web-app-title" content="BookBarber" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <title>BarberBook</title>
+    <title>BookBarber</title>
     <style>
       /* Boot splash: painted before any JS/CSS arrives, so launching the PWA
        * never shows an empty black screen. Always brand cream, both themes. */
@@ -60,6 +59,8 @@
       #boot-splash .bb-boot-mark {
         width: 92px;
         height: 92px;
+        border-radius: 22%;
+        background: #fff;
         filter: drop-shadow(0 14px 28px rgba(23, 22, 20, 0.22));
         animation: bb-boot-pop 0.65s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
       }
@@ -145,17 +146,9 @@
     </style>
   </head>
   <body>
-    <div id="boot-splash" role="status" aria-live="polite" aria-label="Loading BarberBook">
-      <svg class="bb-boot-mark" viewBox="0 0 512 512" aria-hidden="true">
-        <rect width="512" height="512" rx="112" fill="#171614" />
-        <circle cx="256" cy="256" r="184" fill="none" stroke="#C89B3C" stroke-width="7" stroke-opacity="0.55" />
-        <g fill="none" stroke="#F7F3EC" stroke-width="34" stroke-linecap="square">
-          <path d="M200 136 V 384" />
-          <path d="M200 136 H282 A58 58 0 0 1 282 252 H200" />
-          <path d="M200 252 H298 A66 66 0 0 1 298 384 H200" />
-        </g>
-      </svg>
-      <p class="bb-boot-name">Barber<span>Book</span></p>
+    <div id="boot-splash" role="status" aria-live="polite" aria-label="Loading BookBarber">
+      <img class="bb-boot-mark" src="/logo.png" alt="" />
+      <p class="bb-boot-name">Book<span>Barber</span></p>
       <p class="bb-boot-tag">Book your next cut</p>
       <div class="bb-boot-loader" aria-hidden="true">
         <svg class="bb-boot-cut" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">

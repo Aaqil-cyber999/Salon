@@ -208,7 +208,7 @@ export default function BookingPage() {
   if (booking.serviceId) rebookParams.set("service", booking.serviceId);
   if (booking.staffId) rebookParams.set("staff", booking.staffId);
   const rebookHref = `/shop/${shop.slug}?${rebookParams.toString()}`;
-  const shareMessage = `My BarberBook appointment at ${shop.name}: ${booking.reference} on ${formatLongDate(booking.startsAt)} at ${formatTime(booking.startsAt)}. ${window.location.href}`;
+  const shareMessage = `My BookBarber appointment at ${shop.name}: ${booking.reference} on ${formatLongDate(booking.startsAt)} at ${formatTime(booking.startsAt)}. ${window.location.href}`;
 
   return (
     <div style={accentVars(shop.accentColor)} className="min-h-screen pb-16">

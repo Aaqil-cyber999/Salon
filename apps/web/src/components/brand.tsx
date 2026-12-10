@@ -1,44 +1,33 @@
 import { Link } from "react-router-dom";
 
-/** Ink badge with a cream "B" and a gold ring. Mirrors public/icon.svg. */
+const logoSrc = `${import.meta.env.BASE_URL}logo.png`;
+
+/** Illustrated tools mark on a paper tile. Mirrors public/logo.png. */
 export function BrandMark({
   size = 36,
-  onDark = false,
   className,
 }: {
   size?: number;
+  /** Kept for call sites that used the old dark-surface badge. */
   onDark?: boolean;
   className?: string;
 }) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 512 512"
-      className={className}
-      aria-hidden="true"
+    <span
+      className={
+        "inline-flex shrink-0 items-center justify-center overflow-hidden bg-paper ring-1 ring-ink-950/10 " +
+        (className ?? "")
+      }
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.24) }}
     >
-      <rect width="512" height="512" rx="112" fill={onDark ? "#F7F3EC" : "#171614"} />
-      <circle
-        cx="256"
-        cy="256"
-        r="184"
-        fill="none"
-        stroke="#C89B3C"
-        strokeWidth="7"
-        strokeOpacity="0.55"
+      <img
+        src={logoSrc}
+        alt=""
+        width={size}
+        height={size}
+        className="h-full w-full object-cover"
       />
-      <g
-        fill="none"
-        stroke={onDark ? "#171614" : "#F7F3EC"}
-        strokeWidth="34"
-        strokeLinecap="square"
-      >
-        <path d="M200 136 V 384" />
-        <path d="M200 136 H282 A58 58 0 0 1 282 252 H200" />
-        <path d="M200 252 H298 A66 66 0 0 1 298 384 H200" />
-      </g>
-    </svg>
+    </span>
   );
 }
 
@@ -56,7 +45,7 @@ export function Logo({
 }) {
   return (
     <Link to={to} className="inline-flex min-w-0 items-center gap-2.5">
-      <BrandMark size={36} onDark={dark} className="shrink-0" />
+      <BrandMark size={38} onDark={dark} className="shrink-0" />
       {compact ? null : (
         <span
           className={
@@ -65,7 +54,7 @@ export function Logo({
             (dark ? "text-paper" : "text-ink-950")
           }
         >
-          Barber<span className="accent-text">Book</span>
+          Book<span className="accent-text">Barber</span>
         </span>
       )}
     </Link>

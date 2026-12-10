@@ -77,9 +77,9 @@ export default function FindBookingPage() {
   }
 
   useEffect(() => {
-    document.title = `${t("Find your booking")} · BarberBook`;
+    document.title = `${t("Find your booking")} · BookBarber`;
     return () => {
-      document.title = "BarberBook";
+      document.title = "BookBarber";
     };
   }, [t]);
 

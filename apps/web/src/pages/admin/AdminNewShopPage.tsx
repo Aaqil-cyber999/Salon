@@ -131,7 +131,7 @@ export default function AdminNewShopPage() {
         <Card className="p-5">
           <h2 className="text-sm font-semibold text-ink-900">Owner</h2>
           <p className="mt-0.5 text-xs text-ink-500">
-            The owner must have signed in to BarberBook at least once so their
+            The owner must have signed in to BookBarber at least once so their
             profile exists.
           </p>
           <Field label="Owner email" className="mt-3" required>
@@ -226,7 +226,7 @@ export default function AdminNewShopPage() {
             <p className="rounded-xl bg-ink-50 px-3.5 py-2.5 text-[11px] leading-relaxed text-ink-500">
               The owner gets a barber profile automatically and can add services,
               hours and more barbers from their dashboard. Fees are collected at
-              the shop; BarberBook does not take online payments.
+              the shop; BookBarber does not take online payments.
             </p>
           </div>
         </Card>

@@ -39,7 +39,7 @@ export default function AdminOverviewPage() {
     <div className="space-y-6">
       <PageHeader
         title="Platform overview"
-        description="Every barbershop on BarberBook, at a glance."
+        description="Every barbershop on BookBarber, at a glance."
         action={
           <Link
             to="/admin/shops/new"

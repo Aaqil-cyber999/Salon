@@ -20,7 +20,8 @@ export default defineConfig({
         if (base === "/") return html;
         const prefix = base.replace(/\/+$/, "");
         return html
-          .replaceAll('href="/icon.svg"', `href="${prefix}/icon.svg"`)
+          .replaceAll('href="/logo.png"', `href="${prefix}/logo.png"`)
+          .replaceAll('src="/logo.png"', `src="${prefix}/logo.png"`)
           .replaceAll(
             'href="/pwa-192x192.png"',
             `href="${prefix}/pwa-192x192.png"`,
@@ -35,12 +36,12 @@ export default defineConfig({
       // A new deploy installs and waits. lib/pwa-update.ts activates it and
       // reloads only when no form input or write request would be lost.
       registerType: "prompt",
-      includeAssets: ["icon.svg", "apple-touch-icon.png"],
+      includeAssets: ["logo.png", "apple-touch-icon.png"],
       manifest: {
         // The name is shown under the launcher icon and on the splash screen:
         // keep it to the brand alone instead of a tagline.
-        name: "BarberBook",
-        short_name: "BarberBook",
+        name: "BookBarber",
+        short_name: "BookBarber",
         description: "Simple online booking for Sri Lankan barbershops.",
         theme_color: "#171614",
         background_color: "#F7F3EC",
@@ -69,12 +70,6 @@ export default defineConfig({
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable",
-          },
-          {
-            src: "icon.svg",
-            sizes: "any",
-            type: "image/svg+xml",
-            purpose: "any",
           },
         ],
       },

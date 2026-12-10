@@ -80,7 +80,7 @@ export default function AdminLoginPage() {
             Platform admin
           </h1>
           <p className="mt-1 text-sm leading-relaxed text-ink-500">
-            Sign in to manage every shop on BarberBook. Shop owners sign in at{" "}
+            Sign in to manage every shop on BookBarber. Shop owners sign in at{" "}
             <Link
               to="/login"
               className="font-semibold text-brand-700 underline underline-offset-2"

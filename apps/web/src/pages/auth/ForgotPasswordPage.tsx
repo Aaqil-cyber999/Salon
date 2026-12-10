@@ -62,7 +62,7 @@ export default function ForgotPasswordPage() {
   return (
     <AuthShell
       title="Reset your password"
-      subtitle="Enter the email you use for BarberBook and we will send a reset link."
+      subtitle="Enter the email you use for BookBarber and we will send a reset link."
       footer={
         <Link
           to="/login"

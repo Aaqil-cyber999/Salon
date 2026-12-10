@@ -24,7 +24,7 @@ export function downloadIcs(
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//BarberBook//Booking//EN",
+    "PRODID:-//BookBarber//Booking//EN",
     "CALSCALE:GREGORIAN",
     "BEGIN:VEVENT",
     `UID:${booking.id}@barberbook.lk`,

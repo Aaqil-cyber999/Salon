@@ -140,7 +140,7 @@ export default function WalkInPage() {
         <ErrorState message={message} onRetry={() => void shopQuery.refetch()} />
         <p className="mt-6 text-center text-sm text-ink-500">
           <Link to="/" className="font-semibold text-ink-900 underline underline-offset-4">
-            {t("Go to the BarberBook home page")}
+            {t("Go to the BookBarber home page")}
           </Link>
         </p>
       </div>
