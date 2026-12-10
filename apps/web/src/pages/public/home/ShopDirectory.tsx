@@ -1,4 +1,4 @@
-import { useDeferredValue } from "react";
+import { useDeferredValue, useState } from "react";
 import { Link } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -14,7 +14,8 @@ import {
 import { useFavoriteShops } from "../../../lib/favorites";
 import { publicApi } from "../../../lib/public-api";
 import { useDragScroll } from "../../../lib/use-drag-scroll";
-import type { ShopDirectoryResponse } from "../../../types";
+import type { PublicShopSummary, ShopDirectoryResponse } from "../../../types";
+import { ShopChooser } from "./ShopChooser";
 
 /* One card layout shared by every breakpoint: a snap-sized card in the phone
  * strip, a normal grid cell from `sm` up. */
@@ -30,6 +31,7 @@ export function ShopDirectory({ search }: { search: string }) {
   const deferredSearch = useDeferredValue(search);
   const query = deferredSearch.trim();
   const favourites = useFavoriteShops();
+  const [chosen, setChosen] = useState<PublicShopSummary | null>(null);
 
   const directory = useQuery({
     queryKey: ["public-shop-directory", query],
@@ -102,7 +104,16 @@ export function ShopDirectory({ search }: { search: string }) {
         </div>
       ) : null}
 
-      <DirectoryBody state={directory} hasSearch={Boolean(query)} />
+      <DirectoryBody
+        state={directory}
+        hasSearch={Boolean(query)}
+        onChoose={setChosen}
+      />
+      <ShopChooser
+        shop={chosen}
+        open={Boolean(chosen)}
+        onClose={() => setChosen(null)}
+      />
     </section>
   );
 }
@@ -110,9 +121,11 @@ export function ShopDirectory({ search }: { search: string }) {
 function DirectoryBody({
   state,
   hasSearch,
+  onChoose,
 }: {
   state: UseQueryResult<ShopDirectoryResponse>;
   hasSearch: boolean;
+  onChoose: (shop: PublicShopSummary) => void;
 }) {
   if (state.isLoading) {
     return (
@@ -158,12 +171,18 @@ function DirectoryBody({
     );
   }
 
-  return <ShopStrip shops={state.data.shops} />;
+  return <ShopStrip shops={state.data.shops} onChoose={onChoose} />;
 }
 
 /* Mounting the strip only once shops exist lets the drag hook attach to the
  * real scroller element; it cannot bind while the skeleton is rendered. */
-function ShopStrip({ shops }: { shops: ShopDirectoryResponse["shops"] }) {
+function ShopStrip({
+  shops,
+  onChoose,
+}: {
+  shops: ShopDirectoryResponse["shops"];
+  onChoose: (shop: PublicShopSummary) => void;
+}) {
   const dragRef = useDragScroll<HTMLDivElement>();
 
   return (
@@ -174,6 +193,20 @@ function ShopStrip({ shops }: { shops: ShopDirectoryResponse["shops"] }) {
           to={`/shop/${shop.slug}`}
           className={cardItemShell}
           draggable={false}
+          onClick={(event) => {
+            if (
+              event.defaultPrevented ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              event.altKey ||
+              event.button !== 0
+            ) {
+              return;
+            }
+            event.preventDefault();
+            onChoose(shop);
+          }}
         >
           <Card className="relative flex h-full flex-col gap-4 p-5 transition group-hover:border-brand-200 group-hover:shadow-lift sm:group-hover:-translate-y-0.5">
             <FavoriteButton

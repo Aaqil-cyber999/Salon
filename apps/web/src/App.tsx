@@ -22,6 +22,7 @@ import { RequirePlatformAdmin } from "./pages/admin/RequirePlatformAdmin";
  * whole product. Vite splits these imports at build time. */
 const HomePage = lazy(() => import("./pages/public/HomePage"));
 const ShopPage = lazy(() => import("./pages/public/ShopPage"));
+const WalkInPage = lazy(() => import("./pages/public/WalkInPage"));
 const BookingPage = lazy(() => import("./pages/public/BookingPage"));
 const FindBookingPage = lazy(() => import("./pages/public/FindBookingPage"));
 const NotFoundPage = lazy(() => import("./pages/public/NotFoundPage"));
@@ -95,6 +96,7 @@ export default function App() {
                 {/* Public */}
                 <Route path="/" element={<HomePage />} />
                 <Route path="/shop/:slug" element={<ShopPage />} />
+                <Route path="/walkin/:slug" element={<WalkInPage />} />
                 <Route path="/s/:slug" element={<LegacyShopRedirect />} />
                 <Route path="/b/:token" element={<BookingPage />} />
                 <Route path="/find-booking" element={<FindBookingPage />} />

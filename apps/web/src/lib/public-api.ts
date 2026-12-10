@@ -10,15 +10,19 @@ import {
 } from "@barberbook/shared";
 import { api, ApiError } from "./api";
 import { staticSupabaseMode, supabase } from "./supabase";
+import type { BookingStatus } from "@barberbook/shared";
 import type {
   AvailabilityDaysResponse,
   AvailabilityResponse,
   BookingCreateResponse,
   BookingResponse,
   LookupResponse,
+  PublicQueueStatus,
   PublicShopResponse,
   PublicShopSummary,
+  PublicWalkInStatus,
   ShopDirectoryResponse,
+  WalkInJoinResponse,
 } from "../types";
 
 /**
@@ -60,6 +64,7 @@ type SettingsRow = {
   cancel_cutoff_minutes: number;
   allow_customer_reschedule: boolean;
   reschedule_cutoff_minutes: number;
+  allow_walk_ins: boolean | null;
 };
 
 type ServiceRow = {
@@ -240,6 +245,10 @@ async function loadShop(slug: string) {
     cancelCutoffMinutes: settings.cancel_cutoff_minutes,
     allowCustomerReschedule: settings.allow_customer_reschedule,
     rescheduleCutoffMinutes: settings.reschedule_cutoff_minutes,
+    allowWalkIns:
+      settings.allow_walk_ins === null || settings.allow_walk_ins === undefined
+        ? true
+        : Boolean(settings.allow_walk_ins),
     services: services.map((service) => {
       const fee =
         service.appointment_fee_cents ?? settings.appointment_fee_cents;
@@ -546,6 +555,54 @@ const supabasePublicApi = {
     return { shop };
   },
 
+  async getQueue(slug: string): Promise<PublicQueueStatus> {
+    return (await rpc("public_shop_queue", {
+      p_slug: slug,
+    })) as PublicQueueStatus;
+  },
+
+  async joinWalkIn(
+    slug: string,
+    input: {
+      serviceId: string;
+      staffId?: string | null;
+      customerName: string;
+      customerPhone: string;
+    },
+    idempotencyKey?: string,
+  ): Promise<WalkInJoinResponse> {
+    const phone = normalizeSriLankanPhone(input.customerPhone);
+    if (!phone) {
+      throw new ApiError(
+        422,
+        "validation_error",
+        "Enter a valid Sri Lankan phone number.",
+      );
+    }
+    const statusToken = randomToken(32);
+    const tokenHash = await sha256Hex(statusToken);
+    const result = (await rpc("create_public_walkin", {
+      p_slug: slug,
+      p_service_id: input.serviceId,
+      p_staff_id: input.staffId ?? null,
+      p_customer_name: input.customerName,
+      p_customer_phone: phone,
+      p_idempotency_key: idempotencyKey ?? null,
+      p_token_hash: tokenHash,
+    })) as {
+      booking: WalkInJoinResponse["booking"];
+      queue: PublicWalkInStatus;
+      reused: boolean;
+    };
+    return { ...result, statusToken };
+  },
+
+  async getWalkInStatus(token: string): Promise<PublicWalkInStatus> {
+    return (await rpc("public_walkin_status", {
+      p_token_hash: await sha256Hex(token),
+    })) as PublicWalkInStatus;
+  },
+
   async getAvailability(
     slug: string,
     serviceId: string,
@@ -769,6 +826,31 @@ const remotePublicApi = {
   },
   getShop(slug: string): Promise<PublicShopResponse> {
     return api.get<PublicShopResponse>(`/public/shops/${slug}`);
+  },
+  getQueue(slug: string): Promise<PublicQueueStatus> {
+    return api.get<PublicQueueStatus>(
+      `/public/shops/${encodeURIComponent(slug)}/queue`,
+    );
+  },
+  joinWalkIn(
+    slug: string,
+    input: {
+      serviceId: string;
+      staffId?: string | null;
+      customerName: string;
+      customerPhone: string;
+    },
+    idempotencyKey?: string,
+  ): Promise<WalkInJoinResponse> {
+    return api.post<WalkInJoinResponse>(
+      `/public/shops/${encodeURIComponent(slug)}/walk-in`,
+      { ...input, idempotencyKey },
+    );
+  },
+  getWalkInStatus(token: string): Promise<PublicWalkInStatus> {
+    return api.get<PublicWalkInStatus>(
+      `/public/walk-in/${encodeURIComponent(token)}`,
+    );
   },
   getAvailability(
     slug: string,

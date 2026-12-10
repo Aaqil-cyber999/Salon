@@ -4,6 +4,7 @@ import { Logo } from "../../../components/brand";
 import { FavoriteButton } from "../../../components/favorite-button";
 import { accentVars } from "../../../lib/theme";
 import { BookingPanel } from "./BookingPanel";
+import { LiveQueue } from "./LiveQueue";
 import { MobileBookingBar } from "./MobileBookingBar";
 import { OpeningHoursCard } from "./OpeningHoursCard";
 import { ShopHero } from "./ShopHero";
@@ -46,6 +47,7 @@ export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
         <ShopHero
           shop={shop}
           todayLabel={todayHoursLabel(shop.workingHours, shop.timezone)}
+          live={<LiveQueue shop={shop} />}
         />
         <OpeningHoursCard workingHours={shop.workingHours} />
         <BookingPanel shop={shop} booking={booking} />

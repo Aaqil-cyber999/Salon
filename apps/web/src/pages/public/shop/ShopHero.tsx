@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { PublicShop } from "@barberbook/shared";
 import { ShopMark } from "../../../components/brand";
 import { Badge } from "../../../components/ui";
@@ -14,9 +15,11 @@ import { mapsLink, whatsappLink } from "../../../lib/format";
 export function ShopHero({
   shop,
   todayLabel,
+  live,
 }: {
   shop: PublicShop;
   todayLabel: string;
+  live?: ReactNode;
 }) {
   const address = [shop.addressLine, shop.city].filter(Boolean).join(", ");
 
@@ -55,6 +58,7 @@ export function ShopHero({
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          {live}
           {shop.phone ? (
             <a
               href={`tel:${shop.phone.replace(/\s/g, "")}`}

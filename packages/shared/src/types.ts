@@ -95,6 +95,7 @@ export type PublicShop = {
   cancelCutoffMinutes: number;
   allowCustomerReschedule: boolean;
   rescheduleCutoffMinutes: number;
+  allowWalkIns: boolean;
   services: PublicService[];
   staff: PublicStaff[];
   workingHours: PublicWorkingHour[];

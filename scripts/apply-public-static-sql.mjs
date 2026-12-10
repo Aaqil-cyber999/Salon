@@ -506,6 +506,315 @@ const statements = [
    $$`,
 
   /* ---------------------------------------------------------------- */
+  /* Public live queue + QR walk-in joining                            */
+  /* ---------------------------------------------------------------- */
+  /* Aggregate-only: never returns names, phones or ticket order.       */
+  `CREATE OR REPLACE FUNCTION public.public_shop_queue(p_slug text)
+   RETURNS jsonb
+   LANGUAGE plpgsql STABLE SECURITY DEFINER
+   SET search_path = public, pg_temp
+   AS $$
+   DECLARE
+     v_shop public.shops;
+     v_settings public.shop_settings;
+     v_today date;
+     v_in_chair int := 0;
+     v_waiting int := 0;
+     v_remaining numeric := 0;
+     v_waiting_minutes numeric := 0;
+     v_staff int := 0;
+     v_has_hours boolean := false;
+     v_open_today boolean := false;
+     v_wait int := 0;
+   BEGIN
+     SELECT * INTO v_shop FROM public.shops
+       WHERE slug = p_slug AND status <> 'pending';
+     IF NOT FOUND THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'not_found', 'message', 'Shop not found.'));
+     END IF;
+     SELECT * INTO v_settings FROM public.shop_settings WHERE shop_id = v_shop.id;
+     v_today := (now() AT TIME ZONE v_shop.timezone)::date;
+
+     SELECT
+       count(*) FILTER (WHERE b.status = 'in_progress'),
+       count(*) FILTER (WHERE b.status = 'arrived' AND b.source = 'walk_in'),
+       COALESCE(sum(GREATEST(0, EXTRACT(EPOCH FROM (b.ends_at - now())) / 60))
+         FILTER (WHERE b.status = 'in_progress'), 0),
+       COALESCE(sum(b.duration_minutes + COALESCE(v_settings.buffer_minutes, 0))
+         FILTER (WHERE b.status = 'arrived' AND b.source = 'walk_in'), 0)
+     INTO v_in_chair, v_waiting, v_remaining, v_waiting_minutes
+     FROM public.bookings b
+     WHERE b.shop_id = v_shop.id
+       AND (b.starts_at AT TIME ZONE v_shop.timezone)::date = v_today
+       AND b.status IN ('arrived', 'in_progress');
+
+     SELECT count(*) INTO v_staff FROM public.staff
+       WHERE shop_id = v_shop.id AND is_active;
+
+     SELECT EXISTS (
+       SELECT 1 FROM public.working_hours WHERE shop_id = v_shop.id
+     ), EXISTS (
+       SELECT 1 FROM public.working_hours
+       WHERE shop_id = v_shop.id AND staff_id IS NULL
+         AND weekday = EXTRACT(DOW FROM (now() AT TIME ZONE v_shop.timezone))::int
+     ) INTO v_has_hours, v_open_today;
+
+     v_wait := CEIL(
+       (v_remaining + v_waiting_minutes) / GREATEST(v_staff, 1)
+     )::int;
+
+     RETURN jsonb_build_object(
+       'allowWalkIns', COALESCE(v_settings.allow_walk_ins, true),
+       'walkInsWaiting', v_waiting,
+       'inChair', v_in_chair,
+       'estimatedWaitMinutes', GREATEST(v_wait, 0),
+       'isOpen', v_shop.status = 'active' AND (v_open_today OR NOT v_has_hours),
+       'updatedAt', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+     );
+   END;
+   $$`,
+
+  /* Queue position for one walk-in ticket; keyed by the customer's private
+   * manage token so no ticket order or personal data leaves the database. */
+  `CREATE OR REPLACE FUNCTION public.public_walkin_status(p_token_hash text)
+   RETURNS jsonb
+   LANGUAGE plpgsql STABLE SECURITY DEFINER
+   SET search_path = public, pg_temp
+   AS $$
+   DECLARE
+     v_booking public.bookings;
+     v_shop public.shops;
+     v_settings public.shop_settings;
+     v_staff_name text;
+     v_day date;
+     v_position int := 0;
+     v_ahead_minutes numeric := 0;
+     v_remaining numeric := 0;
+     v_staff int := 0;
+     v_wait int := 0;
+   BEGIN
+     SELECT * INTO v_booking FROM public.bookings
+       WHERE manage_token_hash = p_token_hash LIMIT 1;
+     IF NOT FOUND OR v_booking.source <> 'walk_in' THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'not_found', 'message', 'We could not find that queue ticket.'));
+     END IF;
+     SELECT * INTO v_shop FROM public.shops WHERE id = v_booking.shop_id;
+     SELECT * INTO v_settings FROM public.shop_settings WHERE shop_id = v_booking.shop_id;
+     SELECT display_name INTO v_staff_name FROM public.staff
+       WHERE shop_id = v_booking.shop_id AND id = v_booking.staff_id;
+     v_day := (v_booking.starts_at AT TIME ZONE v_shop.timezone)::date;
+
+     IF v_booking.status = 'arrived' THEN
+       SELECT count(*),
+              COALESCE(sum(b.duration_minutes + COALESCE(v_settings.buffer_minutes, 0)), 0)
+         INTO v_position, v_ahead_minutes
+       FROM public.bookings b
+       WHERE b.shop_id = v_booking.shop_id
+         AND (b.starts_at AT TIME ZONE v_shop.timezone)::date = v_day
+         AND b.source = 'walk_in'
+         AND b.status = 'arrived'
+         AND (b.created_at, b.id) < (v_booking.created_at, v_booking.id);
+       v_position := v_position + 1;
+     END IF;
+
+     SELECT count(*) INTO v_staff FROM public.staff
+       WHERE shop_id = v_booking.shop_id AND is_active;
+     SELECT COALESCE(sum(GREATEST(0, EXTRACT(EPOCH FROM (b.ends_at - now())) / 60)), 0)
+       INTO v_remaining
+     FROM public.bookings b
+     WHERE b.shop_id = v_booking.shop_id
+       AND (b.starts_at AT TIME ZONE v_shop.timezone)::date = v_day
+       AND b.status = 'in_progress';
+
+     IF v_booking.status = 'arrived' THEN
+       v_wait := CEIL(
+         (v_remaining + v_ahead_minutes) / GREATEST(v_staff, 1)
+       )::int;
+     END IF;
+
+     RETURN jsonb_build_object(
+       'token', v_booking.queue_token,
+       'status', v_booking.status,
+       'position', GREATEST(v_position, 0),
+       'estimatedWaitMinutes', GREATEST(v_wait, 0),
+       'serviceName', v_booking.service_name,
+       'staffName', v_staff_name,
+       'joinedAt', to_char(v_booking.starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+       'shop', jsonb_build_object(
+         'slug', v_shop.slug,
+         'name', v_shop.name,
+         'timezone', v_shop.timezone,
+         'currency', v_shop.currency
+       ),
+       'updatedAt', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+     );
+   END;
+   $$`,
+
+  /* Creates a real walk-in ticket for today so the shop dashboard sees it
+   * immediately. The server owns the start time and ticket number. */
+  `CREATE OR REPLACE FUNCTION public.create_public_walkin(
+     p_slug text, p_service_id uuid, p_staff_id uuid,
+     p_customer_name text, p_customer_phone text,
+     p_idempotency_key text, p_token_hash text
+   )
+   RETURNS jsonb
+   LANGUAGE plpgsql SECURITY DEFINER
+   SET search_path = public, pg_temp
+   AS $$
+   DECLARE
+     v_shop public.shops;
+     v_settings public.shop_settings;
+     v_service public.services;
+     v_existing public.bookings;
+     v_staff uuid;
+     v_customer_id uuid;
+     v_phone text;
+     v_start timestamptz;
+     v_ends timestamptz;
+     v_occ timestamptz;
+     v_fee int;
+     v_ref text;
+     v_token_number int;
+     v_token text;
+     v_booking public.bookings;
+     v_attempt int := 0;
+     v_alphabet constant text := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+   BEGIN
+     SELECT * INTO v_shop FROM public.shops
+       WHERE slug = p_slug AND status <> 'pending';
+     IF NOT FOUND THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'not_found', 'message', 'Shop not found.'));
+     END IF;
+     IF v_shop.status <> 'active' THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'shop_suspended', 'message', 'This shop is not accepting walk-ins right now.'));
+     END IF;
+     SELECT * INTO v_settings FROM public.shop_settings WHERE shop_id = v_shop.id;
+     IF NOT COALESCE(v_settings.allow_walk_ins, true) THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'walk_ins_disabled',
+         'message', 'Walk-ins are turned off for this shop. Book an appointment instead.'));
+     END IF;
+     SELECT * INTO v_service FROM public.services
+       WHERE id = p_service_id AND shop_id = v_shop.id AND is_active;
+     IF NOT FOUND THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'not_found', 'message', 'Service not found.'));
+     END IF;
+     IF p_customer_name IS NULL OR length(btrim(p_customer_name)) < 2 THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'validation_error', 'message', 'Enter the customer name.'));
+     END IF;
+     v_phone := NULLIF(btrim(COALESCE(p_customer_phone, '')), '');
+     IF v_phone IS NULL OR length(v_phone) < 7 THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'validation_error', 'message', 'Enter a valid phone number.'));
+     END IF;
+
+     /* A retried submit returns the same ticket instead of joining twice. */
+     IF p_idempotency_key IS NOT NULL THEN
+       SELECT * INTO v_existing FROM public.bookings
+         WHERE shop_id = v_shop.id AND idempotency_key = p_idempotency_key
+           AND source = 'walk_in'
+         LIMIT 1;
+       IF FOUND THEN
+         UPDATE public.bookings SET manage_token_hash = p_token_hash
+           WHERE id = v_existing.id;
+         RETURN jsonb_build_object(
+           'booking', public.booking_view_json(v_existing.id),
+           'queue', public.public_walkin_status(p_token_hash),
+           'reused', true
+         );
+       END IF;
+     END IF;
+
+     SELECT st.id INTO v_staff
+     FROM public.staff st
+     JOIN public.staff_services ss
+       ON ss.shop_id = st.shop_id AND ss.staff_id = st.id
+      AND ss.service_id = p_service_id
+     WHERE st.shop_id = v_shop.id AND st.is_active
+       AND (p_staff_id IS NULL OR st.id = p_staff_id)
+     ORDER BY (
+       SELECT count(*) FROM public.bookings b
+       WHERE b.shop_id = v_shop.id AND b.staff_id = st.id
+         AND b.status IN ('arrived', 'in_progress')
+     ) ASC, st.sort_order, st.display_name
+     LIMIT 1;
+     IF v_staff IS NULL THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'slot_unavailable', 'message', 'That barber does not offer this service.'));
+     END IF;
+
+     v_start := now();
+     v_ends := v_start + make_interval(mins => v_service.duration_minutes);
+     v_occ := v_ends + make_interval(mins => v_settings.buffer_minutes);
+
+     INSERT INTO public.customers (shop_id, full_name, phone_e164, last_booking_at)
+     VALUES (v_shop.id, btrim(p_customer_name), v_phone, v_start)
+     ON CONFLICT (shop_id, phone_e164)
+     DO UPDATE SET full_name = EXCLUDED.full_name,
+                   last_booking_at = EXCLUDED.last_booking_at
+     RETURNING id INTO v_customer_id;
+
+     v_fee := COALESCE(v_service.appointment_fee_cents, v_settings.appointment_fee_cents);
+
+     INSERT INTO public.shop_queue_counters AS c (shop_id, day, kind, last_number)
+     VALUES (v_shop.id, (v_start AT TIME ZONE v_shop.timezone)::date, 'walkin', 1)
+     ON CONFLICT (shop_id, day, kind)
+     DO UPDATE SET last_number = c.last_number + 1
+     RETURNING last_number INTO v_token_number;
+     v_token := 'W-' || lpad(v_token_number::text, 3, '0');
+
+     LOOP
+       v_attempt := v_attempt + 1;
+       v_ref := 'BK-' || substr(v_alphabet, 1 + floor(random() * 32)::int, 1)
+                       || substr(v_alphabet, 1 + floor(random() * 32)::int, 1)
+                       || substr(v_alphabet, 1 + floor(random() * 32)::int, 1)
+                       || substr(v_alphabet, 1 + floor(random() * 32)::int, 1)
+                       || substr(v_alphabet, 1 + floor(random() * 32)::int, 1)
+                       || substr(v_alphabet, 1 + floor(random() * 32)::int, 1);
+       BEGIN
+         INSERT INTO public.bookings (
+           shop_id, reference, queue_token, staff_id, service_id, customer_id,
+           customer_name, customer_phone_e164, starts_at, ends_at, occupies_until,
+           status, source, service_name, duration_minutes,
+           service_price_cents, appointment_fee_cents, total_cents,
+           manage_token_hash, idempotency_key
+         ) VALUES (
+           v_shop.id, v_ref, v_token, v_staff, v_service.id, v_customer_id,
+           btrim(p_customer_name), v_phone, v_start, v_ends, v_occ,
+           'arrived', 'walk_in', v_service.name, v_service.duration_minutes,
+           v_service.price_cents, v_fee, v_service.price_cents + v_fee,
+           p_token_hash, p_idempotency_key
+         ) RETURNING * INTO v_booking;
+
+         INSERT INTO public.booking_status_history (
+           shop_id, booking_id, from_status, to_status,
+           changed_by_kind, note
+         ) VALUES (
+           v_shop.id, v_booking.id, NULL, 'arrived', 'customer',
+           'Walk-in joined from the shop QR'
+         );
+
+         RETURN jsonb_build_object(
+           'booking', public.booking_view_json(v_booking.id),
+           'queue', public.public_walkin_status(p_token_hash),
+           'reused', false
+         );
+       EXCEPTION
+         WHEN unique_violation THEN
+           IF v_attempt >= 6 THEN RAISE; END IF;
+       END;
+     END LOOP;
+   END;
+   $$`,
+
+  /* ---------------------------------------------------------------- */
   /* Manage link: read / cancel / reschedule / lookup                  */
   /* ---------------------------------------------------------------- */
   `CREATE OR REPLACE FUNCTION public.get_booking_by_token(p_token_hash text)
@@ -1396,7 +1705,10 @@ const statements = [
    GRANT EXECUTE ON FUNCTION public.get_booking_by_token(text) TO anon, authenticated;
    GRANT EXECUTE ON FUNCTION public.cancel_booking_by_token(text, text) TO anon, authenticated;
    GRANT EXECUTE ON FUNCTION public.reschedule_booking_by_token(text, timestamptz) TO anon, authenticated;
-   GRANT EXECUTE ON FUNCTION public.lookup_public_booking(text, text, text, text) TO anon, authenticated;`,
+   GRANT EXECUTE ON FUNCTION public.lookup_public_booking(text, text, text, text) TO anon, authenticated;
+   GRANT EXECUTE ON FUNCTION public.public_shop_queue(text) TO anon, authenticated;
+   GRANT EXECUTE ON FUNCTION public.create_public_walkin(text, uuid, uuid, text, text, text, text) TO anon, authenticated;
+   GRANT EXECUTE ON FUNCTION public.public_walkin_status(text) TO anon, authenticated;`,
 
   /* ---------------------------------------------------------------- */
   /* Shop photos: public bucket, written only by platform admins       */

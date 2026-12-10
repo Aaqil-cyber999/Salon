@@ -1,5 +1,6 @@
 import type {
   AvailabilitySlot,
+  BookingStatus,
   BookingView,
   FeePolicy,
   PublicShop,
@@ -8,6 +9,7 @@ import type {
 
 export type {
   AvailabilitySlot,
+  BookingStatus,
   BookingView,
   PublicShop,
   PublicShopSummary,
@@ -29,6 +31,39 @@ export type BookingCreateResponse = {
 };
 export type BookingResponse = { booking: BookingView };
 export type LookupResponse = { manageToken: string; booking: BookingView };
+
+export type PublicQueueStatus = {
+  allowWalkIns: boolean;
+  walkInsWaiting: number;
+  inChair: number;
+  estimatedWaitMinutes: number;
+  isOpen: boolean;
+  updatedAt: string;
+};
+
+export type PublicWalkInStatus = {
+  token: string | null;
+  status: BookingStatus;
+  position: number;
+  estimatedWaitMinutes: number;
+  serviceName: string;
+  staffName: string | null;
+  joinedAt: string;
+  shop: {
+    slug: string;
+    name: string;
+    timezone: string;
+    currency: string;
+  };
+  updatedAt: string;
+};
+
+export type WalkInJoinResponse = {
+  booking: BookingView;
+  queue: PublicWalkInStatus;
+  statusToken: string;
+  reused: boolean;
+};
 
 export type ShopRecord = {
   id: string;

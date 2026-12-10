@@ -46,6 +46,16 @@ const shopDirectoryQuerySchema = z
   .object({ q: z.string().trim().max(80).optional() })
   .strict();
 
+const publicWalkInSchema = z
+  .object({
+    serviceId: z.string().uuid(),
+    staffId: z.string().uuid().nullable().optional(),
+    customerName: z.string().trim().min(2).max(80),
+    customerPhone: z.string().trim().min(7).max(30),
+    idempotencyKey: z.string().trim().max(200).optional(),
+  })
+  .strict();
+
 const publicRoutes = new Hono<AppContext>();
 
 publicRoutes.use(
@@ -128,6 +138,61 @@ publicRoutes.get("/shops/:slug", async (c) => {
   const shopWithSettings = await loadShopOr404(db, slug);
   const shop = await buildPublicShop(db, shopWithSettings);
   return c.json({ shop });
+});
+
+publicRoutes.get("/shops/:slug/queue", async (c) => {
+  const { slug } = parseParams(c, shopSlugParamSchema);
+  const { sql } = c.get("db");
+  const [row] = await sql<{ data: unknown }[]>`
+    select public.public_shop_queue(${slug}) as data`;
+  return c.json(row?.data ?? {});
+});
+
+publicRoutes.post("/shops/:slug/walk-in", async (c) => {
+  const { slug } = parseParams(c, shopSlugParamSchema);
+  const input = await parseJson(c, publicWalkInSchema);
+  const phone = normalizeSriLankanPhone(input.customerPhone);
+  if (!phone) throw validationError("Enter a valid Sri Lankan phone number.");
+
+  const statusToken = randomToken(32);
+  const tokenHash = await sha256Hex(statusToken);
+  const { sql } = c.get("db");
+  const [row] = await sql<{ data: unknown }[]>`
+    select public.create_public_walkin(
+      ${slug}, ${input.serviceId}::uuid, ${input.staffId ?? null}::uuid,
+      ${input.customerName}, ${phone}, ${input.idempotencyKey ?? null},
+      ${tokenHash}
+    ) as data`;
+  const data = row?.data as
+    | { error?: { code?: string; message?: string } }
+    | undefined;
+  if (data?.error) {
+    const code = data.error.code ?? "validation_error";
+    if (code === "not_found") throw notFound(data.error.message ?? "Not found.");
+    if (code === "shop_suspended") {
+      throw conflict(code, data.error.message ?? "Walk-ins are unavailable.");
+    }
+    if (code === "walk_ins_disabled") {
+      throw conflict("conflict", data.error.message ?? "Walk-ins are off.");
+    }
+    throw validationError(data.error.message ?? "Could not join the queue.");
+  }
+  return c.json({ ...(data as object), statusToken }, 201);
+});
+
+publicRoutes.get("/walk-in/:token", async (c) => {
+  const { token } = parseParams(c, tokenParamSchema);
+  const tokenHash = await sha256Hex(token);
+  const { sql } = c.get("db");
+  const [row] = await sql<{ data: unknown }[]>`
+    select public.public_walkin_status(${tokenHash}) as data`;
+  const data = row?.data as
+    | { error?: { code?: string; message?: string } }
+    | undefined;
+  if (data?.error) {
+    throw notFound(data.error.message ?? "Queue ticket not found.");
+  }
+  return c.json(data ?? {});
 });
 
 publicRoutes.get("/shops/:slug/availability", async (c) => {

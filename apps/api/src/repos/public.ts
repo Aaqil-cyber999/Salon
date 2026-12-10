@@ -84,6 +84,7 @@ export async function buildPublicShop(
     cancelCutoffMinutes: settings.cancelCutoffMinutes,
     allowCustomerReschedule: settings.allowCustomerReschedule,
     rescheduleCutoffMinutes: settings.rescheduleCutoffMinutes,
+    allowWalkIns: settings.allowWalkIns,
     services: serviceRows.map((service) => {
       const fee = service.appointmentFeeCents ?? settings.appointmentFeeCents;
       return {
