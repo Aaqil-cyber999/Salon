@@ -7,6 +7,7 @@ import { normalizeSriLankanPhone } from "@barberbook/shared";
 import { ApiError } from "../../lib/api";
 import { publicApi, staticSupabaseMode } from "../../lib/public-api";
 import { saveManageToken } from "../../lib/manage-tokens";
+import { formatLongDate, formatTime } from "../../lib/format";
 import { Logo } from "../../components/brand";
 import { BackLink } from "../../components/back-link";
 import { LanguageSwitcher } from "../../components/language-switcher";
@@ -14,20 +15,9 @@ import { useI18n } from "../../lib/i18n";
 import { Turnstile } from "../../components/Turnstile";
 import { Button, Card, ErrorState, Field, Input } from "../../components/ui";
 import { ClockIcon, LockIcon } from "../../components/icons";
+import type { LookupManyItem } from "../../types";
 
 const schema = z.object({
-  slug: z
-    .string()
-    .trim()
-    .min(3, "Enter the shop link.")
-    .transform((value) =>
-      value
-        .toLowerCase()
-        .replace(/^https?:\/\/[^/]+\//, "")
-        .replace(/^s\//, "")
-        .replace(/\/+$/, ""),
-    ),
-  reference: z.string().trim().min(4, "Enter your booking reference.").max(20),
   phone: z
     .string()
     .trim()
@@ -45,37 +35,50 @@ export default function FindBookingPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [formError, setFormError] = useState<string | null>(null);
+  const [results, setResults] = useState<LookupManyItem[] | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | undefined>();
   const [turnstileKey, setTurnstileKey] = useState(0);
 
   const form = useForm<FormValues, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: {
-      slug: params.get("shop") ?? "",
-      reference: params.get("reference") ?? "",
-      phone: "",
+      phone: params.get("phone") ?? "",
     },
   });
 
+  function openBooking(item: LookupManyItem) {
+    saveManageToken(item.shopSlug, item.manageToken);
+    navigate(`/b/${item.manageToken}`, { replace: true });
+  }
+
   async function onSubmit(values: z.output<typeof schema>) {
     setFormError(null);
+    setResults(null);
     try {
-      const response = await publicApi.lookupBooking(
-        values.slug,
-        values.reference,
+      const response = await publicApi.lookupBookingsByPhone(
         values.phone,
+        turnstileToken,
       );
-      saveManageToken(values.slug, response.manageToken);
-      navigate(`/b/${response.manageToken}`, { replace: true });
+      if (response.bookings.length === 0) {
+        setFormError(
+          t("We could not find a booking with that phone number. Check the number and try again."),
+        );
+        return;
+      }
+      if (response.bookings.length === 1) {
+        openBooking(response.bookings[0]!);
+        return;
+      }
+      setResults(response.bookings);
     } catch (error) {
       setFormError(
         error instanceof ApiError
           ? error.message
-          : t("We could not find that booking. Check the details and try again."),
+          : t("We could not find that booking. Check the number and try again."),
       );
-      if (error instanceof ApiError && error.code === "turnstile_failed") {
-        setTurnstileKey((key) => key + 1);
-      }
+    } finally {
+      setTurnstileToken(undefined);
+      setTurnstileKey((key) => key + 1);
     }
   }
 
@@ -103,46 +106,13 @@ export default function FindBookingPage() {
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-500">
           {t(
-            "Enter the shop link and the details you booked with. We will open your booking page where you can cancel or pick a new time.",
+            "Enter the phone number you booked with. We will show your appointments and open the one you need.",
           )}
         </p>
 
         <Card className="mt-6 p-5 sm:p-6">
           <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
             {formError ? <ErrorState message={formError} /> : null}
-
-            <Field
-              label={t("Shop link")}
-              hint={t("The part after /shop/")}
-              error={maybeT(form.formState.errors.slug?.message)}
-              required
-            >
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-400">
-                  /shop/
-                </span>
-                <Input
-                  className="pl-9"
-                  placeholder="ceylon-fade"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  {...form.register("slug")}
-                />
-              </div>
-            </Field>
-
-            <Field
-              label={t("Booking reference")}
-              hint={t("Looks like BK-ABC123")}
-              error={maybeT(form.formState.errors.reference?.message)}
-              required
-            >
-              <Input
-                placeholder="BK-ABC123"
-                autoCapitalize="characters"
-                {...form.register("reference")}
-              />
-            </Field>
 
             <Field
               label={t("Phone number")}
@@ -153,13 +123,14 @@ export default function FindBookingPage() {
               <Input
                 inputMode="tel"
                 autoComplete="tel"
+                autoFocus
                 placeholder="077 123 4567"
                 {...form.register("phone")}
               />
             </Field>
 
-            {/* Lookup on the static build has no server-side check yet, so the
-              * widget would mislead without protecting anything. */}
+            {/* Lookup on the static build is rate-limited in the database but
+              * has no captcha yet, so the widget would mislead. */}
             {staticSupabaseMode ? null : (
               <Turnstile onToken={setTurnstileToken} resetKey={turnstileKey} />
             )}
@@ -175,6 +146,48 @@ export default function FindBookingPage() {
           </form>
         </Card>
 
+        {results ? (
+          <section className="mt-5">
+            <h2 className="px-1 text-sm font-semibold text-ink-900">
+              {t("Bookings found")}
+            </h2>
+            <Card className="mt-2 divide-y divide-ink-100 p-0">
+              {results.map((item) => (
+                <button
+                  key={item.booking.id}
+                  type="button"
+                  onClick={() => openBooking(item)}
+                  className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition hover:bg-ink-50 active:scale-[0.995]"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-ink-900">
+                      {item.booking.shop.name}
+                    </p>
+                    <p className="mt-0.5 truncate text-xs text-ink-500">
+                      {item.booking.serviceName} ·{" "}
+                      {formatLongDate(
+                        item.booking.startsAt,
+                        item.booking.shop.timezone,
+                      )}{" "}
+                      ·{" "}
+                      {formatTime(
+                        item.booking.startsAt,
+                        item.booking.shop.timezone,
+                      )}
+                    </p>
+                    <p className="mt-1 text-[11px] uppercase tracking-wide text-ink-400">
+                      {item.booking.reference} · {t(item.booking.status)}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-xs font-semibold text-brand-700">
+                    {t("Open")}
+                  </span>
+                </button>
+              ))}
+            </Card>
+          </section>
+        ) : null}
+
         <div className="mt-5 flex items-start gap-3 rounded-2xl border border-ink-100 bg-paper/60 p-4 text-xs leading-relaxed text-ink-500">
           <ClockIcon size={16} className="mt-0.5 shrink-0 text-ink-400" />
           <p>
@@ -188,7 +201,7 @@ export default function FindBookingPage() {
           <LockIcon size={16} className="mt-0.5 shrink-0 text-ink-400" />
           <p>
             {t(
-              "We only show a booking when the reference and phone number match. The shop never sees this search.",
+              "Anyone who knows this phone number can open these bookings, so keep your phone number and booking link private.",
             )}
           </p>
         </div>

@@ -21,6 +21,7 @@ import type {
   AvailabilityResponse,
   BookingCreateResponse,
   BookingResponse,
+  LookupManyResponse,
   LookupResponse,
   PublicQueueStatus,
   PublicShopResponse,
@@ -867,6 +868,24 @@ const supabasePublicApi = {
     })) as { booking: LookupResponse["booking"] };
     return { manageToken, booking: view.booking };
   },
+
+  async lookupBookingsByPhone(
+    phoneInput: string,
+    _turnstileToken?: string,
+  ): Promise<LookupManyResponse> {
+    const phone = normalizeSriLankanPhone(phoneInput);
+    if (!phone) {
+      throw new ApiError(
+        404,
+        "not_found",
+        "We could not find a booking with that phone number.",
+      );
+    }
+    const result = (await rpc("lookup_bookings_by_phone", {
+      p_phone: phone,
+    })) as LookupManyResponse;
+    return { bookings: result.bookings ?? [] };
+  },
 };
 
 const remotePublicApi = {
@@ -979,6 +998,15 @@ const remotePublicApi = {
       slug,
       reference,
       phone,
+    });
+  },
+  lookupBookingsByPhone(
+    phone: string,
+    turnstileToken?: string,
+  ): Promise<LookupManyResponse> {
+    return api.post<LookupManyResponse>("/public/bookings/lookup-by-phone", {
+      phone,
+      turnstileToken,
     });
   },
 };

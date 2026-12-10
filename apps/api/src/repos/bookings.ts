@@ -91,6 +91,34 @@ export async function findBookingByIdAnyShop(
   return row ?? null;
 }
 
+/** Every booking made with this phone number at an active shop, newest first.
+ * Powers the phone-only "find my booking" lookup. */
+export async function findBookingsByPhone(
+  db: DbClient,
+  phone: string,
+  since: Date,
+  limit = 20,
+): Promise<BookingRecord[]> {
+  return db
+    .select(bookingSelection)
+    .from(bookings)
+    .innerJoin(shops, eq(shops.id, bookings.shopId))
+    .innerJoin(shopSettings, eq(shopSettings.shopId, bookings.shopId))
+    .leftJoin(
+      staff,
+      and(eq(staff.shopId, bookings.shopId), eq(staff.id, bookings.staffId)),
+    )
+    .where(
+      and(
+        eq(bookings.customerPhoneE164, phone),
+        eq(shops.status, "active"),
+        gte(bookings.startsAt, since),
+      ),
+    )
+    .orderBy(desc(bookings.startsAt))
+    .limit(limit);
+}
+
 export async function findBookingByReference(
   db: DbClient,
   shopId: string,

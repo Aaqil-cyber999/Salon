@@ -3,6 +3,7 @@ import {
   cancelBookingSchema,
   createBookingSchema,
   lookupBookingSchema,
+  lookupBookingsByPhoneSchema,
   normalizeSriLankanPhone,
   rescheduleBookingSchema,
   shopSlugParamSchema,
@@ -144,6 +145,27 @@ describe("manage-link schemas", () => {
         slug: "ceylon-fade",
         reference: "",
         phone: "0771234567",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("phone-only lookup accepts a valid number and nothing else", () => {
+    expect(
+      lookupBookingsByPhoneSchema.safeParse({ phone: "0771234567" }).success,
+    ).toBe(true);
+    expect(
+      lookupBookingsByPhoneSchema.safeParse({
+        phone: "0771234567",
+        turnstileToken: "token",
+      }).success,
+    ).toBe(true);
+    expect(
+      lookupBookingsByPhoneSchema.safeParse({ phone: "12345" }).success,
+    ).toBe(false);
+    expect(
+      lookupBookingsByPhoneSchema.safeParse({
+        phone: "0771234567",
+        slug: "ceylon-fade",
       }).success,
     ).toBe(false);
   });

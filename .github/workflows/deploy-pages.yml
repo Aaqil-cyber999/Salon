@@ -52,6 +52,9 @@ jobs:
           # Public Turnstile site key. The matching secret lives only in the
           # public-booking Edge Function; bookings fail closed until both exist.
           VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
+          # Web Push VAPID public key (safe to publish). The private half lives
+          # only in the booking-push Edge Function secrets.
+          VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY || 'BMjGQ4ZfuMmZI5DSFujvXqXf3op0YBQsnHiAitUr_QpcaZmzto5SC9r3RapCxNkpuiBAq6QsuqGHyuk8kArGGac' }}
 
       - run: node scripts/gh-pages-fallback.mjs
 

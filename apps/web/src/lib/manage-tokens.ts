@@ -20,6 +20,25 @@ export function readManageTokens(slug: string): string[] {
   }
 }
 
+/* Every booking token this device has seen, newest first. Used by the
+ * notification bell to enable reminders for all saved bookings at once. */
+export function readAllManageTokens(): { slug: string; token: string }[] {
+  try {
+    const entries: { slug: string; token: string }[] = [];
+    for (let index = 0; index < window.localStorage.length; index += 1) {
+      const key = window.localStorage.key(index);
+      if (!key?.startsWith("bb-manage:")) continue;
+      const slug = key.slice("bb-manage:".length);
+      for (const token of readManageTokens(slug)) {
+        entries.push({ slug, token });
+      }
+    }
+    return entries;
+  } catch {
+    return [];
+  }
+}
+
 export function saveManageToken(slug: string, token: string) {
   if (!slug || !token) return;
   try {

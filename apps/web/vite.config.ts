@@ -78,6 +78,9 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
         cleanupOutdatedCaches: true,
+        // Push/notificationclick handlers live in a plain file so Workbox can
+        // regenerate the rest of the worker without touching them.
+        importScripts: ["push-sw.js"],
         // Keep clientsClaim so the newly activated worker takes control as
         // soon as the update module sends SKIP_WAITING. Do not skipWaiting
         // unconditionally: that is what would interrupt an active form.

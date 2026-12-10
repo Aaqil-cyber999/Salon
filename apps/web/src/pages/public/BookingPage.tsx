@@ -15,6 +15,7 @@ import {
 import { Logo } from "../../components/brand";
 import { BackLink } from "../../components/back-link";
 import { LanguageSwitcher } from "../../components/language-switcher";
+import { PushRemindersCard } from "../../components/push-reminders-card";
 import { useI18n } from "../../lib/i18n";
 import {
   Button,
@@ -203,7 +204,7 @@ export default function BookingPage() {
             to="/find-booking"
             className="font-semibold text-ink-900 underline underline-offset-4"
           >
-            {t("find your booking by reference")}
+            {t("find your booking by phone number")}
           </Link>
           .
         </p>
@@ -308,6 +309,11 @@ export default function BookingPage() {
             <ShareIcon size={16} /> {t("Share")}
           </a>
         </div>
+
+        {(booking.status === "pending" || booking.status === "confirmed") &&
+        new Date(booking.startsAt).getTime() > Date.now() ? (
+          <PushRemindersCard token={token} />
+        ) : null}
 
         <label className="flex items-center justify-center gap-2 text-xs text-ink-500">
           <span>{t("Calendar reminder")}</span>

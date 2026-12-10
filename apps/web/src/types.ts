@@ -31,6 +31,12 @@ export type BookingCreateResponse = {
 };
 export type BookingResponse = { booking: BookingView };
 export type LookupResponse = { manageToken: string; booking: BookingView };
+export type LookupManyItem = {
+  manageToken: string;
+  shopSlug: string;
+  booking: BookingView;
+};
+export type LookupManyResponse = { bookings: LookupManyItem[] };
 
 export type PublicQueueBarber = {
   id: string;

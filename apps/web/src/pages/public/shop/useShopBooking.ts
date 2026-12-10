@@ -126,13 +126,13 @@ export function useShopBooking(slug: string, shop: PublicShop) {
         idempotencyKey.current,
       );
     },
-    onSuccess: (response) => {
+    onSuccess: (response, values) => {
       if (response.manageToken) {
         saveManageToken(slug, response.manageToken);
         navigate(`/b/${response.manageToken}`, { state: { fresh: true } });
       } else {
         navigate(
-          `/find-booking?reference=${encodeURIComponent(response.reference)}`,
+          `/find-booking?phone=${encodeURIComponent(values.customerPhone)}`,
         );
       }
     },
