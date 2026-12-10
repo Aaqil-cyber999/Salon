@@ -89,10 +89,10 @@ BEGIN
      ORDER BY b.starts_at DESC
      LIMIT 20
   LOOP
-    v_token := encode(gen_random_bytes(32), 'hex');
+    v_token := encode(extensions.gen_random_bytes(32), 'hex');
 
     UPDATE public.bookings
-       SET manage_token_hash = encode(digest(v_token, 'sha256'), 'hex'),
+       SET manage_token_hash = encode(extensions.digest(v_token, 'sha256'), 'hex'),
            updated_at = now()
      WHERE id = v_row.id;
 
