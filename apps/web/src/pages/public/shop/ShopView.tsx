@@ -1,8 +1,10 @@
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { PublicShop } from "@barberbook/shared";
 import { Logo } from "../../../components/brand";
 import { FavoriteButton } from "../../../components/favorite-button";
 import { accentVars } from "../../../lib/theme";
+import { ShopChooser } from "../home/ShopChooser";
 import { BookingPanel } from "./BookingPanel";
 import { LiveQueue } from "./LiveQueue";
 import { MobileBookingBar } from "./MobileBookingBar";
@@ -14,6 +16,29 @@ import { useShopBooking } from "./useShopBooking";
 export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
   const booking = useShopBooking(slug, shop);
   const suspended = shop.status !== "active";
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  /* The home directory passes `showChooser` so the walk-in / appointment
+   * chooser appears after the shop page has opened. Shared links and direct
+   * visits skip it. */
+  const [chooserOpen, setChooserOpen] = useState(
+    () =>
+      Boolean(
+        (location.state as { showChooser?: boolean } | null)?.showChooser,
+      ),
+  );
+
+  useEffect(() => {
+    const state = location.state as { showChooser?: boolean } | null;
+    if (!state?.showChooser) return;
+    setChooserOpen(true);
+    /* Drop the flag so a refresh or back navigation does not reopen it. */
+    navigate(location.pathname + location.search, {
+      replace: true,
+      state: null,
+    });
+  }, [location, navigate]);
 
   return (
     <div style={accentVars(shop.accentColor)} className="min-h-screen pb-28 lg:pb-10">
@@ -62,6 +87,13 @@ export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
       </main>
 
       <MobileBookingBar shop={shop} booking={booking} suspended={suspended} />
+
+      <ShopChooser
+        shop={shop}
+        open={chooserOpen}
+        onClose={() => setChooserOpen(false)}
+        onShopPage
+      />
     </div>
   );
 }

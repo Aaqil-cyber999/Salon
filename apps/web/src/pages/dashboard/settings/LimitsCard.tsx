@@ -32,7 +32,7 @@ export function LimitsCard({
           checked={draft.allowWalkIns}
           onChange={(value) => update({ allowWalkIns: value })}
           label="Accept walk-ins"
-          description="Customers without a booking can join today's queue and get a W-### ticket."
+          description="Let customers join today's live queue from your public page or the counter QR and get a W-### ticket. Off hides the join button and refuses new walk-ins."
         />
       </div>
     </Card>

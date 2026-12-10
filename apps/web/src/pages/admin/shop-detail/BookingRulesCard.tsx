@@ -170,7 +170,7 @@ export function BookingRulesCard({
             checked={draft.allowWalkIns}
             onChange={(value) => update({ allowWalkIns: value })}
             label="Accept walk-ins"
-            description="Off = walk-ins are refused and only appointments are accepted."
+            description="Off = walk-ins are refused, the public Live queue hides its join button and QR tickets fail; only appointments are accepted."
           />
           <Toggle
             checked={draft.allowCustomerCancel}

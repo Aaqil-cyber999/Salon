@@ -1,27 +1,42 @@
 import { useNavigate } from "react-router-dom";
-import type { PublicShopSummary } from "@barberbook/shared";
 import { Sheet } from "../../../components/ui";
 import { CalendarIcon, ScissorsIcon } from "../../../components/icons";
 
 /**
- * Customer-facing twin of the dashboard "Add to the queue" chooser. Tapping a
- * shop card opens this instead of jumping straight into the booking flow.
+ * Customer-facing twin of the dashboard "Add to the queue" chooser. It opens
+ * after tapping a shop, once the customer is already inside the shop page.
  */
 export function ShopChooser({
   shop,
   open,
   onClose,
+  onShopPage = false,
 }: {
-  shop: PublicShopSummary | null;
+  shop: { name: string; slug: string } | null;
   open: boolean;
   onClose: () => void;
+  /** On the shop page "Book an appointment" can scroll to the booking panel
+   * instead of navigating to the page the customer is already on. */
+  onShopPage?: boolean;
 }) {
   const navigate = useNavigate();
   if (!shop) return null;
 
   const go = (mode: "walkin" | "appointment") => {
     onClose();
-    navigate(mode === "walkin" ? `/walkin/${shop.slug}` : `/shop/${shop.slug}`);
+    if (mode === "walkin") {
+      navigate(`/walkin/${shop.slug}`);
+      return;
+    }
+    if (onShopPage) {
+      window.setTimeout(() => {
+        document
+          .getElementById("book")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 200);
+      return;
+    }
+    navigate(`/shop/${shop.slug}`);
   };
 
   return (
