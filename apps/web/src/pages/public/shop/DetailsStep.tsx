@@ -90,6 +90,20 @@ export function DetailsStep({
       </div>
 
       <Field
+        label={t("Email")}
+        hint={t("Optional — for your confirmation email")}
+        error={form.formState.errors.customerEmail?.message}
+      >
+        <Input
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          placeholder="you@example.com"
+          {...form.register("customerEmail")}
+        />
+      </Field>
+
+      <Field
         label={t("Note for the barber")}
         hint={t("Optional")}
         error={form.formState.errors.customerNote?.message}

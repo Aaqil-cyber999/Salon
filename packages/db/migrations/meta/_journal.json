@@ -29,6 +29,13 @@
       "when": 1796794800000,
       "tag": "0003_shop_approval",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796965200000,
+      "tag": "0004_email_outbox",
+      "breakpoints": true
     }
   ]
 }

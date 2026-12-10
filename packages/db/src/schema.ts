@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -432,6 +433,8 @@ export const bookings = pgTable(
     /** Snapshots: editing a service later must never rewrite history. */
     customerName: text("customer_name").notNull(),
     customerPhoneE164: text("customer_phone_e164").notNull(),
+    /** Optional; only online bookings that collect it receive email copies. */
+    customerEmail: text("customer_email"),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
     /** ends_at + shop buffer; what the exclusion constraint protects. */
@@ -500,6 +503,38 @@ export const bookings = pgTable(
       sql`${table.occupiesUntil} >= ${table.endsAt}`,
     ),
     check("bookings_total_check", sql`${table.totalCents} >= 0`),
+  ],
+);
+
+/* Queue written by triggers (0004_email_outbox.sql); drained by a Supabase
+ * Edge Function. Never readable by the client: RLS on, no policies, no grants. */
+export const emailOutbox = pgTable(
+  "email_outbox",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    shopId: uuid("shop_id").references(() => shops.id, { onDelete: "cascade" }),
+    bookingId: uuid("booking_id"),
+    kind: text("kind").notNull(),
+    recipientKind: text("recipient_kind").notNull(),
+    recipientEmail: text("recipient_email").notNull(),
+    dedupeKey: text("dedupe_key").notNull(),
+    payload: jsonb("payload").notNull().default({}),
+    status: text("status").notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    unique("email_outbox_dedupe_key_unique").on(table.dedupeKey),
+    index("email_outbox_due_idx")
+      .on(table.scheduledAt)
+      .where(sql`${table.status} = 'pending'`),
   ],
 );
 

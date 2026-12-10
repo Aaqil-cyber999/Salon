@@ -18,6 +18,7 @@ const statements = [
   /* Hybrid queue: per-day tokens and the walk-in toggle               */
   /* ---------------------------------------------------------------- */
   `ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS queue_token text;
+   ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS customer_email text;
    ALTER TABLE public.shop_settings ADD COLUMN IF NOT EXISTS allow_walk_ins boolean NOT NULL DEFAULT true;
    CREATE TABLE IF NOT EXISTS public.shop_queue_counters (
      shop_id uuid NOT NULL REFERENCES public.shops(id) ON DELETE CASCADE,
@@ -342,10 +343,15 @@ const statements = [
   /* ---------------------------------------------------------------- */
   /* Create booking                                                    */
   /* ---------------------------------------------------------------- */
+  /* Optional customer email widens the signature; drop the old overload so
+   * PostgREST never has to choose between two candidates. */
+  `DROP FUNCTION IF EXISTS public.create_public_booking(text, uuid, uuid, timestamptz, text, text, text, text, text)`,
+
   `CREATE OR REPLACE FUNCTION public.create_public_booking(
      p_slug text, p_service_id uuid, p_staff_id uuid, p_starts_at timestamptz,
      p_customer_name text, p_customer_phone text, p_note text,
-     p_idempotency_key text, p_token_hash text
+     p_idempotency_key text, p_token_hash text,
+     p_customer_email text DEFAULT NULL
    )
    RETURNS jsonb
    LANGUAGE plpgsql SECURITY DEFINER
@@ -378,6 +384,11 @@ const statements = [
      END IF;
      IF p_customer_phone IS NULL OR p_customer_phone !~ '^\\+947[0-9]{8}$' THEN
        RETURN jsonb_build_object('error', jsonb_build_object('code', 'validation_error', 'message', 'Enter a valid Sri Lankan phone number.'));
+     END IF;
+     IF p_customer_email IS NOT NULL
+        AND (length(btrim(p_customer_email)) > 254
+             OR btrim(p_customer_email) !~ '^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$') THEN
+       RETURN jsonb_build_object('error', jsonb_build_object('code', 'validation_error', 'message', 'Enter a valid email address.'));
      END IF;
 
      SELECT * INTO v_shop FROM public.shops WHERE slug = p_slug;
@@ -483,13 +494,16 @@ const statements = [
        BEGIN
          INSERT INTO public.bookings (
            shop_id, reference, queue_token, staff_id, service_id, customer_id,
-           customer_name, customer_phone_e164, starts_at, ends_at, occupies_until,
+           customer_name, customer_phone_e164, customer_email,
+           starts_at, ends_at, occupies_until,
            status, source, service_name, duration_minutes,
            service_price_cents, appointment_fee_cents, total_cents,
            customer_note, manage_token_hash, idempotency_key
          ) VALUES (
            v_shop.id, v_ref, v_token, v_chosen, v_service.id, v_customer_id,
-           btrim(p_customer_name), p_customer_phone, p_starts_at, v_ends, v_occ,
+           btrim(p_customer_name), p_customer_phone,
+           NULLIF(lower(btrim(COALESCE(p_customer_email, ''))), ''),
+           p_starts_at, v_ends, v_occ,
            v_status, 'online', v_service.name, v_service.duration_minutes,
            v_service.price_cents, v_fee, v_service.price_cents + v_fee,
            NULLIF(btrim(COALESCE(p_note, '')), ''), p_token_hash, p_idempotency_key
@@ -2032,7 +2046,7 @@ const statements = [
   `REVOKE ALL ON FUNCTION public.booking_view_json(uuid) FROM PUBLIC, anon, authenticated;
    REVOKE ALL ON FUNCTION public.slot_check(uuid, uuid, uuid, timestamptz, uuid) FROM PUBLIC, anon, authenticated;
    GRANT EXECUTE ON FUNCTION public.public_busy_ranges(uuid, timestamptz, timestamptz) TO anon, authenticated;
-   GRANT EXECUTE ON FUNCTION public.create_public_booking(text, uuid, uuid, timestamptz, text, text, text, text, text) TO anon, authenticated;
+   GRANT EXECUTE ON FUNCTION public.create_public_booking(text, uuid, uuid, timestamptz, text, text, text, text, text, text) TO anon, authenticated;
    GRANT EXECUTE ON FUNCTION public.get_booking_by_token(text) TO anon, authenticated;
    GRANT EXECUTE ON FUNCTION public.cancel_booking_by_token(text, text) TO anon, authenticated;
    GRANT EXECUTE ON FUNCTION public.reschedule_booking_by_token(text, timestamptz) TO anon, authenticated;

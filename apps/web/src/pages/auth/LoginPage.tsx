@@ -25,12 +25,19 @@ type FormValues = z.infer<typeof schema>;
 export default function LoginPage() {
   const { t } = useI18n();
   const maybeT = (message?: string) => (message ? t(message) : undefined);
-  const { configured, signIn } = useAuth();
+  const { configured, signIn, resendVerification } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
   const [params] = useSearchParams();
   const [formError, setFormError] = useState<string | null>(null);
+  const [resendState, setResendState] = useState<"idle" | "sending" | "sent">(
+    "idle",
+  );
   const next = params.get("next") ?? "/dashboard";
+
+  const needsConfirmation = Boolean(
+    formError && /confirm your email/i.test(formError),
+  );
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -39,6 +46,7 @@ export default function LoginPage() {
 
   async function onSubmit(values: FormValues) {
     setFormError(null);
+    setResendState("idle");
     try {
       await signIn(values.email, values.password);
       toast.push({ tone: "success", title: t("Welcome back.") });
@@ -47,6 +55,29 @@ export default function LoginPage() {
       setFormError(
         error instanceof Error ? error.message : t("Could not sign in."),
       );
+    }
+  }
+
+  async function onResendVerification() {
+    const email = form.getValues("email").trim();
+    if (!email || resendState === "sending") return;
+    setResendState("sending");
+    try {
+      await resendVerification(email);
+      setResendState("sent");
+      toast.push({
+        tone: "success",
+        title: t("Verification email sent."),
+        description: t("Check your inbox and spam folder."),
+      });
+    } catch (error) {
+      setResendState("idle");
+      toast.push({
+        tone: "error",
+        title: t("Could not send the verification email."),
+        description:
+          error instanceof Error ? error.message : t("Please try again."),
+      });
     }
   }
 
@@ -73,6 +104,21 @@ export default function LoginPage() {
       ) : (
         <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)}>
           {formError ? <ErrorState message={formError} /> : null}
+
+          {needsConfirmation ? (
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full"
+              onClick={onResendVerification}
+              loading={resendState === "sending"}
+              disabled={resendState === "sent"}
+            >
+              {resendState === "sent"
+                ? t("Verification email sent")
+                : t("Resend verification email")}
+            </Button>
+          ) : null}
 
           <Field
             label={t("Email")}

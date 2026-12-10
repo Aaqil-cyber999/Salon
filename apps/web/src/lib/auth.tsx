@@ -23,6 +23,7 @@ type AuthContextValue = {
     fullName: string,
   ) => Promise<{ needsConfirmation: boolean }>;
   resetPassword: (email: string) => Promise<void>;
+  resendVerification: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -117,6 +118,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw new Error(friendlyAuthError(error.message));
   }, []);
 
+  const resendVerification = useCallback(async (email: string) => {
+    if (!supabase) throw new Error("Email is not configured yet.");
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: appBaseUrl() },
+    });
+    if (error) throw new Error(friendlyAuthError(error.message));
+  }, []);
+
   const updatePassword = useCallback(async (password: string) => {
     if (!supabase) throw new Error("Password reset is not configured yet.");
     const { error } = await supabase.auth.updateUser({ password });
@@ -139,10 +150,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       signUp,
       resetPassword,
+      resendVerification,
       updatePassword,
       signOut,
     }),
-    [session, loading, signIn, signUp, resetPassword, updatePassword, signOut],
+    [
+      session,
+      loading,
+      signIn,
+      signUp,
+      resetPassword,
+      resendVerification,
+      updatePassword,
+      signOut,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

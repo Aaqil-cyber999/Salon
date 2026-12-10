@@ -68,6 +68,17 @@ export const createBookingSchema = z
     startsAt: instantSchema,
     customerName: z.string().trim().min(2, "Enter your name.").max(80),
     customerPhone: phoneSchema,
+    customerEmail: z
+      .union([
+        z
+          .string()
+          .trim()
+          .max(254, "That email is too long.")
+          .email("Enter a valid email address."),
+        z.literal(""),
+      ])
+      .optional()
+      .transform((value) => (value ? value : undefined)),
     customerNote: z
       .string()
       .trim()

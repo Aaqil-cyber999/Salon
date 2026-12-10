@@ -102,6 +102,7 @@ export function useShopBooking(slug: string, shop: PublicShop) {
     defaultValues: {
       customerName: "",
       customerPhone: "",
+      customerEmail: "",
       customerNote: "",
       consent: false as true,
     },
@@ -118,6 +119,7 @@ export function useShopBooking(slug: string, shop: PublicShop) {
           startsAt: slot,
           customerName: values.customerName,
           customerPhone: values.customerPhone,
+          customerEmail: values.customerEmail || undefined,
           customerNote: values.customerNote || undefined,
           turnstileToken,
         },

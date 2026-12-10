@@ -38,6 +38,8 @@ export type CreateBookingParams = {
   startsAt: Date;
   customerName: string;
   customerPhoneE164: string;
+  /** Optional; used only for transactional email, never required to book. */
+  customerEmail?: string | null;
   customerNote?: string | null;
   idempotencyKey?: string | null;
   source: "online" | "walk_in" | "manual";
@@ -481,6 +483,7 @@ export async function createBooking(
           customerId: customer.id,
           customerName: params.customerName,
           customerPhoneE164: phone,
+          customerEmail: params.customerEmail?.toLowerCase() ?? null,
           startsAt: params.startsAt,
           endsAt,
           occupiesUntil,

@@ -256,6 +256,7 @@ publicRoutes.post("/shops/:slug/bookings", async (c) => {
     startsAt: new Date(input.startsAt),
     customerName: input.customerName,
     customerPhoneE164: phone,
+    customerEmail: input.customerEmail ?? null,
     customerNote: input.customerNote ?? null,
     idempotencyKey,
     source: "online",

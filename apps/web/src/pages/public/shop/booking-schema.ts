@@ -10,6 +10,17 @@ export const bookingDetailsSchema = z.object({
       (value) => normalizeSriLankanPhone(value) !== null,
       "Enter a valid Sri Lankan phone number.",
     ),
+  customerEmail: z
+    .union([
+      z
+        .string()
+        .trim()
+        .max(254, "That email is too long.")
+        .email("Enter a valid email address."),
+      z.literal(""),
+    ])
+    .optional()
+    .transform((value) => (value ? value : undefined)),
   customerNote: z
     .string()
     .trim()

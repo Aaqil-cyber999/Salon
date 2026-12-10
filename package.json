@@ -19,6 +19,7 @@
     "preview": "npm run preview --workspace @barberbook/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspace @barberbook/api",
+    "test:email": "vitest run --root supabase/functions",
     "test:watch": "npm run test:watch --workspace @barberbook/api",
     "test:load": "k6 run tests/load/public-browse.js",
     "test:load:burst": "k6 run -e SCENARIO=burst tests/load/public-browse.js",

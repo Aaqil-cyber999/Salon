@@ -726,6 +726,7 @@ const supabasePublicApi = {
       startsAt: string;
       customerName: string;
       customerPhone: string;
+      customerEmail?: string;
       customerNote?: string;
       turnstileToken?: string;
     },
@@ -748,6 +749,7 @@ const supabasePublicApi = {
       p_starts_at: input.startsAt,
       p_customer_name: input.customerName,
       p_customer_phone: phone,
+      p_customer_email: input.customerEmail?.trim().toLowerCase() ?? null,
       p_note: input.customerNote ?? null,
       p_idempotency_key: idempotencyKey ?? null,
       p_token_hash: tokenHash,
@@ -884,6 +886,7 @@ const remotePublicApi = {
       startsAt: string;
       customerName: string;
       customerPhone: string;
+      customerEmail?: string;
       customerNote?: string;
       turnstileToken?: string;
     },
@@ -897,6 +900,7 @@ const remotePublicApi = {
         startsAt: input.startsAt,
         customerName: input.customerName,
         customerPhone: input.customerPhone,
+        customerEmail: input.customerEmail || undefined,
         customerNote: input.customerNote || undefined,
         turnstileToken: input.turnstileToken,
       },
