@@ -121,6 +121,7 @@ const si: Dict = {
   "Closed today": "අද වසා ඇත",
   "Not listed": "සඳහන් කර නැත",
   "Hours not listed": "වේලාවන් සඳහන් කර නැත",
+  "Every day": "සෑම දිනකම",
   "Live queue": "සජීවී පෝලිම",
   "{shop} · updates every 20 seconds":
     "{shop} · තත්පර 20කට වරක් යාවත්කාලීන වේ",
@@ -542,6 +543,7 @@ const ta: Dict = {
   "Closed today": "இன்று மூடப்பட்டுள்ளது",
   "Not listed": "பட்டியலிடப்படவில்லை",
   "Hours not listed": "நேரங்கள் பட்டியலிடப்படவில்லை",
+  "Every day": "ஒவ்வொரு நாளும்",
   "Live queue": "நேரலை வரிசை",
   "{shop} · updates every 20 seconds":
     "{shop} · 20 வினாடிகளுக்கு ஒருமுறை புதுப்பிக்கப்படும்",

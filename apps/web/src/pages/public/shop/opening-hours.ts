@@ -21,6 +21,21 @@ function windowsFor(workingHours: PublicWorkingHour[], weekday: number): string 
     .join(", ");
 }
 
+/** Runs of consecutive days (1 = Monday … 7 = Sunday) that share the same
+ * hours, so Mon–Sat can be shown as one row instead of six. */
+export function groupedOpeningHours(
+  workingHours: PublicWorkingHour[],
+): Array<{ from: number; to: number; hours: string }> {
+  const groups: Array<{ from: number; to: number; hours: string }> = [];
+  for (let weekday = 1; weekday <= 7; weekday += 1) {
+    const hours = windowsFor(workingHours, weekday);
+    const last = groups[groups.length - 1];
+    if (last && last.hours === hours) last.to = weekday;
+    else groups.push({ from: weekday, to: weekday, hours });
+  }
+  return groups;
+}
+
 export function openingHoursLabel(
   workingHours: PublicWorkingHour[],
   weekday: number,

@@ -6,7 +6,7 @@ import {
   UsersIcon,
 } from "../../../components/icons";
 import { useI18n } from "../../../lib/i18n";
-import { openingHoursLabel, weekdayNames } from "./opening-hours";
+import { groupedOpeningHours, weekdayNames } from "./opening-hours";
 
 export function OpeningHoursCard({
   workingHours,
@@ -23,19 +23,33 @@ export function OpeningHoursCard({
     <section className="mt-5">
       <Card className="p-5">
         <h2 className="font-semibold text-ink-950">{t("Opening hours")}</h2>
-        <ul className="mt-3 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          {weekdayNames.map((weekday, index) => (
-            <li
-              key={weekday}
-              className="flex items-center justify-between gap-3 text-ink-600"
-            >
-              <span>{t(weekday)}</span>
-              <span className="font-medium text-ink-900">
-                {t(openingHoursLabel(workingHours, index + 1))}
-              </span>
-            </li>
-          ))}
-        </ul>
+        {workingHours.length === 0 ? (
+          <p className="mt-3 text-sm text-ink-500">{t("Hours not listed")}</p>
+        ) : (
+          <ul className="mt-3 grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            {groupedOpeningHours(workingHours).map((group) => {
+              const label =
+                group.from === 1 && group.to === 7
+                  ? t("Every day")
+                  : group.from === group.to
+                    ? t(weekdayNames[group.from - 1])
+                    : `${t(weekdayNames[group.from - 1])} – ${t(
+                        weekdayNames[group.to - 1],
+                      )}`;
+              return (
+                <li
+                  key={`${group.from}-${group.to}`}
+                  className="flex items-center justify-between gap-3 text-ink-600"
+                >
+                  <span>{label}</span>
+                  <span className="font-medium text-ink-900">
+                    {t(group.hours)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
 
         {allowWalkIns ? (
           <Link
