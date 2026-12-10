@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { ApiError } from "../../lib/api";
 import { accentVars } from "../../lib/theme";
 import { publicApi } from "../../lib/public-api";
-import { formatDuration, formatMoney, formatTime } from "../../lib/format";
+import { formatTime } from "../../lib/format";
 import { Logo, ShopMark } from "../../components/brand";
 import { BackLink } from "../../components/back-link";
 import { LanguageSwitcher } from "../../components/language-switcher";
@@ -15,7 +15,6 @@ import {
   ErrorState,
   Field,
   Input,
-  Select,
   Skeleton,
   buttonClasses,
 } from "../../components/ui";
@@ -49,7 +48,6 @@ export default function WalkInPage() {
   const { slug = "" } = useParams();
   const { t } = useI18n();
   const [token, setToken] = useState<string | null>(() => readToken(slug));
-  const [serviceId, setServiceId] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
 
@@ -95,7 +93,6 @@ export default function WalkInPage() {
       publicApi.joinWalkIn(
         slug,
         {
-          serviceId,
           customerName: name,
           customerPhone: phone,
         },
@@ -104,7 +101,6 @@ export default function WalkInPage() {
     onSuccess: (result) => {
       writeToken(slug, result.statusToken);
       setToken(result.statusToken);
-      setServiceId("");
       setName("");
       setPhone("");
     },
@@ -261,26 +257,10 @@ export default function WalkInPage() {
               className="mt-4 space-y-4"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (!serviceId || join.isPending) return;
+                if (join.isPending) return;
                 join.mutate();
               }}
             >
-              <Field label={t("Service")} required>
-                <Select
-                  value={serviceId}
-                  onChange={(event) => setServiceId(event.target.value)}
-                  required
-                >
-                  <option value="">{t("Choose a service")}</option>
-                  {shop.services.map((service) => (
-                    <option key={service.id} value={service.id}>
-                      {service.name} · {formatMoney(service.totalCents, shop.currency)} ·{" "}
-                      {formatDuration(service.durationMinutes)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-
               <Field label={t("Your name")} required>
                 <Input
                   value={name}
@@ -321,7 +301,7 @@ export default function WalkInPage() {
                 variant="accent"
                 className="w-full"
                 loading={join.isPending}
-                disabled={!serviceId || name.trim().length < 2 || phone.trim().length < 7}
+                disabled={name.trim().length < 2 || phone.trim().length < 7}
               >
                 {t("Get my queue ticket")}
               </Button>

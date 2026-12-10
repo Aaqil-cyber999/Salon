@@ -48,7 +48,7 @@ const shopDirectoryQuerySchema = z
 
 const publicWalkInSchema = z
   .object({
-    serviceId: z.string().uuid(),
+    serviceId: z.string().uuid().nullable().optional(),
     staffId: z.string().uuid().nullable().optional(),
     customerName: z.string().trim().min(2).max(80),
     customerPhone: z.string().trim().min(7).max(30),
@@ -159,7 +159,7 @@ publicRoutes.post("/shops/:slug/walk-in", async (c) => {
   const { sql } = c.get("db");
   const [row] = await sql<{ data: unknown }[]>`
     select public.create_public_walkin(
-      ${slug}, ${input.serviceId}::uuid, ${input.staffId ?? null}::uuid,
+      ${slug}, ${input.serviceId ?? null}::uuid, ${input.staffId ?? null}::uuid,
       ${input.customerName}, ${phone}, ${input.idempotencyKey ?? null},
       ${tokenHash}
     ) as data`;

@@ -710,6 +710,8 @@ const statements = [
      v_ends timestamptz;
      v_occ timestamptz;
      v_fee int;
+     v_price int;
+     v_service_name text;
      v_ref text;
      v_token_number int;
      v_token text;
@@ -733,11 +735,31 @@ const statements = [
          'code', 'walk_ins_disabled',
          'message', 'Walk-ins are turned off for this shop. Book an appointment instead.'));
      END IF;
-     SELECT * INTO v_service FROM public.services
-       WHERE id = p_service_id AND shop_id = v_shop.id AND is_active;
-     IF NOT FOUND THEN
-       RETURN jsonb_build_object('error', jsonb_build_object(
-         'code', 'not_found', 'message', 'Service not found.'));
+     /* Walk-ins no longer pick a service up front; the shop decides when the
+      * customer is in the chair. The default service only supplies the
+      * ticket's bookkeeping (duration for queue maths, FK and staff link). */
+     IF p_service_id IS NULL THEN
+       SELECT * INTO v_service FROM public.services
+         WHERE shop_id = v_shop.id AND is_active
+         ORDER BY sort_order, name LIMIT 1;
+       IF NOT FOUND THEN
+         RETURN jsonb_build_object('error', jsonb_build_object(
+           'code', 'not_found',
+           'message', 'This shop has not set up any services yet.'));
+       END IF;
+       v_service_name := 'Walk-in';
+       v_price := 0;
+       v_fee := 0;
+     ELSE
+       SELECT * INTO v_service FROM public.services
+         WHERE id = p_service_id AND shop_id = v_shop.id AND is_active;
+       IF NOT FOUND THEN
+         RETURN jsonb_build_object('error', jsonb_build_object(
+           'code', 'not_found', 'message', 'Service not found.'));
+       END IF;
+       v_service_name := v_service.name;
+       v_price := v_service.price_cents;
+       v_fee := COALESCE(v_service.appointment_fee_cents, v_settings.appointment_fee_cents);
      END IF;
      IF p_customer_name IS NULL OR length(btrim(p_customer_name)) < 2 THEN
        RETURN jsonb_build_object('error', jsonb_build_object(
@@ -768,11 +790,12 @@ const statements = [
 
      SELECT st.id INTO v_staff
      FROM public.staff st
-     JOIN public.staff_services ss
+     LEFT JOIN public.staff_services ss
        ON ss.shop_id = st.shop_id AND ss.staff_id = st.id
-      AND ss.service_id = p_service_id
+      AND ss.service_id = v_service.id
      WHERE st.shop_id = v_shop.id AND st.is_active
        AND (p_staff_id IS NULL OR st.id = p_staff_id)
+       AND (p_service_id IS NULL OR ss.staff_id IS NOT NULL)
      ORDER BY (
        SELECT count(*) FROM public.bookings b
        WHERE b.shop_id = v_shop.id AND b.staff_id = st.id
@@ -796,8 +819,6 @@ const statements = [
      DO UPDATE SET full_name = EXCLUDED.full_name,
                    last_booking_at = EXCLUDED.last_booking_at
      RETURNING id INTO v_customer_id;
-
-     v_fee := COALESCE(v_service.appointment_fee_cents, v_settings.appointment_fee_cents);
 
      INSERT INTO public.shop_queue_counters AS c (shop_id, day, kind, last_number)
      VALUES (v_shop.id, (v_start AT TIME ZONE v_shop.timezone)::date, 'walkin', 1)
@@ -824,8 +845,8 @@ const statements = [
          ) VALUES (
            v_shop.id, v_ref, v_token, v_staff, v_service.id, v_customer_id,
            btrim(p_customer_name), v_phone, v_start, v_ends, v_occ,
-           'arrived', 'walk_in', v_service.name, v_service.duration_minutes,
-           v_service.price_cents, v_fee, v_service.price_cents + v_fee,
+           'arrived', 'walk_in', v_service_name, v_service.duration_minutes,
+           v_price, v_fee, v_price + v_fee,
            p_token_hash, p_idempotency_key
          ) RETURNING * INTO v_booking;
 

@@ -564,7 +564,7 @@ const supabasePublicApi = {
   async joinWalkIn(
     slug: string,
     input: {
-      serviceId: string;
+      serviceId?: string | null;
       staffId?: string | null;
       customerName: string;
       customerPhone: string;
@@ -583,7 +583,7 @@ const supabasePublicApi = {
     const tokenHash = await sha256Hex(statusToken);
     const result = (await rpc("create_public_walkin", {
       p_slug: slug,
-      p_service_id: input.serviceId,
+      p_service_id: input.serviceId ?? null,
       p_staff_id: input.staffId ?? null,
       p_customer_name: input.customerName,
       p_customer_phone: phone,
