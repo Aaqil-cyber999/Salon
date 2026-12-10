@@ -86,6 +86,44 @@ export function LiveQueue({ shop }: { shop: PublicShop }) {
               </div>
             </div>
 
+            {data.barbers.length > 0 ? (
+              <div className="rounded-2xl border border-ink-100 bg-cream/60 px-4 py-3">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-500">
+                  {t("Barbers on duty")}
+                </p>
+                <ul className="mt-1 divide-y divide-ink-100">
+                  {data.barbers.map((barber) => (
+                    <li
+                      key={barber.id}
+                      className="flex items-center justify-between gap-3 py-2 text-sm"
+                    >
+                      <span className="truncate font-medium text-ink-900">
+                        {barber.name}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <span
+                          className={
+                            barber.inChair > 0
+                              ? "rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700"
+                              : "rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700"
+                          }
+                        >
+                          {barber.inChair > 0
+                            ? t("In the chair")
+                            : t("Available")}
+                        </span>
+                        {barber.waiting > 0 ? (
+                          <span className="rounded-full bg-ink-100 px-2 py-0.5 text-xs font-medium text-ink-600">
+                            {t("{count} waiting", { count: barber.waiting })}
+                          </span>
+                        ) : null}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
             {!data.isOpen ? (
               <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                 {t(

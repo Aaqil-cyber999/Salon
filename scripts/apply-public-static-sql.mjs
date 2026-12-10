@@ -526,6 +526,7 @@ const statements = [
      v_has_hours boolean := false;
      v_open_today boolean := false;
      v_wait int := 0;
+     v_barbers jsonb := '[]'::jsonb;
    BEGIN
      SELECT * INTO v_shop FROM public.shops
        WHERE slug = p_slug AND status <> 'pending';
@@ -536,28 +537,54 @@ const statements = [
      SELECT * INTO v_settings FROM public.shop_settings WHERE shop_id = v_shop.id;
      v_today := (now() AT TIME ZONE v_shop.timezone)::date;
 
+     /* A customer waiting for a chair is counted however they got there:
+      * QR walk-ins, checked-in appointments, or manual check-ins. This is
+      * the same set the dashboard's Today page shows. */
      SELECT
        count(*) FILTER (WHERE b.status = 'in_progress'),
-       count(*) FILTER (WHERE b.status = 'arrived' AND b.source = 'walk_in'),
+       count(*) FILTER (WHERE b.status = 'arrived'
+                          OR (b.source = 'walk_in' AND b.status = 'confirmed')),
        COALESCE(sum(GREATEST(0, EXTRACT(EPOCH FROM (b.ends_at - now())) / 60))
          FILTER (WHERE b.status = 'in_progress'), 0),
        COALESCE(sum(b.duration_minutes + COALESCE(v_settings.buffer_minutes, 0))
-         FILTER (WHERE b.status = 'arrived' AND b.source = 'walk_in'), 0)
+         FILTER (WHERE b.status = 'arrived'
+                   OR (b.source = 'walk_in' AND b.status = 'confirmed')), 0)
      INTO v_in_chair, v_waiting, v_remaining, v_waiting_minutes
      FROM public.bookings b
      WHERE b.shop_id = v_shop.id
        AND (b.starts_at AT TIME ZONE v_shop.timezone)::date = v_today
-       AND b.status IN ('arrived', 'in_progress');
+       AND b.status IN ('arrived', 'in_progress', 'confirmed');
 
      SELECT count(*) INTO v_staff FROM public.staff
        WHERE shop_id = v_shop.id AND is_active;
+
+     SELECT COALESCE(jsonb_agg(jsonb_build_object(
+              'id', st.id,
+              'name', st.display_name,
+              'inChair', COALESCE(q.in_chair, 0),
+              'waiting', COALESCE(q.waiting, 0)
+            ) ORDER BY st.sort_order, st.display_name), '[]'::jsonb)
+       INTO v_barbers
+     FROM public.staff st
+     LEFT JOIN (
+       SELECT b.staff_id,
+              count(*) FILTER (WHERE b.status = 'in_progress') AS in_chair,
+              count(*) FILTER (WHERE b.status = 'arrived'
+                                 OR (b.source = 'walk_in' AND b.status = 'confirmed')) AS waiting
+       FROM public.bookings b
+       WHERE b.shop_id = v_shop.id
+         AND (b.starts_at AT TIME ZONE v_shop.timezone)::date = v_today
+         AND b.status IN ('arrived', 'in_progress', 'confirmed')
+       GROUP BY b.staff_id
+     ) q ON q.staff_id = st.id
+     WHERE st.shop_id = v_shop.id AND st.is_active;
 
      SELECT EXISTS (
        SELECT 1 FROM public.working_hours WHERE shop_id = v_shop.id
      ), EXISTS (
        SELECT 1 FROM public.working_hours
        WHERE shop_id = v_shop.id AND staff_id IS NULL
-         AND weekday = EXTRACT(DOW FROM (now() AT TIME ZONE v_shop.timezone))::int
+         AND weekday = EXTRACT(ISODOW FROM (now() AT TIME ZONE v_shop.timezone))::int
      ) INTO v_has_hours, v_open_today;
 
      v_wait := CEIL(
@@ -568,6 +595,7 @@ const statements = [
        'allowWalkIns', COALESCE(v_settings.allow_walk_ins, true),
        'walkInsWaiting', v_waiting,
        'inChair', v_in_chair,
+       'barbers', v_barbers,
        'estimatedWaitMinutes', GREATEST(v_wait, 0),
        'isOpen', v_shop.status = 'active' AND (v_open_today OR NOT v_has_hours),
        'updatedAt', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
@@ -607,15 +635,21 @@ const statements = [
      v_day := (v_booking.starts_at AT TIME ZONE v_shop.timezone)::date;
 
      IF v_booking.status = 'arrived' THEN
+       /* Everyone checked in and waiting is ahead in line: earlier walk-in
+        * tickets, plus appointment customers whose slot is already due. */
        SELECT count(*),
               COALESCE(sum(b.duration_minutes + COALESCE(v_settings.buffer_minutes, 0)), 0)
          INTO v_position, v_ahead_minutes
        FROM public.bookings b
        WHERE b.shop_id = v_booking.shop_id
          AND (b.starts_at AT TIME ZONE v_shop.timezone)::date = v_day
-         AND b.source = 'walk_in'
-         AND b.status = 'arrived'
-         AND (b.created_at, b.id) < (v_booking.created_at, v_booking.id);
+         AND b.id <> v_booking.id
+         AND b.status IN ('arrived', 'confirmed')
+         AND (
+           (b.source = 'walk_in'
+            AND (b.created_at, b.id) < (v_booking.created_at, v_booking.id))
+           OR (b.source <> 'walk_in' AND b.status = 'arrived' AND b.starts_at <= now())
+         );
        v_position := v_position + 1;
      END IF;
 
@@ -742,6 +776,8 @@ const statements = [
      ORDER BY (
        SELECT count(*) FROM public.bookings b
        WHERE b.shop_id = v_shop.id AND b.staff_id = st.id
+         AND (b.starts_at AT TIME ZONE v_shop.timezone)::date
+             = (now() AT TIME ZONE v_shop.timezone)::date
          AND b.status IN ('arrived', 'in_progress')
      ) ASC, st.sort_order, st.display_name
      LIMIT 1;

@@ -32,10 +32,18 @@ export type BookingCreateResponse = {
 export type BookingResponse = { booking: BookingView };
 export type LookupResponse = { manageToken: string; booking: BookingView };
 
+export type PublicQueueBarber = {
+  id: string;
+  name: string;
+  inChair: number;
+  waiting: number;
+};
+
 export type PublicQueueStatus = {
   allowWalkIns: boolean;
   walkInsWaiting: number;
   inChair: number;
+  barbers: PublicQueueBarber[];
   estimatedWaitMinutes: number;
   isOpen: boolean;
   updatedAt: string;
