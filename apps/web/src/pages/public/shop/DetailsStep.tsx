@@ -32,6 +32,7 @@ export function DetailsStep({
 
   return (
     <form
+      id="booking-details-form"
       className="space-y-5"
       onSubmit={form.handleSubmit((values) => create.mutate(values))}
     >
