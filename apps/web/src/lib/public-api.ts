@@ -9,12 +9,7 @@ import {
   type DailyWindow,
 } from "@barberbook/shared";
 import { api, ApiError } from "./api";
-import {
-  staticSupabaseMode,
-  supabase,
-  supabaseAnonKey,
-  supabaseUrl,
-} from "./supabase";
+import { staticSupabaseMode, supabase } from "./supabase";
 import type { BookingStatus } from "@barberbook/shared";
 import type {
   AvailabilityDaysResponse,
@@ -139,52 +134,6 @@ async function rpc(name: string, args: Record<string, unknown>) {
   }
   const mapped = mapRpcError(data);
   if (mapped) throw mapped;
-  return data;
-}
-
-/* Booking writes go through the public-booking Edge Function so the Turnstile
- * check and per-IP rate limit cannot be skipped by calling the RPC directly. */
-async function guardedBooking(args: Record<string, unknown>) {
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new ApiError(
-      500,
-      "internal_error",
-      "Supabase is not configured for this build.",
-    );
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(
-      `${supabaseUrl.replace(/\/+$/, "")}/functions/v1/public-booking`,
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          apikey: supabaseAnonKey,
-        },
-        body: JSON.stringify(args),
-      },
-    );
-  } catch {
-    throw new ApiError(
-      0,
-      "network_error",
-      "We could not reach the server. Check your connection and try again.",
-    );
-  }
-
-  const data = (await response.json().catch(() => null)) as {
-    error?: { code?: string; message?: string };
-  } | null;
-
-  if (!response.ok) {
-    throw new ApiError(
-      response.status,
-      data?.error?.code ?? "internal_error",
-      data?.error?.message ?? "Something went wrong. Please try again.",
-    );
-  }
   return data;
 }
 
@@ -794,18 +743,17 @@ const supabasePublicApi = {
     }
     const manageToken = randomToken(32);
     const tokenHash = await sha256Hex(manageToken);
-    const result = (await guardedBooking({
-      slug,
-      serviceId: input.serviceId,
-      staffId: input.staffId,
-      startsAt: input.startsAt,
-      customerName: input.customerName,
-      customerPhone: phone,
-      customerEmail: input.customerEmail?.trim().toLowerCase() ?? null,
-      customerNote: input.customerNote ?? null,
-      idempotencyKey: idempotencyKey ?? null,
-      tokenHash,
-      turnstileToken: input.turnstileToken,
+    const result = (await rpc("create_public_booking", {
+      p_slug: slug,
+      p_service_id: input.serviceId,
+      p_staff_id: input.staffId,
+      p_starts_at: input.startsAt,
+      p_customer_name: input.customerName,
+      p_customer_phone: phone,
+      p_customer_email: input.customerEmail?.trim().toLowerCase() ?? null,
+      p_note: input.customerNote ?? null,
+      p_idempotency_key: idempotencyKey ?? null,
+      p_token_hash: tokenHash,
     })) as { reference: string; reused: boolean };
 
     if (result.reused) {
