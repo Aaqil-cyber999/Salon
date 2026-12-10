@@ -74,7 +74,9 @@ const shopRoutes = new Hono<AppContext>();
 
 shopRoutes.use("*", requireAuth, loadShopMembership);
 
-const idParamSchema = z.object({ id: z.string().uuid() }).strict();
+/* Not strict: this router is mounted at /shops/:shopId, so c.req.param()
+ * also carries the parent shopId and a strict object would reject it. */
+const idParamSchema = z.object({ id: z.string().uuid() });
 const localDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.");
 
 const scheduleQuerySchema = z
