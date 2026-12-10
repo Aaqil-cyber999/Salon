@@ -4,11 +4,16 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { Session, User } from "@supabase/supabase-js";
+import {
+  isAuthRetryableFetchError,
+  type Session,
+  type User,
+} from "@supabase/supabase-js";
 import { supabase, supabaseConfigured } from "./supabase";
 
 type AuthContextValue = {
@@ -16,6 +21,13 @@ type AuthContextValue = {
   loading: boolean;
   session: Session | null;
   user: User | null;
+  /**
+   * A stored session exists but its token could not be refreshed because the
+   * network is down. The user stays signed in; callers show a reconnect screen
+   * instead of the login page.
+   */
+  sessionUnavailable: boolean;
+  retrySession: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (
     email: string,
@@ -55,7 +67,66 @@ function friendlyAuthError(message: string): string {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const queryClient = useQueryClient();
+  const checkId = useRef(0);
+
+  /**
+   * Reads the persisted session. A retryable failure (offline at launch, the
+   * Supabase host unreachable) means the refresh token is still on the device:
+   * keep the user signed in and let the reconnect screen retry. Only a plain
+   * `null` — no stored session or an invalid/revoked refresh token — signs out.
+   */
+  const checkSession = useCallback(async (): Promise<boolean> => {
+    if (!supabase) return false;
+    const id = ++checkId.current;
+
+    /* auth-js retries an expired-token refresh with backoff for ~30s. Offline
+     * that would leave the app spinning despite a usable refresh token, so
+     * settle on the reconnect screen quickly. No stored session resolves
+     * without a network call, so it wins the race instantly. */
+    const pending = supabase.auth.getSession();
+    let result: Awaited<typeof pending> | "offline";
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      result = await Promise.race([
+        pending,
+        new Promise<"offline">((resolve) =>
+          window.setTimeout(() => resolve("offline"), 1200),
+        ),
+      ]);
+    } else {
+      result = await pending;
+    }
+    if (id !== checkId.current) return false;
+    if (result === "offline") {
+      setSessionUnavailable(true);
+      return false;
+    }
+    const { data, error } = result;
+
+    if (data.session) {
+      setSession(data.session);
+      setSessionUnavailable(false);
+      return true;
+    }
+    if (error && isAuthRetryableFetchError(error)) {
+      setSessionUnavailable(true);
+      return false;
+    }
+    setSession(null);
+    setSessionUnavailable(false);
+    return false;
+  }, []);
+
+  const retrySession = useCallback(async () => {
+    if (!supabase) return;
+    setLoading(true);
+    try {
+      await checkSession();
+    } finally {
+      setLoading(false);
+    }
+  }, [checkSession]);
 
   useEffect(() => {
     if (!supabase) {
@@ -63,29 +134,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     let active = true;
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!active) return;
-        setSession(data.session);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (active) setLoading(false);
-      });
 
     const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, nextSession) => {
+      (event, nextSession) => {
         if (!active) return;
         setSession(nextSession);
+        if (nextSession) setSessionUnavailable(false);
+        if (event === "SIGNED_OUT") {
+          /* Explicit sign-out, or the refresh token was revoked/expired. */
+          setSessionUnavailable(false);
+        }
         setLoading(false);
       },
     );
+
+    void checkSession().finally(() => {
+      if (active) setLoading(false);
+    });
+
+    /* Recover without a reload when connectivity returns or the app is
+     * brought back to the foreground (iOS/Android PWAs resume suspended). */
+    const recheck = () => {
+      if (navigator.onLine) void checkSession();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") recheck();
+    };
+    window.addEventListener("online", recheck);
+    document.addEventListener("visibilitychange", onVisibility);
+
     return () => {
       active = false;
       listener.subscription.unsubscribe();
+      window.removeEventListener("online", recheck);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, []);
+  }, [checkSession]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (!supabase) throw new Error("Sign-in is not configured yet.");
@@ -137,6 +221,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     if (!supabase) return;
     await supabase.auth.signOut();
+    setSession(null);
+    setSessionUnavailable(false);
     // Never let one account's warm dashboard cache leak to the next login.
     queryClient.clear();
   }, [queryClient]);
@@ -147,6 +233,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       session,
       user: session?.user ?? null,
+      sessionUnavailable,
+      retrySession,
       signIn,
       signUp,
       resetPassword,
@@ -157,6 +245,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [
       session,
       loading,
+      sessionUnavailable,
+      retrySession,
       signIn,
       signUp,
       resetPassword,

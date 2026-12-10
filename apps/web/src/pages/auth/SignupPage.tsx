@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuth } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
+import { RedirectIfAuthenticated } from "./RedirectIfAuthenticated";
 import {
   Button,
   Card,
@@ -89,11 +90,12 @@ export default function SignupPage() {
   }
 
   return (
-    <AuthShell
-      title={t("Create your account")}
-      subtitle={t(
-        "Set up your barbershop in a few minutes. No card required.",
-      )}
+    <RedirectIfAuthenticated>
+      <AuthShell
+        title={t("Create your account")}
+        subtitle={t(
+          "Set up your barbershop in a few minutes. No card required.",
+        )}
       footer={
         <span className="text-ink-500">
           {t("Already have an account?")}{" "}
@@ -173,6 +175,7 @@ export default function SignupPage() {
           </Button>
         </form>
       )}
-    </AuthShell>
+      </AuthShell>
+    </RedirectIfAuthenticated>
   );
 }

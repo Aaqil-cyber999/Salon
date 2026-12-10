@@ -6,6 +6,7 @@ import { z } from "zod";
 import { useAuth } from "../../lib/auth";
 import { ApiError } from "../../lib/api";
 import { fetchMe } from "../../lib/me";
+import { RedirectIfAuthenticated } from "./RedirectIfAuthenticated";
 import { Logo } from "../../components/brand";
 import {
   Button,
@@ -60,6 +61,7 @@ export default function AdminLoginPage() {
   }
 
   return (
+    <RedirectIfAuthenticated adminOnly>
     <div className="theme-light min-h-screen bg-ink-950">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top))]">
         <Logo />
@@ -137,5 +139,6 @@ export default function AdminLoginPage() {
         </Card>
       </main>
     </div>
+    </RedirectIfAuthenticated>
   );
 }

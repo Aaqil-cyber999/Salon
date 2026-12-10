@@ -16,6 +16,7 @@ import {
 } from "../../components/add-booking-chooser";
 import { PendingApproval } from "./PendingApproval";
 import { Badge, Select, Skeleton } from "../../components/ui";
+import { SessionUnavailableScreen } from "../../components/auth-states";
 import {
   CalendarIcon,
   ChartIcon,
@@ -52,7 +53,8 @@ export default function DashboardLayout() {
 
 function DashboardShell() {
   const { t } = useI18n();
-  const { active, memberships, isLoading, setShopId } = useActiveShop();
+  const { active, memberships, isLoading, isError, refetch, setShopId } =
+    useActiveShop();
   const { open: openAddChooser } = useAddChooser();
   const { user } = useAuth();
   const shopPending = active?.shopStatus === "pending";
@@ -109,6 +111,18 @@ function DashboardShell() {
         <Skeleton className="h-32 w-full rounded-2xl" />
         <Skeleton className="h-24 w-full rounded-2xl" />
       </div>
+    );
+  }
+
+  /* A transient failure must not look like "no shop" and bounce an existing
+   * owner into onboarding. Keep the session and offer a retry. */
+  if (isError && !active) {
+    return (
+      <SessionUnavailableScreen
+        title="We can't load your shop"
+        description="You're still signed in. Check your connection and try again."
+        onRetry={refetch}
+      />
     );
   }
 

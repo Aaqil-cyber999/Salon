@@ -2,8 +2,12 @@ import type { ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../lib/auth";
 import { Logo } from "../../components/brand";
-import { Card, Spinner } from "../../components/ui";
+import { Card } from "../../components/ui";
 import { LockIcon } from "../../components/icons";
+import {
+  AuthLoadingScreen,
+  SessionUnavailableScreen,
+} from "../../components/auth-states";
 
 export function RequireAuth({
   children,
@@ -13,17 +17,17 @@ export function RequireAuth({
   /** Where to send signed-out visitors; admin routes use /admin/login. */
   loginPath?: string;
 }) {
-  const { configured, loading, session } = useAuth();
+  const { configured, loading, session, sessionUnavailable, retrySession } =
+    useAuth();
   const location = useLocation();
 
   if (!configured) return <AuthNotConfigured />;
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Spinner className="h-7 w-7 text-brand-600" />
-      </div>
-    );
+  if (loading) return <AuthLoadingScreen />;
+
+  /* A stored session that cannot be refreshed right now is not a sign-out. */
+  if (!session && sessionUnavailable) {
+    return <SessionUnavailableScreen onRetry={retrySession} />;
   }
 
   if (!session) {

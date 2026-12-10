@@ -9,7 +9,11 @@ import { cn } from "../../lib/cn";
 import { Logo } from "../../components/brand";
 import { LanguageSwitcher } from "../../components/language-switcher";
 import { ThemeToggle } from "../../components/theme-toggle";
-import { Badge, Skeleton, Spinner } from "../../components/ui";
+import { Badge, Skeleton } from "../../components/ui";
+import {
+  AuthLoadingScreen,
+  SessionUnavailableScreen,
+} from "../../components/auth-states";
 import { AdminForbidden } from "./AdminForbidden";
 import {
   CalendarIcon,
@@ -59,10 +63,18 @@ export default function AdminLayout() {
   }, [isAdmin, queryClient]);
 
   if (me.isLoading) {
+    return <AuthLoadingScreen />;
+  }
+
+  if (me.isError && !me.data) {
     return (
-      <div className="mx-auto flex min-h-screen max-w-5xl items-center justify-center">
-        <Spinner className="h-7 w-7 text-brand-600" />
-      </div>
+      <SessionUnavailableScreen
+        title="We can't load the admin area"
+        description="You're still signed in. Check your connection and try again."
+        onRetry={() => {
+          void me.refetch();
+        }}
+      />
     );
   }
 

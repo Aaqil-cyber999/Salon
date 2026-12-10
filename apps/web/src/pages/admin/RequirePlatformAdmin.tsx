@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { useMe } from "../../lib/shop";
-import { Spinner } from "../../components/ui";
+import {
+  AuthLoadingScreen,
+  SessionUnavailableScreen,
+} from "../../components/auth-states";
 import { AdminForbidden } from "./AdminForbidden";
 
 /**
@@ -10,11 +13,18 @@ import { AdminForbidden } from "./AdminForbidden";
 export function RequirePlatformAdmin({ children }: { children: ReactNode }) {
   const me = useMe();
 
-  if (me.isLoading) {
+  if (me.isLoading) return <AuthLoadingScreen />;
+
+  /* Network failure is not "forbidden": keep the session and offer a retry. */
+  if (me.isError && !me.data) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <Spinner className="h-7 w-7 text-brand-600" />
-      </div>
+      <SessionUnavailableScreen
+        title="We can't check your admin access"
+        description="You're still signed in. Reconnect and try again — nothing has been signed out."
+        onRetry={() => {
+          void me.refetch();
+        }}
+      />
     );
   }
 

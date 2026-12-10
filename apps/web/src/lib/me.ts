@@ -1,4 +1,5 @@
 import type { MeResponse } from "@barberbook/shared";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { api, ApiError } from "./api";
 import { staticSupabaseMode, supabase } from "./supabase";
 
@@ -28,6 +29,14 @@ export async function fetchMe(): Promise<MeResponse> {
 
   const { data: auth, error: authError } = await supabase.auth.getUser();
   if (authError || !auth.user) {
+    /* Offline or Supabase unreachable: the session is intact, so report a
+     * transport error instead of pretending it was revoked. */
+    const networkDown =
+      isAuthRetryableFetchError(authError) ||
+      (typeof navigator !== "undefined" && !navigator.onLine);
+    if (networkDown) {
+      throw new ApiError(0, "network_error", "We could not reach the server.");
+    }
     throw new ApiError(401, "unauthorized", "Please sign in again.");
   }
   const user = auth.user;
@@ -52,6 +61,12 @@ export async function fetchMe(): Promise<MeResponse> {
 
   const firstError = profileRes.error ?? adminRes.error ?? memberRes.error;
   if (firstError) {
+    const networkDown =
+      (typeof navigator !== "undefined" && !navigator.onLine) ||
+      /fetch|network|load failed/i.test(firstError.message);
+    if (networkDown) {
+      throw new ApiError(0, "network_error", "We could not reach the server.");
+    }
     throw new ApiError(500, "static_query_failed", firstError.message);
   }
 

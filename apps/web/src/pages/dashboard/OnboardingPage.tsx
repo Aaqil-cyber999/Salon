@@ -16,6 +16,10 @@ import {
   useToast,
 } from "../../components/ui";
 import { CheckIcon, GlobeIcon, LogOutIcon, ScissorsIcon } from "../../components/icons";
+import {
+  AuthLoadingScreen,
+  SessionUnavailableScreen,
+} from "../../components/auth-states";
 
 const perks = [
   "A public booking page at /shop/your-shop",
@@ -80,6 +84,20 @@ export default function OnboardingPage() {
       setError(t("Could not create the shop. Please try again."));
     },
   });
+
+  if (me.isLoading) return <AuthLoadingScreen />;
+
+  if (me.isError && !me.data) {
+    return (
+      <SessionUnavailableScreen
+        title="We can't load your account"
+        description="You're still signed in. Check your connection and try again."
+        onRetry={() => {
+          void me.refetch();
+        }}
+      />
+    );
+  }
 
   if (me.data && me.data.memberships.length > 0) {
     return <Navigate to="/dashboard/today" replace />;

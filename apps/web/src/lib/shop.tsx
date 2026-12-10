@@ -27,6 +27,8 @@ type ActiveShopContextValue = {
   memberships: MeResponse["memberships"];
   active: MeResponse["memberships"][number] | undefined;
   isLoading: boolean;
+  isError: boolean;
+  refetch: () => void;
   setShopId: (shopId: string) => void;
 };
 
@@ -65,9 +67,13 @@ export function ActiveShopProvider({ children }: { children: ReactNode }) {
       memberships,
       active,
       isLoading: query.isLoading,
+      isError: query.isError,
+      refetch: () => {
+        void query.refetch();
+      },
       setShopId: setStoredId,
     }),
-    [query.data, memberships, active, query.isLoading],
+    [query.data, memberships, active, query.isLoading, query.isError, query.refetch],
   );
 
   return (

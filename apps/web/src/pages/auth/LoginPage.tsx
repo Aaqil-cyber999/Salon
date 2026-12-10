@@ -4,7 +4,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuth } from "../../lib/auth";
+import { resolveAuthHome, safeNextPath } from "../../lib/auth-home";
+import { fetchMe } from "../../lib/me";
 import { useI18n } from "../../lib/i18n";
+import { RedirectIfAuthenticated } from "./RedirectIfAuthenticated";
 import {
   Button,
   ErrorState,
@@ -33,7 +36,7 @@ export default function LoginPage() {
   const [resendState, setResendState] = useState<"idle" | "sending" | "sent">(
     "idle",
   );
-  const next = params.get("next") ?? "/dashboard";
+  const next = params.get("next");
 
   const needsConfirmation = Boolean(
     formError && /confirm your email/i.test(formError),
@@ -50,7 +53,17 @@ export default function LoginPage() {
     try {
       await signIn(values.email, values.password);
       toast.push({ tone: "success", title: t("Welcome back.") });
-      navigate(next, { replace: true });
+      let target = safeNextPath(next);
+      if (!target) {
+        try {
+          target = resolveAuthHome(await fetchMe());
+        } catch {
+          /* Role lookup failed right after sign-in; the dashboard shell
+           * resolves the shop (or admin can open /admin) from here. */
+          target = "/dashboard";
+        }
+      }
+      navigate(target, { replace: true });
     } catch (error) {
       setFormError(
         error instanceof Error ? error.message : t("Could not sign in."),
@@ -82,7 +95,8 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthShell
+    <RedirectIfAuthenticated>
+      <AuthShell
       title={t("Sign in")}
       subtitle={t(
         "Manage today's queue, your services and your booking link.",
@@ -164,6 +178,7 @@ export default function LoginPage() {
           </Button>
         </form>
       )}
-    </AuthShell>
+      </AuthShell>
+    </RedirectIfAuthenticated>
   );
 }
