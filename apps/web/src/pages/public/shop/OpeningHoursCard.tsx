@@ -38,9 +38,12 @@ export function OpeningHoursCard({
         </ul>
 
         {allowWalkIns ? (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 pt-4">
+          <Link
+            to={`/walkin/${slug}`}
+            className="group -mx-2 -mb-1 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border-t border-ink-100 px-2 pb-1 pt-4 transition duration-150 ease-out hover:bg-ink-50/70 active:scale-[0.99] active:bg-ink-100/60 motion-reduce:active:scale-100"
+          >
             <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 transition group-active:scale-95">
                 <UsersIcon size={17} />
               </span>
               <div className="min-w-0">
@@ -52,18 +55,21 @@ export function OpeningHoursCard({
                 </p>
               </div>
             </div>
-            <Link
-              to={`/walkin/${slug}`}
+            <span
               className={buttonClasses({
                 variant: "secondary",
                 size: "sm",
-                className: "w-full justify-center shrink-0 sm:w-auto",
+                className:
+                  "w-full justify-center shrink-0 transition duration-150 ease-out group-hover:bg-ink-50 group-active:bg-ink-100 group-active:scale-[0.98] sm:w-auto",
               })}
             >
               {t("Join the queue")}
-              <ChevronRightIcon size={14} className="-mr-0.5 ml-1" />
-            </Link>
-          </div>
+              <ChevronRightIcon
+                size={14}
+                className="-mr-0.5 ml-1 transition-transform duration-150 ease-out group-hover:translate-x-0.5"
+              />
+            </span>
+          </Link>
         ) : null}
       </Card>
     </section>

@@ -51,7 +51,7 @@ export function ShopHero({
                 href={mapsLink(address)}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-3 inline-flex items-center gap-1.5 text-sm text-paper/75 hover:text-paper"
+                className="mt-3 inline-flex items-center gap-1.5 text-sm text-paper/75 transition hover:text-paper active:opacity-70"
               >
                 <MapPinIcon size={15} />
                 {address}
@@ -64,7 +64,7 @@ export function ShopHero({
           {shop.phone ? (
             <a
               href={`tel:${shop.phone.replace(/\s/g, "")}`}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-paper/10 px-3.5 text-sm font-medium text-paper transition hover:bg-paper/20"
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-paper/10 px-3.5 text-sm font-medium text-paper transition hover:bg-paper/20 active:scale-[0.97] active:bg-paper/25 motion-reduce:active:scale-100"
             >
               <PhoneIcon size={16} /> {t("Call")}
             </a>
@@ -77,7 +77,7 @@ export function ShopHero({
               )}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-paper/10 px-3.5 text-sm font-medium text-paper transition hover:bg-paper/20"
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-paper/10 px-3.5 text-sm font-medium text-paper transition hover:bg-paper/20 active:scale-[0.97] active:bg-paper/25 motion-reduce:active:scale-100"
             >
               <WhatsAppIcon size={16} /> WhatsApp
             </a>

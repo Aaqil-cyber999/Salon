@@ -153,7 +153,7 @@ export default function WalkInPage() {
   return (
     <div
       style={accentVars(shop.accentColor)}
-      className="min-h-screen pb-10"
+      className="bb-page-enter min-h-screen pb-10"
     >
       <header className="safe-top border-b border-ink-100 bg-paper/80 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
