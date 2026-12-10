@@ -616,6 +616,29 @@ export async function rescheduleBooking(
       );
     }
 
+    /* Tokens are numbered per shop-local day, so a move across days would
+     * duplicate an earlier token on the new day. Same-day moves keep theirs. */
+    let queueToken: string | undefined;
+    if (
+      localDateOf(booking.startsAt, shop.timezone) !==
+      localDateOf(startsAt, shop.timezone)
+    ) {
+      const kind = booking.queueToken?.startsWith("W-")
+        ? "walkin"
+        : booking.queueToken?.startsWith("A-")
+          ? "appointment"
+          : booking.source === "walk_in" && booking.status === "arrived"
+            ? "walkin"
+            : "appointment";
+      queueToken = await issueQueueToken(
+        tx,
+        shop.id,
+        shop.timezone,
+        startsAt,
+        kind,
+      );
+    }
+
     const [updated] = await tx
       .update(bookings)
       .set({
@@ -624,6 +647,7 @@ export async function rescheduleBooking(
         endsAt,
         occupiesUntil,
         updatedAt: new Date(),
+        ...(queueToken ? { queueToken } : {}),
       })
       .where(
         and(eq(bookings.shopId, shop.id), eq(bookings.id, booking.id)),

@@ -953,6 +953,10 @@ const statements = [
      v_ends timestamptz;
      v_occ timestamptz;
      v_reason text;
+     v_tz text;
+     v_kind text;
+     v_number integer;
+     v_new_token text;
    BEGIN
      SELECT * INTO v_booking FROM public.bookings
        WHERE manage_token_hash = p_token_hash LIMIT 1;
@@ -990,9 +994,31 @@ const statements = [
      v_ends := p_starts_at + make_interval(mins => v_service.duration_minutes);
      v_occ := v_ends + make_interval(mins => v_settings.buffer_minutes);
 
+     /* Tokens are numbered per shop-local day. Moving to another day must
+      * mint a new token there or the target day lists two "A-001"s. */
+     SELECT s.timezone INTO v_tz FROM public.shops s WHERE s.id = v_booking.shop_id;
+     IF (p_starts_at AT TIME ZONE v_tz)::date
+        <> (v_booking.starts_at AT TIME ZONE v_tz)::date THEN
+       v_kind := CASE
+         WHEN v_booking.queue_token LIKE 'W-%' THEN 'walkin'
+         WHEN v_booking.queue_token LIKE 'A-%' THEN 'appointment'
+         WHEN v_booking.source = 'walk_in' AND v_booking.status = 'arrived' THEN 'walkin'
+         ELSE 'appointment'
+       END;
+       INSERT INTO public.shop_queue_counters AS c (shop_id, day, kind, last_number)
+       VALUES (v_booking.shop_id, (p_starts_at AT TIME ZONE v_tz)::date, v_kind, 1)
+       ON CONFLICT (shop_id, day, kind)
+       DO UPDATE SET last_number = c.last_number + 1
+       RETURNING last_number INTO v_number;
+       v_new_token := (CASE WHEN v_kind = 'walkin' THEN 'W-' ELSE 'A-' END)
+         || lpad(v_number::text, 3, '0');
+     END IF;
+
      BEGIN
        UPDATE public.bookings
-         SET starts_at = p_starts_at, ends_at = v_ends, occupies_until = v_occ, updated_at = now()
+         SET starts_at = p_starts_at, ends_at = v_ends, occupies_until = v_occ,
+             queue_token = COALESCE(v_new_token, queue_token),
+             updated_at = now()
          WHERE id = v_booking.id;
      EXCEPTION
        WHEN exclusion_violation THEN
@@ -1784,6 +1810,9 @@ const statements = [
      v_start_min int;
      v_end_min int;
      v_ok boolean;
+     v_kind text;
+     v_number integer;
+     v_new_token text;
    BEGIN
      SELECT * INTO v_booking FROM public.bookings WHERE id = p_booking_id;
      IF NOT FOUND THEN
@@ -1927,12 +1956,32 @@ const statements = [
          'message', 'That barber already has a booking then. Pick another time.'));
      END IF;
 
+     /* Tokens are numbered per shop-local day. Moving to another day must
+      * mint a new token there or the target day lists two "A-001"s. */
+     IF (v_start AT TIME ZONE v_tz)::date
+        <> (v_booking.starts_at AT TIME ZONE v_tz)::date THEN
+       v_kind := CASE
+         WHEN v_booking.queue_token LIKE 'W-%' THEN 'walkin'
+         WHEN v_booking.queue_token LIKE 'A-%' THEN 'appointment'
+         WHEN v_booking.source = 'walk_in' AND v_booking.status = 'arrived' THEN 'walkin'
+         ELSE 'appointment'
+       END;
+       INSERT INTO public.shop_queue_counters AS c (shop_id, day, kind, last_number)
+       VALUES (v_booking.shop_id, (v_start AT TIME ZONE v_tz)::date, v_kind, 1)
+       ON CONFLICT (shop_id, day, kind)
+       DO UPDATE SET last_number = c.last_number + 1
+       RETURNING last_number INTO v_number;
+       v_new_token := (CASE WHEN v_kind = 'walkin' THEN 'W-' ELSE 'A-' END)
+         || lpad(v_number::text, 3, '0');
+     END IF;
+
      BEGIN
        UPDATE public.bookings
          SET staff_id = v_target_staff,
              starts_at = v_start,
              ends_at = v_ends,
              occupies_until = v_occ,
+             queue_token = COALESCE(v_new_token, queue_token),
              updated_at = now()
          WHERE id = v_booking.id;
      EXCEPTION
