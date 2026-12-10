@@ -44,3 +44,79 @@ export function useBookingStatus(shopId: string) {
     },
   });
 }
+
+/** Owner-only: move a booking to another barber and/or time. */
+export function useBookingReschedule(shopId: string) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+
+  return useMutation({
+    mutationFn: ({
+      id,
+      startsAt,
+      staffId,
+    }: {
+      id: string;
+      startsAt: string;
+      staffId: string;
+    }) =>
+      api.post<BookingResponse>(
+        `/shops/${shopId}/bookings/${id}/reschedule`,
+        { startsAt, staffId },
+        { auth: true },
+      ),
+    onSuccess: () => {
+      toast.push({ tone: "success", title: "Booking reassigned." });
+      void queryClient.invalidateQueries({ queryKey: shopKeys.today(shopId) });
+      void queryClient.invalidateQueries({
+        queryKey: ["shop", shopId, "bookings"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["shop", shopId, "stats"],
+      });
+    },
+    onError: (error) => {
+      toast.push({
+        tone: "error",
+        title: "Could not reassign the booking",
+        description:
+          error instanceof ApiError ? error.message : "Please try again.",
+      });
+    },
+  });
+}
+
+/** Platform-admin: update any booking's status across shops. */
+export function useAdminBookingStatus() {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+
+  return useMutation({
+    mutationFn: ({
+      id,
+      to,
+      reason,
+    }: {
+      id: string;
+      to: BookingStatus;
+      reason?: string;
+    }) =>
+      api.patch<BookingResponse>(
+        `/admin/bookings/${id}/status`,
+        { to, reason: reason || undefined },
+        { auth: true },
+      ),
+    onSuccess: () => {
+      toast.push({ tone: "success", title: "Booking updated." });
+      void queryClient.invalidateQueries({ queryKey: ["admin", "bookings"] });
+    },
+    onError: (error) => {
+      toast.push({
+        tone: "error",
+        title: "Could not update the booking",
+        description:
+          error instanceof ApiError ? error.message : "Please try again.",
+      });
+    },
+  });
+}

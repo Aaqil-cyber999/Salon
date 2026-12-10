@@ -195,7 +195,7 @@ export default function TodayPage() {
           }
         />
       ) : (
-        <div className="space-y-5">
+        <div key={staffFilter ?? "all"} className="animate-fade-up space-y-5">
           {!hasQueue ? (
             <Card className="p-4 text-sm text-ink-500">
               The queue is clear. Finished bookings are below.
@@ -286,6 +286,7 @@ export default function TodayPage() {
         booking={selected}
         timeZone={timeZone}
         onClose={() => setSelected(null)}
+        canReassign={isOwner}
       />
     </div>
   );
@@ -338,7 +339,7 @@ function FilterChip({
       type="button"
       onClick={onClick}
       className={cn(
-        "h-8 shrink-0 rounded-full border px-3 text-xs font-medium transition",
+        "h-8 shrink-0 rounded-full border px-3 text-xs font-medium transition duration-150 active:scale-[0.95]",
         active
           ? "border-transparent accent-bg"
           : "border-ink-200 bg-paper text-ink-600 hover:border-ink-300",

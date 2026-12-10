@@ -49,11 +49,15 @@ export default function UpcomingPage() {
   const [days, setDays] = useState("14");
   const [status, setStatus] = useState<"" | BookingStatus>("");
   const [staffFilter, setStaffFilter] = useState("");
+  const [view, setView] = useState<"upcoming" | "completed" | "cancelled">(
+    "upcoming",
+  );
   const [selected, setSelected] = useState<BookingView | null>(null);
 
   const timeZone = home.data?.shop.timezone ?? "Asia/Colombo";
   const isOwner = home.data?.membership.role === "owner";
   const today = localDateOf(new Date(), timeZone);
+  const isHistory = view !== "upcoming";
 
   /* Adding an appointment sends the user here with ?date=YYYY-MM-DD. Widen
    * the range (never narrow it) so the booking they just created is visible
@@ -73,8 +77,21 @@ export default function UpcomingPage() {
   }
   dayOptions.sort((a, b) => Number(a.value) - Number(b.value));
 
-  const from = today;
-  const to = localDateOf(addDays(new Date(), effectiveDays), timeZone);
+  /* Completed/cancelled history looks back over the last 30 days; upcoming
+   * uses the selected forward range. */
+  const from = isHistory
+    ? localDateOf(addDays(new Date(), -30), timeZone)
+    : today;
+  const to = isHistory
+    ? localDateOf(addDays(new Date(), 1), timeZone)
+    : localDateOf(addDays(new Date(), effectiveDays), timeZone);
+
+  const statusFilter: BookingStatus | undefined =
+    view === "completed"
+      ? "completed"
+      : view === "upcoming"
+        ? status || undefined
+        : undefined;
 
   const clearFocusDate = () => {
     if (!focusDate) return;
@@ -86,13 +103,25 @@ export default function UpcomingPage() {
   const query = useBookings(shopId, {
     from,
     to,
-    status: status || undefined,
+    status: statusFilter,
     staffId: staffFilter || undefined,
     limit: 200,
+    direction: isHistory ? "desc" : undefined,
   });
 
   const groupList = useMemo(() => {
-    const bookings = query.data?.bookings ?? [];
+    let bookings = query.data?.bookings ?? [];
+    if (view === "cancelled") {
+      bookings = bookings.filter((booking) =>
+        ["cancelled", "rejected", "no_show"].includes(booking.status),
+      );
+    }
+    if (isHistory) {
+      bookings = [...bookings].sort(
+        (a, b) =>
+          new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime(),
+      );
+    }
     const groups = new Map<string, BookingView[]>();
     for (const booking of bookings) {
       const day = localDateOf(booking.startsAt, timeZone);
@@ -101,7 +130,7 @@ export default function UpcomingPage() {
       groups.set(day, list);
     }
     return [...groups.entries()];
-  }, [query.data, timeZone]);
+  }, [query.data, timeZone, view, isHistory]);
 
   return (
     <div className="space-y-5">
@@ -115,32 +144,66 @@ export default function UpcomingPage() {
         }
       />
 
-      <div className="grid gap-2 sm:grid-cols-3">
-        <Select
-          value={String(effectiveDays)}
-          onChange={(event) => {
-            setDays(event.target.value);
-            clearFocusDate();
-          }}
-          aria-label="Date range"
-        >
-          {dayOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
-        <Select
-          value={status}
-          onChange={(event) => setStatus(event.target.value as "" | BookingStatus)}
-          aria-label="Status"
-        >
-          {statusOptions.map((option) => (
-            <option key={option.value || "all"} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
+      <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        {(
+          [
+            { value: "upcoming", label: "Upcoming" },
+            { value: "completed", label: "Completed" },
+            { value: "cancelled", label: "Cancelled" },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.value}
+            type="button"
+            onClick={() => {
+              setView(tab.value);
+              setStatus("");
+              clearFocusDate();
+            }}
+            className={cn(
+              "h-9 shrink-0 rounded-lg border px-3 text-sm font-medium transition duration-150 active:scale-[0.97]",
+              view === tab.value
+                ? "border-transparent accent-bg shadow-sm"
+                : "border-ink-200 bg-paper text-ink-700 hover:border-ink-300",
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <div className={cn("grid gap-2", isHistory ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
+        {!isHistory ? (
+          <>
+            <Select
+              value={String(effectiveDays)}
+              onChange={(event) => {
+                setDays(event.target.value);
+                clearFocusDate();
+              }}
+              aria-label="Date range"
+            >
+              {dayOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              value={status}
+              onChange={(event) =>
+                setStatus(event.target.value as "" | BookingStatus)
+              }
+              aria-label="Status"
+            >
+              {statusOptions.map((option) => (
+                <option key={option.value || "all"} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </>
+        ) : null}
         {isOwner && (staff.data?.staff.length ?? 0) > 1 ? (
           <Select
             value={staffFilter}
@@ -167,11 +230,24 @@ export default function UpcomingPage() {
       ) : groupList.length === 0 ? (
         <EmptyState
           icon={<ListIcon size={22} />}
-          title="Nothing booked in this range"
-          description="Try a wider date range or a different status. New online bookings appear here instantly."
+          title={
+            view === "completed"
+              ? "No completed bookings yet"
+              : view === "cancelled"
+                ? "No cancelled bookings"
+                : "Nothing booked in this range"
+          }
+          description={
+            isHistory
+              ? "History covers the last 30 days. Pick a different tab or barber."
+              : "Try a wider date range or a different status. New online bookings appear here instantly."
+          }
         />
       ) : (
-        <div className="space-y-6">
+        <div
+          key={`${view}-${effectiveDays}-${statusFilter ?? "all"}-${staffFilter}`}
+          className="animate-fade-up space-y-6"
+        >
           {groupList.map(([day, bookings]) => (
             <section key={day}>
               <div className="mb-2 flex items-center justify-between">
@@ -212,6 +288,7 @@ export default function UpcomingPage() {
         booking={selected}
         timeZone={timeZone}
         onClose={() => setSelected(null)}
+        canReassign={isOwner}
       />
     </div>
   );

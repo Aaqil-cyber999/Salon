@@ -1,15 +1,26 @@
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { BookingView } from "@barberbook/shared";
 import { actionLabel, dashboardActions } from "@barberbook/shared";
 import {
+  addDays,
   formatDuration,
   formatLongDate,
   formatMoney,
   formatTime,
+  localDateOf,
   whatsappLink,
 } from "../lib/format";
-import { useBookingStatus } from "../lib/booking-actions";
+import {
+  useAdminBookingStatus,
+  useBookingReschedule,
+  useBookingStatus,
+} from "../lib/booking-actions";
+import { useStaff } from "../lib/dashboard";
+import { publicApi } from "../lib/public-api";
 import { cn } from "../lib/cn";
-import { Button, Sheet, StatusBadge } from "./ui";
+import { DateStrip, TimeSlotGrid } from "./booking-controls";
+import { Button, Select, Sheet, StatusBadge } from "./ui";
 import {
   CalendarIcon,
   ClockIcon,
@@ -31,6 +42,7 @@ export function BookingCard({
   busy,
   queuePosition,
   highlight,
+  showShop,
 }: {
   booking: BookingView;
   timeZone: string;
@@ -39,6 +51,8 @@ export function BookingCard({
   busy?: boolean;
   queuePosition?: number;
   highlight?: boolean;
+  /** Platform-admin lists span shops, so show which one this is. */
+  showShop?: boolean;
 }) {
   const quick = dashboardActions(booking.status).filter(
     (status) => status !== "cancelled" && status !== "rejected",
@@ -57,7 +71,7 @@ export function BookingCard({
         }
       }}
       className={cn(
-        "surface flex cursor-pointer items-stretch gap-3 p-3.5 text-left transition hover:border-ink-200 hover:shadow-lift",
+        "surface flex cursor-pointer items-stretch gap-3 p-3.5 text-left transition duration-150 ease-out hover:border-ink-200 hover:shadow-lift active:scale-[0.99] motion-reduce:active:scale-100",
         highlight && "border-gold-400/70 ring-2 ring-gold-400/40",
       )}
     >
@@ -86,6 +100,9 @@ export function BookingCard({
           {booking.serviceName}
           {booking.staffName ? (
             <span className="text-ink-400"> · {booking.staffName}</span>
+          ) : null}
+          {showShop ? (
+            <span className="text-ink-400"> · {booking.shop.name}</span>
           ) : null}
         </p>
         <p className="mt-0.5 text-xs text-ink-400">
@@ -125,13 +142,21 @@ export function BookingSheet({
   booking,
   timeZone,
   onClose,
+  canReassign = false,
+  admin = false,
 }: {
   shopId: string;
   booking: BookingView | null;
   timeZone: string;
   onClose: () => void;
+  /** Owners may move a booking to another barber/time. */
+  canReassign?: boolean;
+  /** Platform-admin view: status changes go through the admin endpoint. */
+  admin?: boolean;
 }) {
-  const status = useBookingStatus(shopId);
+  const shopStatus = useBookingStatus(shopId);
+  const adminStatus = useAdminBookingStatus();
+  const status = admin ? adminStatus : shopStatus;
 
   if (!booking) return null;
 
@@ -275,6 +300,18 @@ export function BookingSheet({
           </div>
         ) : null}
 
+        {canReassign &&
+        !admin &&
+        (booking.status === "pending" ||
+          booking.status === "confirmed" ||
+          booking.status === "arrived") ? (
+          <ReassignPanel
+            shopId={shopId}
+            booking={booking}
+            timeZone={timeZone}
+          />
+        ) : null}
+
         <div className="space-y-1.5 border-t border-ink-100 pt-3 text-xs text-ink-500">
           <p>
             Source:{" "}
@@ -299,6 +336,162 @@ export function BookingSheet({
         ) : null}
       </div>
     </Sheet>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Owner reassignment: pick a barber and an open slot                  */
+/* ------------------------------------------------------------------ */
+
+function ReassignPanel({
+  shopId,
+  booking,
+  timeZone,
+}: {
+  shopId: string;
+  booking: BookingView;
+  timeZone: string;
+}) {
+  const staff = useStaff(shopId);
+  const reschedule = useBookingReschedule(shopId);
+  const [open, setOpen] = useState(false);
+  const [staffId, setStaffId] = useState(booking.staffId ?? "");
+  const [date, setDate] = useState(() => localDateOf(new Date(), timeZone));
+  const [selectedStart, setSelectedStart] = useState<string | null>(null);
+
+  const dates = useMemo(() => {
+    const today = new Date();
+    return Array.from({ length: 14 }, (_, index) =>
+      localDateOf(addDays(today, index), timeZone),
+    );
+  }, [timeZone]);
+
+  const barbers = useMemo(
+    () =>
+      (staff.data?.staff ?? []).filter(
+        (person) =>
+          person.isActive &&
+          (!booking.serviceId || person.serviceIds.includes(booking.serviceId)),
+      ),
+    [staff.data, booking.serviceId],
+  );
+
+  const availability = useQuery({
+    queryKey: [
+      "reassign-availability",
+      booking.shop.slug,
+      booking.serviceId,
+      date,
+      staffId,
+    ],
+    queryFn: () =>
+      publicApi.getAvailability(
+        booking.shop.slug,
+        booking.serviceId as string,
+        date,
+        staffId,
+      ),
+    enabled: open && Boolean(booking.serviceId && staffId),
+  });
+
+  const slots = availability.data?.slots ?? [];
+
+  if (!booking.serviceId) return null;
+
+  return (
+    <div className="rounded-xl border border-ink-100 p-3.5">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">
+            Reassign
+          </p>
+          <p className="text-sm text-ink-600">
+            Move this booking to another barber or time.
+          </p>
+        </div>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => setOpen((value) => !value)}
+        >
+          {open ? "Close" : "Change"}
+        </Button>
+      </div>
+
+      {open ? (
+        <div className="mt-3 space-y-3">
+          <label className="block text-xs font-medium text-ink-500">
+            Barber
+            <Select
+              className="mt-1"
+              value={staffId}
+              onChange={(event) => {
+                setStaffId(event.target.value);
+                setSelectedStart(null);
+              }}
+            >
+              {barbers.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.displayName}
+                </option>
+              ))}
+            </Select>
+          </label>
+
+          <div>
+            <p className="mb-2 text-xs font-medium text-ink-500">New date</p>
+            <DateStrip
+              dates={dates}
+              selected={date}
+              onSelect={(next) => {
+                setDate(next);
+                setSelectedStart(null);
+              }}
+            />
+          </div>
+
+          <div>
+            <p className="mb-2 text-xs font-medium text-ink-500">
+              Available times
+            </p>
+            {availability.isLoading ? (
+              <p className="text-sm text-ink-400">Loading times…</p>
+            ) : slots.length === 0 ? (
+              <p className="rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-500">
+                No open times with this barber on that day.
+              </p>
+            ) : (
+              <TimeSlotGrid
+                slots={slots}
+                selected={selectedStart}
+                onSelect={setSelectedStart}
+                timeZone={timeZone}
+              />
+            )}
+          </div>
+
+          <Button
+            className="w-full"
+            disabled={!selectedStart}
+            loading={reschedule.isPending}
+            onClick={() => {
+              if (!selectedStart) return;
+              reschedule.mutate(
+                { id: booking.id, startsAt: selectedStart, staffId },
+                {
+                  onSuccess: () => {
+                    setSelectedStart(null);
+                    setOpen(false);
+                  },
+                },
+              );
+            }}
+          >
+            Move booking
+          </Button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

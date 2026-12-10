@@ -72,6 +72,25 @@ export async function findBookingById(
   return row ?? null;
 }
 
+/** Platform-admin lookup: the shop is taken from the booking itself. */
+export async function findBookingByIdAnyShop(
+  db: DbClient,
+  bookingId: string,
+): Promise<BookingRecord | null> {
+  const [row] = await db
+    .select(bookingSelection)
+    .from(bookings)
+    .innerJoin(shops, eq(shops.id, bookings.shopId))
+    .innerJoin(shopSettings, eq(shopSettings.shopId, bookings.shopId))
+    .leftJoin(
+      staff,
+      and(eq(staff.shopId, bookings.shopId), eq(staff.id, bookings.staffId)),
+    )
+    .where(eq(bookings.id, bookingId))
+    .limit(1);
+  return row ?? null;
+}
+
 export async function findBookingByReference(
   db: DbClient,
   shopId: string,
@@ -233,6 +252,41 @@ export async function listShopBookings(
     items,
     nextCursor: hasMore && last ? last.booking.startsAt.toISOString() : null,
   };
+}
+
+export type AdminBookingListOptions = {
+  shopId?: string;
+  from?: Date;
+  to?: Date;
+  status?: BookingStatus;
+  limit?: number;
+};
+
+/** Platform-admin listing across every shop. */
+export async function listAdminBookings(
+  db: DbClient,
+  options: AdminBookingListOptions,
+): Promise<BookingRecord[]> {
+  const limit = Math.min(options.limit ?? 100, 200);
+  const conditions = [];
+
+  if (options.shopId) conditions.push(eq(bookings.shopId, options.shopId));
+  if (options.from) conditions.push(gte(bookings.startsAt, options.from));
+  if (options.to) conditions.push(lt(bookings.startsAt, options.to));
+  if (options.status) conditions.push(eq(bookings.status, options.status));
+
+  return db
+    .select(bookingSelection)
+    .from(bookings)
+    .innerJoin(shops, eq(shops.id, bookings.shopId))
+    .innerJoin(shopSettings, eq(shopSettings.shopId, bookings.shopId))
+    .leftJoin(
+      staff,
+      and(eq(staff.shopId, bookings.shopId), eq(staff.id, bookings.staffId)),
+    )
+    .where(conditions.length ? and(...conditions) : undefined)
+    .orderBy(asc(bookings.startsAt))
+    .limit(limit);
 }
 
 export async function getTodayBookings(

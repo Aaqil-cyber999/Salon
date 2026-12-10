@@ -125,6 +125,7 @@ export type BookingFilters = {
   status?: BookingStatus;
   staffId?: string;
   limit?: number;
+  direction?: "asc" | "desc";
 };
 
 export function bookingsQueryOptions(shopId: string, filters: BookingFilters) {
@@ -134,6 +135,7 @@ export function bookingsQueryOptions(shopId: string, filters: BookingFilters) {
   if (filters.status) params.set("status", filters.status);
   if (filters.staffId) params.set("staffId", filters.staffId);
   if (filters.limit) params.set("limit", String(filters.limit));
+  if (filters.direction) params.set("direction", filters.direction);
   const query = params.toString();
   return {
     queryKey: shopKeys.bookings(shopId, query),
@@ -330,6 +332,33 @@ export function adminStatsQueryOptions() {
   };
 }
 
+export type AdminBookingFilters = {
+  shopId?: string;
+  from?: string;
+  to?: string;
+  status?: BookingStatus;
+  limit?: number;
+};
+
+export function adminBookingsQueryOptions(filters: AdminBookingFilters = {}) {
+  const params = new URLSearchParams();
+  if (filters.shopId) params.set("shopId", filters.shopId);
+  if (filters.from) params.set("from", filters.from);
+  if (filters.to) params.set("to", filters.to);
+  if (filters.status) params.set("status", filters.status);
+  if (filters.limit) params.set("limit", String(filters.limit));
+  const query = params.toString();
+  return {
+    queryKey: ["admin", "bookings", query] as const,
+    queryFn: () =>
+      api.get<BookingsResponse>(
+        `/admin/bookings${query ? `?${query}` : ""}`,
+        { auth: true },
+      ),
+    placeholderData: keepPreviousData,
+  };
+}
+
 export function useAdminShops(filters: { q?: string; status?: string }) {
   return useQuery(adminShopsQueryOptions(filters));
 }
@@ -340,6 +369,10 @@ export function useAdminShop(shopId: string) {
 
 export function useAdminStats() {
   return useQuery(adminStatsQueryOptions());
+}
+
+export function useAdminBookings(filters: AdminBookingFilters = {}) {
+  return useQuery(adminBookingsQueryOptions(filters));
 }
 
 export function prefetchAdminDashboard(queryClient: QueryClient): void {

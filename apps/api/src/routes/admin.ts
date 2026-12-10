@@ -5,10 +5,12 @@ import {
   adminShopPhotoSchema,
   adminShopStatusSchema,
   adminShopsQuerySchema,
+  adminBookingsQuerySchema,
+  bookingStatusUpdateSchema,
   shopSettingsUpdateSchema,
 } from "@barberbook/shared";
 import type { AppContext } from "../context";
-import { validationError } from "../errors";
+import { notFound, validationError } from "../errors";
 import { parseJson, parseParams, parseQuery } from "../lib/validate";
 import { requireAuth, requirePlatformAdmin } from "../middleware";
 import {
@@ -20,6 +22,13 @@ import {
   setShopStatus,
   type AdminShopSummary,
 } from "../repos/admin";
+import {
+  findBookingById,
+  findBookingByIdAnyShop,
+  listAdminBookings,
+  toBookingView,
+} from "../repos/bookings";
+import { changeBookingStatus } from "../services/booking";
 import type { Shop } from "@barberbook/db";
 import { updateShopProfile, updateShopSettings } from "../repos/shop";
 
@@ -104,6 +113,51 @@ adminRoutes.patch("/shops/:id/photo", async (c) => {
 adminRoutes.get("/stats", async (c) => {
   const stats = await getAdminStats(c.get("db").db);
   return c.json({ stats });
+});
+
+/* ------------------------------------------------------------------ */
+/* Platform-wide appointments                                         */
+/* ------------------------------------------------------------------ */
+
+adminRoutes.get("/bookings", async (c) => {
+  const query = parseQuery(c, adminBookingsQuerySchema);
+  const items = await listAdminBookings(c.get("db").db, {
+    shopId: query.shopId,
+    from: query.from ? new Date(query.from) : undefined,
+    to: query.to ? new Date(query.to) : undefined,
+    status: query.status,
+    limit: query.limit,
+  });
+  return c.json({
+    bookings: items.map((record) =>
+      toBookingView(record, { includeInternal: true }),
+    ),
+  });
+});
+
+adminRoutes.patch("/bookings/:id/status", async (c) => {
+  const { id } = parseParams(c, idParamSchema);
+  const input = await parseJson(c, bookingStatusUpdateSchema);
+  const record = await findBookingByIdAnyShop(c.get("db").db, id);
+  if (!record) throw notFound("Booking not found.");
+
+  const updated = await changeBookingStatus(
+    c.get("db").db,
+    { shop: record.shop, settings: record.settings },
+    record.booking,
+    input.to,
+    {
+      actorUserId: c.get("userId"),
+      actorKind: "shop_user",
+      reason: input.reason ?? null,
+    },
+  );
+  const fresh = await findBookingById(c.get("db").db, record.shop.id, id);
+  return c.json({
+    booking: toBookingView(fresh ?? { ...record, booking: updated }, {
+      includeInternal: true,
+    }),
+  });
 });
 
 export default adminRoutes;

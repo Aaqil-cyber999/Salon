@@ -169,18 +169,24 @@ function DashboardShell() {
             Shop tools
           </p>
           <div className="mt-2 space-y-1">
-            <SideLink to="/dashboard/customers" label="Customers">
-              <UsersIcon size={18} />
-            </SideLink>
-            <SideLink to="/dashboard/stats" label="Stats">
-              <ChartIcon size={18} />
-            </SideLink>
+            {role === "owner" ? (
+              <>
+                <SideLink to="/dashboard/customers" label="Customers">
+                  <UsersIcon size={18} />
+                </SideLink>
+                <SideLink to="/dashboard/stats" label="Stats">
+                  <ChartIcon size={18} />
+                </SideLink>
+              </>
+            ) : null}
             <SideLink to="/dashboard/share" label="Share & QR">
               <QrIcon size={18} />
             </SideLink>
-            <SideLink to="/dashboard/settings" label="Settings">
-              <SettingsIcon size={18} />
-            </SideLink>
+            {role === "owner" ? (
+              <SideLink to="/dashboard/settings" label="Settings">
+                <SettingsIcon size={18} />
+              </SideLink>
+            ) : null}
           </div>
         </div>
 
@@ -266,7 +272,7 @@ function DashboardShell() {
                 to={item.to}
                 className={({ isActive }) =>
                   cn(
-                    "flex min-w-[58px] flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[10px] font-medium transition",
+                    "flex min-w-[58px] flex-col items-center gap-1 rounded-xl px-2 py-1.5 text-[10px] font-medium transition duration-150 active:scale-[0.94]",
                     isActive ? "text-brand-700" : "text-ink-400",
                   )
                 }
@@ -307,7 +313,7 @@ function SideLink({
       to={to}
       className={({ isActive }) =>
         cn(
-          "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition",
+          "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition duration-150 active:scale-[0.98]",
           isActive
             ? "bg-brand-50 text-brand-800"
             : "text-ink-600 hover:bg-ink-50 hover:text-ink-950",

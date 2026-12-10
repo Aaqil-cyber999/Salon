@@ -599,6 +599,16 @@ export async function rescheduleBooking(
       )
       .returning();
     if (!updated) throw notFound("Booking not found.");
+    const placement = (date: Date) =>
+      new Intl.DateTimeFormat("en-GB", {
+        timeZone: shop.timezone,
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(date);
     await addStatusHistory(tx, {
       shopId: shop.id,
       bookingId: booking.id,
@@ -606,7 +616,7 @@ export async function rescheduleBooking(
       toStatus: booking.status,
       changedByKind: options.actorKind,
       changedByUserId: options.actorUserId ?? null,
-      note: "Rescheduled",
+      note: `Rescheduled from ${placement(booking.startsAt)} to ${placement(startsAt)}`,
     });
 
     return updated;

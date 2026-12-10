@@ -176,7 +176,7 @@ function ShopStrip({ shops }: { shops: ShopDirectoryResponse["shops"] }) {
           className={cardItemShell}
           draggable={false}
         >
-          <Card className="relative flex h-full flex-col gap-4 p-5 transition group-hover:border-brand-200 group-hover:shadow-lift sm:group-hover:-translate-y-0.5">
+          <Card className="relative flex h-full flex-col gap-4 p-5 transition duration-150 group-hover:border-brand-200 group-hover:shadow-lift sm:group-hover:-translate-y-0.5 sm:group-active:scale-[0.99]">
             <FavoriteButton
               shop={{ id: shop.id, slug: shop.slug, name: shop.name }}
               className="absolute right-3 top-3"

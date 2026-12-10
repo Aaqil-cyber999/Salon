@@ -10,6 +10,7 @@ import { ThemeToggle } from "../../components/theme-toggle";
 import { Badge, Skeleton, Spinner } from "../../components/ui";
 import { AdminForbidden } from "./AdminForbidden";
 import {
+  CalendarIcon,
   ChartIcon,
   ChevronLeftIcon,
   GlobeIcon,
@@ -21,6 +22,7 @@ import {
 const adminNav = [
   { to: "/admin", label: "Overview", icon: ChartIcon, end: true },
   { to: "/admin/shops", label: "Shops", icon: GlobeIcon, end: false },
+  { to: "/admin/bookings", label: "Appointments", icon: CalendarIcon, end: false },
   { to: "/admin/shops/new", label: "Create shop", icon: PlusIcon, end: true },
 ];
 
@@ -114,7 +116,7 @@ export default function AdminLayout() {
               end={item.end}
               className={({ isActive }) =>
                 cn(
-                  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition",
+                  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition duration-150 active:scale-[0.96]",
                   isActive
                     ? "bg-ink-950 text-paper"
                     : "text-ink-500 hover:bg-ink-100 hover:text-ink-950",

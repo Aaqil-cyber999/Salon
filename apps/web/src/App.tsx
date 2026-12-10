@@ -53,6 +53,9 @@ const OnboardingPage = lazy(() => import("./pages/dashboard/OnboardingPage"));
 const AdminLayout = lazy(() => import("./pages/admin/AdminLayout"));
 const AdminOverviewPage = lazy(() => import("./pages/admin/AdminOverviewPage"));
 const AdminShopsPage = lazy(() => import("./pages/admin/AdminShopsPage"));
+const AdminBookingsPage = lazy(
+  () => import("./pages/admin/AdminBookingsPage"),
+);
 const AdminNewShopPage = lazy(() => import("./pages/admin/AdminNewShopPage"));
 const AdminShopDetailPage = lazy(
   () => import("./pages/admin/AdminShopDetailPage"),
@@ -161,6 +164,7 @@ export default function App() {
                 >
                   <Route index element={<AdminOverviewPage />} />
                   <Route path="shops" element={<AdminShopsPage />} />
+                  <Route path="bookings" element={<AdminBookingsPage />} />
                   <Route path="shops/new" element={<AdminNewShopPage />} />
                   <Route path="shops/:id" element={<AdminShopDetailPage />} />
                 </Route>

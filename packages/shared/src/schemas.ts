@@ -265,6 +265,7 @@ export const bookingsQuerySchema = z
     staffId: uuidSchema.optional(),
     cursor: z.string().max(200).optional(),
     limit: z.coerce.number().int().min(1).max(200).optional(),
+    direction: z.enum(["asc", "desc"]).optional(),
   })
   .strict();
 
@@ -320,6 +321,16 @@ export const adminShopsQuerySchema = z
   })
   .strict();
 
+export const adminBookingsQuerySchema = z
+  .object({
+    shopId: uuidSchema.optional(),
+    from: instantSchema.optional(),
+    to: instantSchema.optional(),
+    status: z.enum(bookingStatuses).optional(),
+    limit: z.coerce.number().int().min(1).max(200).optional(),
+  })
+  .strict();
+
 export const selfSignupShopSchema = z
   .object({
     name: z.string().trim().min(2).max(80),
@@ -353,3 +364,4 @@ export type BookingRescheduleInput = z.infer<typeof bookingRescheduleSchema>;
 export type AdminShopCreateInput = z.infer<typeof adminShopCreateSchema>;
 export type AdminShopStatusInput = z.infer<typeof adminShopStatusSchema>;
 export type AdminShopPhotoInput = z.infer<typeof adminShopPhotoSchema>;
+export type AdminBookingsQueryInput = z.infer<typeof adminBookingsQuerySchema>;

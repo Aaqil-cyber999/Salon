@@ -1345,6 +1345,22 @@ const statements = [
      FOR ALL TO authenticated
      USING (public.static_is_admin()) WITH CHECK (public.static_is_admin())`,
 
+  `DROP POLICY IF EXISTS owner_read_status_history ON public.booking_status_history;
+   CREATE POLICY owner_read_status_history ON public.booking_status_history
+     FOR SELECT TO authenticated
+     USING (public.static_is_owner(shop_id))`,
+
+  // Staff see history only for bookings assigned to them. The booking check is
+  // repeated here because RLS on the parent table does not cascade.
+  `DROP POLICY IF EXISTS staff_read_status_history ON public.booking_status_history;
+   CREATE POLICY staff_read_status_history ON public.booking_status_history
+     FOR SELECT TO authenticated
+     USING (EXISTS (
+       SELECT 1 FROM public.bookings b
+       WHERE b.id = booking_id AND b.shop_id = shop_id
+         AND b.staff_id = public.static_staff_id(shop_id)
+     ))`,
+
   /* ---------------------------------------------------------------- */
   /* Dashboard RPCs                                                    */
   /* ---------------------------------------------------------------- */
@@ -1628,16 +1644,22 @@ const statements = [
      v_allowed boolean;
    BEGIN
      SELECT * INTO v_booking FROM public.bookings WHERE id = p_booking_id;
-     IF NOT FOUND OR NOT public.static_is_member(v_booking.shop_id) THEN
+     IF NOT FOUND THEN
        RETURN jsonb_build_object('error', jsonb_build_object(
          'code', 'not_found', 'message', 'Booking not found.'));
      END IF;
-     SELECT * INTO v_member FROM public.shop_members
-       WHERE shop_id = v_booking.shop_id AND user_id = auth.uid() AND is_active LIMIT 1;
-     IF v_member.role = 'staff'
-        AND v_booking.staff_id IS DISTINCT FROM public.static_staff_id(v_booking.shop_id) THEN
-       RETURN jsonb_build_object('error', jsonb_build_object(
-         'code', 'not_found', 'message', 'Booking not found.'));
+     IF NOT public.static_is_admin() THEN
+       IF NOT public.static_is_member(v_booking.shop_id) THEN
+         RETURN jsonb_build_object('error', jsonb_build_object(
+           'code', 'not_found', 'message', 'Booking not found.'));
+       END IF;
+       SELECT * INTO v_member FROM public.shop_members
+         WHERE shop_id = v_booking.shop_id AND user_id = auth.uid() AND is_active LIMIT 1;
+       IF v_member.role = 'staff'
+          AND v_booking.staff_id IS DISTINCT FROM public.static_staff_id(v_booking.shop_id) THEN
+         RETURN jsonb_build_object('error', jsonb_build_object(
+           'code', 'not_found', 'message', 'Booking not found.'));
+       END IF;
      END IF;
 
      v_allowed := CASE v_booking.status
@@ -1678,6 +1700,207 @@ const statements = [
    END;
    $$`,
 
+  /* Owner/admin reassignment. Mirrors rescheduleBooking with
+   * enforcePolicy: false (shop-open + no-overlap, no online notice limits),
+   * and is the only way a booking can change barber or time once created. */
+  `CREATE OR REPLACE FUNCTION public.shop_reschedule_booking(
+     p_booking_id uuid, p_starts_at timestamptz, p_staff_id uuid
+   )
+   RETURNS jsonb
+   LANGUAGE plpgsql SECURITY DEFINER
+   SET search_path = public, pg_temp
+   AS $$
+   DECLARE
+     v_booking public.bookings;
+     v_shop public.shops;
+     v_settings public.shop_settings;
+     v_service public.services;
+     v_target_staff uuid;
+     v_start timestamptz;
+     v_ends timestamptz;
+     v_occ timestamptz;
+     v_tz text;
+     v_local timestamp;
+     v_end_local timestamp;
+     v_date date;
+     v_weekday int;
+     v_start_min int;
+     v_end_min int;
+     v_ok boolean;
+   BEGIN
+     SELECT * INTO v_booking FROM public.bookings WHERE id = p_booking_id;
+     IF NOT FOUND THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'not_found', 'message', 'Booking not found.'));
+     END IF;
+
+     /* Owners of the booking's shop and platform admins only. Staff get the
+      * same not-found response so other bookings are never confirmed. */
+     IF NOT public.static_is_admin()
+        AND NOT public.static_is_owner(v_booking.shop_id) THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'not_found', 'message', 'Booking not found.'));
+     END IF;
+
+     SELECT * INTO v_shop FROM public.shops WHERE id = v_booking.shop_id;
+     SELECT * INTO v_settings FROM public.shop_settings
+       WHERE shop_id = v_booking.shop_id;
+     IF v_shop.id IS NULL OR v_settings.shop_id IS NULL THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'not_found', 'message', 'Booking not found.'));
+     END IF;
+
+     IF v_booking.status NOT IN ('pending', 'confirmed', 'arrived') THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'invalid_transition',
+         'message', format(
+           'A %s booking can no longer be reassigned.',
+           replace(v_booking.status::text, '_', ' '))));
+     END IF;
+
+     SELECT * INTO v_service FROM public.services
+       WHERE id = v_booking.service_id
+         AND shop_id = v_booking.shop_id AND is_active;
+     IF NOT FOUND THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'slot_unavailable',
+         'message', 'This service is no longer bookable.'));
+     END IF;
+
+     v_target_staff := COALESCE(p_staff_id, v_booking.staff_id);
+     IF NOT EXISTS (
+       SELECT 1 FROM public.staff st
+       WHERE st.id = v_target_staff
+         AND st.shop_id = v_booking.shop_id
+         AND st.is_active
+     ) THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'slot_unavailable',
+         'message', 'That barber is not available at this shop.'));
+     END IF;
+     IF NOT EXISTS (
+       SELECT 1 FROM public.staff_services ss
+       WHERE ss.shop_id = v_booking.shop_id
+         AND ss.staff_id = v_target_staff
+         AND ss.service_id = v_service.id
+     ) THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'slot_unavailable',
+         'message', 'That barber does not offer this service.'));
+     END IF;
+
+     v_start := p_starts_at;
+     v_ends := v_start + make_interval(mins => v_service.duration_minutes);
+     v_occ := v_ends + make_interval(mins => v_settings.buffer_minutes);
+     v_tz := v_shop.timezone;
+     v_local := v_start AT TIME ZONE v_tz;
+     v_end_local := v_ends AT TIME ZONE v_tz;
+     v_date := v_local::date;
+
+     IF EXISTS (
+       SELECT 1 FROM public.shop_closures c
+       WHERE c.shop_id = v_booking.shop_id
+         AND c.starts_on <= v_date AND c.ends_on >= v_date
+         AND (c.staff_id IS NULL OR c.staff_id = v_target_staff)
+     ) THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'slot_unavailable', 'message', 'The shop is closed at that time.'));
+     END IF;
+
+     v_weekday := extract(isodow FROM v_local)::int;
+     v_start_min := extract(hour FROM v_local)::int * 60 + extract(minute FROM v_local)::int;
+     IF v_end_local::date = v_date THEN
+       v_end_min := extract(hour FROM v_end_local)::int * 60 + extract(minute FROM v_end_local)::int;
+     ELSIF v_end_local::time = '00:00:00' THEN
+       v_end_min := 1440;
+     ELSE
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'slot_unavailable', 'message', 'That time runs past closing.'));
+     END IF;
+
+     WITH shop_w AS (
+       SELECT start_minute, end_minute FROM public.working_hours
+       WHERE shop_id = v_booking.shop_id AND staff_id IS NULL AND weekday = v_weekday
+     ), own_w AS (
+       SELECT start_minute, end_minute FROM public.working_hours
+       WHERE shop_id = v_booking.shop_id AND staff_id = v_target_staff AND weekday = v_weekday
+     ), any_own AS (
+       SELECT EXISTS (
+         SELECT 1 FROM public.working_hours
+         WHERE shop_id = v_booking.shop_id AND staff_id = v_target_staff
+       ) AS v
+     )
+     SELECT EXISTS (
+       SELECT 1
+       FROM any_own a, shop_w s
+       LEFT JOIN own_w o ON true
+       WHERE CASE
+         WHEN NOT a.v THEN
+           v_start_min >= s.start_minute AND v_end_min <= s.end_minute
+         ELSE
+           o.start_minute IS NOT NULL
+           AND v_start_min >= GREATEST(s.start_minute, o.start_minute)
+           AND v_end_min <= LEAST(s.end_minute, o.end_minute)
+       END
+     ) INTO v_ok;
+     IF NOT v_ok THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'slot_unavailable', 'message', 'That time is outside opening hours.'));
+     END IF;
+
+     IF EXISTS (
+       SELECT 1 FROM public.time_blocks tb
+       WHERE tb.shop_id = v_booking.shop_id AND tb.staff_id = v_target_staff
+         AND tb.starts_at < v_occ AND tb.ends_at > v_start
+     ) THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'slot_unavailable',
+         'message', 'That barber has a break or errand blocked at that time.'));
+     END IF;
+
+     IF EXISTS (
+       SELECT 1 FROM public.bookings b
+       WHERE b.shop_id = v_booking.shop_id AND b.staff_id = v_target_staff
+         AND b.status IN ('pending', 'confirmed', 'arrived', 'in_progress')
+         AND b.starts_at < v_occ AND b.occupies_until > v_start
+         AND b.id <> v_booking.id
+     ) THEN
+       RETURN jsonb_build_object('error', jsonb_build_object(
+         'code', 'slot_unavailable',
+         'message', 'That barber already has a booking then. Pick another time.'));
+     END IF;
+
+     BEGIN
+       UPDATE public.bookings
+         SET staff_id = v_target_staff,
+             starts_at = v_start,
+             ends_at = v_ends,
+             occupies_until = v_occ,
+             updated_at = now()
+         WHERE id = v_booking.id;
+     EXCEPTION
+       WHEN exclusion_violation THEN
+         RETURN jsonb_build_object('error', jsonb_build_object(
+           'code', 'slot_unavailable',
+           'message', 'That time was just taken. Please pick another slot.'));
+     END;
+
+     INSERT INTO public.booking_status_history (
+       shop_id, booking_id, from_status, to_status,
+       changed_by_kind, changed_by_user_id, note
+     ) VALUES (
+       v_booking.shop_id, v_booking.id, v_booking.status, v_booking.status,
+       'shop_user', auth.uid(),
+       format(
+         'Rescheduled from %s to %s',
+         to_char(v_booking.starts_at AT TIME ZONE v_tz, 'Dy DD Mon HH24:MI'),
+         to_char(v_start AT TIME ZONE v_tz, 'Dy DD Mon HH24:MI'))
+     );
+
+     RETURN jsonb_build_object('booking', public.booking_view_json(v_booking.id));
+   END;
+   $$`,
+
   `REVOKE ALL ON FUNCTION public.static_is_admin() FROM PUBLIC, anon;
    REVOKE ALL ON FUNCTION public.static_is_member(uuid) FROM PUBLIC, anon;
    REVOKE ALL ON FUNCTION public.static_is_owner(uuid) FROM PUBLIC, anon;
@@ -1690,10 +1913,12 @@ const statements = [
    REVOKE ALL ON FUNCTION public.self_create_shop(text, text, text) FROM PUBLIC, anon;
    REVOKE ALL ON FUNCTION public.shop_create_booking(uuid, uuid, uuid, timestamptz, text, text, text, boolean) FROM PUBLIC, anon;
    REVOKE ALL ON FUNCTION public.shop_update_booking_status(uuid, public.booking_status, text) FROM PUBLIC, anon;
+   REVOKE ALL ON FUNCTION public.shop_reschedule_booking(uuid, timestamptz, uuid) FROM PUBLIC, anon;
    GRANT EXECUTE ON FUNCTION public.admin_create_shop(text, text, text, text, text, text, text, text, integer) TO authenticated;
    GRANT EXECUTE ON FUNCTION public.self_create_shop(text, text, text) TO authenticated;
    GRANT EXECUTE ON FUNCTION public.shop_create_booking(uuid, uuid, uuid, timestamptz, text, text, text, boolean) TO authenticated;
-   GRANT EXECUTE ON FUNCTION public.shop_update_booking_status(uuid, public.booking_status, text) TO authenticated`,
+   GRANT EXECUTE ON FUNCTION public.shop_update_booking_status(uuid, public.booking_status, text) TO authenticated;
+   GRANT EXECUTE ON FUNCTION public.shop_reschedule_booking(uuid, timestamptz, uuid) TO authenticated`,
 
   /* ---------------------------------------------------------------- */
   /* Function privileges                                               */

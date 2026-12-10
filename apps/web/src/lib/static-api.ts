@@ -729,6 +729,7 @@ async function shopBookings(
     cursor: query.get("cursor") ?? undefined,
     limit: query.get("limit") ? Number(query.get("limit")) : undefined,
     timeZone: context.shopRow.timezone,
+    direction: query.get("direction") === "desc" ? "desc" : undefined,
   });
 
   return {
@@ -991,6 +992,65 @@ async function adminShop(shopId: string): Promise<AdminShopResponse> {
     bookingCount: bookings.length,
     upcomingCount: upcoming,
     staffCount: (staffRes.data ?? []).length,
+  };
+}
+
+async function adminBookings(
+  query: URLSearchParams,
+): Promise<BookingsResponse> {
+  const limit = Math.min(Number(query.get("limit") ?? 100) || 100, 200);
+  let request = client()
+    .from("bookings")
+    .select("*")
+    .order("starts_at", { ascending: true })
+    .limit(limit);
+
+  const shopId = query.get("shopId");
+  if (shopId) request = request.eq("shop_id", shopId);
+  const from = query.get("from");
+  if (from) request = request.gte("starts_at", from);
+  const to = query.get("to");
+  if (to) request = request.lt("starts_at", to);
+  const status = query.get("status");
+  if (status) request = request.eq("status", status);
+
+  const { data, error } = await request;
+  if (error) raise(error);
+  const rows = (data ?? []) as AnyRow[];
+  if (rows.length === 0) return { bookings: [], nextCursor: null };
+
+  const shopIds = [...new Set(rows.map((row) => row.shop_id as string))];
+  const [shopsRes, settingsRes, staffRes] = await Promise.all([
+    client().from("shops").select("*").in("id", shopIds),
+    client().from("shop_settings").select("*").in("shop_id", shopIds),
+    client().from("staff").select("id,display_name").in("shop_id", shopIds),
+  ]);
+  const loadError = shopsRes.error ?? settingsRes.error ?? staffRes.error;
+  if (loadError) raise(loadError);
+
+  const shopById = new Map(
+    ((shopsRes.data ?? []) as AnyRow[]).map((row) => [row.id, row]),
+  );
+  const settingsById = new Map(
+    ((settingsRes.data ?? []) as AnyRow[]).map((row) => [row.shop_id, row]),
+  );
+  const staffName = new Map(
+    ((staffRes.data ?? []) as AnyRow[]).map((row) => [row.id, row.display_name]),
+  );
+
+  return {
+    bookings: rows.map((row) => {
+      const shopRow = shopById.get(row.shop_id);
+      const settings = settingsById.get(row.shop_id);
+      if (!shopRow || !settings) raise({ message: "Shop data is unavailable." });
+      return mapBooking(
+        row,
+        shopRow as AnyRow,
+        settings,
+        staffName.get(row.staff_id) ?? null,
+      );
+    }),
+    nextCursor: null,
   };
 }
 
@@ -1350,6 +1410,13 @@ async function shopRequest<T>(
           p_now: body?.now === true,
         })) as T;
       }
+      if (rest[2] === "reschedule" && method === "POST") {
+        return (await rpc("shop_reschedule_booking", {
+          p_booking_id: rest[1],
+          p_starts_at: new Date(body?.startsAt as string).toISOString(),
+          p_staff_id: body?.staffId ?? null,
+        })) as T;
+      }
       if (rest[2] === "status" && method === "PATCH") {
         return (await rpc("shop_update_booking_status", {
           p_booking_id: rest[1],
@@ -1414,6 +1481,27 @@ async function adminRequest<T>(
 ): Promise<T> {
   if (parts[1] === "stats" && method === "GET") {
     return (await adminStats()) as T;
+  }
+
+  if (parts[1] === "bookings") {
+    if (parts.length === 2 && method === "GET") {
+      return (await adminBookings(query)) as T;
+    }
+    const bookingId = parts[2];
+    if (bookingId && parts[3] === "status" && method === "PATCH") {
+      return (await rpc("shop_update_booking_status", {
+        p_booking_id: bookingId,
+        p_to: body?.to,
+        p_reason: body?.reason ?? null,
+      })) as T;
+    }
+    if (bookingId && parts[3] === "reschedule" && method === "POST") {
+      return (await rpc("shop_reschedule_booking", {
+        p_booking_id: bookingId,
+        p_starts_at: new Date(body?.startsAt as string).toISOString(),
+        p_staff_id: body?.staffId ?? null,
+      })) as T;
+    }
   }
 
   if (parts[1] === "shops") {

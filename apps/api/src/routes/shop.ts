@@ -371,6 +371,7 @@ shopRoutes.get("/bookings", requireStaffScope, async (c) => {
       cursor: query.cursor,
       limit: query.limit,
       timeZone: c.get("shop").timezone,
+      direction: query.direction,
     },
   );
   return c.json({ bookings: items.map(bookingPayload), nextCursor });
