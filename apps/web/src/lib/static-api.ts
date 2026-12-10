@@ -443,10 +443,13 @@ async function ownersForShops(
 async function rpc(name: string, args: Record<string, unknown>): Promise<unknown> {
   const { data, error } = await client().rpc(name, args);
   if (error) {
+    /* The transport message is kept for the connection monitor, which must
+     * tell a dropped network apart from an ordinary rejected request. */
     throw new ApiError(
       0,
       "network_error",
       "We could not reach the server. Check your connection and try again.",
+      { transportMessage: error.message ?? "" },
     );
   }
   const failure = (data as { error?: { code?: string; message?: string } } | null)

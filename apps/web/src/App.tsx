@@ -15,6 +15,7 @@ import { Spinner, ToastProvider } from "./components/ui";
 import { BrandMark } from "./components/brand";
 import { InstallPrompt } from "./components/InstallPrompt";
 import { UpdateNotice } from "./components/UpdateNotice";
+import { ConnectionStatus } from "./components/ConnectionStatus";
 import { RequireAuth } from "./pages/auth/RequireAuth";
 import { RequirePlatformAdmin } from "./pages/admin/RequirePlatformAdmin";
 
@@ -174,6 +175,7 @@ export default function App() {
             </Suspense>
             <UpdateNotice />
             <InstallPrompt />
+            <ConnectionStatus />
           </BrowserRouter>
           </ToastProvider>
         </AuthProvider>
