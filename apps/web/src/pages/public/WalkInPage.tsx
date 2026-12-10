@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../lib/api";
 import { accentVars } from "../../lib/theme";
 import { publicApi } from "../../lib/public-api";
-import { formatTime } from "../../lib/format";
+import { formatTime, localDateOf } from "../../lib/format";
 import { Logo, ShopMark } from "../../components/brand";
 import { BackLink } from "../../components/back-link";
 import { LanguageSwitcher } from "../../components/language-switcher";
@@ -18,7 +18,15 @@ import {
   Skeleton,
   buttonClasses,
 } from "../../components/ui";
-import { readWalkInTokens, writeWalkInTokens } from "../../lib/walkin-tickets";
+import {
+  WALKIN_FINISHED_STATUSES,
+  pruneWalkInTickets,
+  readWalkInTokens,
+  removeWalkInTicket,
+  saveWalkInTicketInfo,
+  writeWalkInTokens,
+} from "../../lib/walkin-tickets";
+import { queuePollMs, useQueueRealtime } from "../../lib/queue-realtime";
 import { BarberAvatar } from "./shop/BarberAvatar";
 import {
   CheckIcon,
@@ -30,6 +38,7 @@ import {
 export default function WalkInPage() {
   const { slug = "" } = useParams();
   const { t } = useI18n();
+  const queryClient = useQueryClient();
   const [tokens, setTokens] = useState<string[]>(() => readWalkInTokens(slug));
   const [showJoin, setShowJoin] = useState(() => readWalkInTokens(slug).length === 0);
   const [name, setName] = useState("");
@@ -56,9 +65,24 @@ export default function WalkInPage() {
     queryKey: ["public-queue", slug],
     queryFn: () => publicApi.getQueue(slug),
     enabled: Boolean(slug),
-    refetchInterval: 20_000,
+    refetchInterval: queuePollMs,
     refetchOnWindowFocus: true,
     staleTime: 10_000,
+  });
+
+  /* Yesterday's tickets can never become active again; drop them before
+   * their cards mount a poller. The shop timezone is known once it loads. */
+  useEffect(() => {
+    const shop = shopQuery.data?.shop;
+    if (!shop) return;
+    setTokens(pruneWalkInTickets(slug, localDateOf(new Date(), shop.timezone)));
+  }, [shopQuery.data?.shop, slug]);
+
+  useQueueRealtime(shopQuery.data?.shop?.id, true, () => {
+    void queueQuery.refetch();
+    void queryClient.invalidateQueries({
+      queryKey: ["public-walkin-status", slug],
+    });
   });
 
   const join = useMutation({
@@ -77,6 +101,18 @@ export default function WalkInPage() {
         ...new Set([...readWalkInTokens(slug), result.statusToken]),
       ].slice(-6);
       writeWalkInTokens(slug, next);
+      /* Remember the barber on this device so the live queue can focus on
+       * them without re-checking every ticket over the network. */
+      const timeZone = shopQuery.data?.shop.timezone;
+      if (timeZone) {
+        saveWalkInTicketInfo(slug, result.statusToken, {
+          joinedDate: localDateOf(result.queue.joinedAt, timeZone),
+          staffId: result.queue.staffId ?? null,
+          staffName: result.queue.staffName ?? null,
+          status: result.queue.status,
+          checkedAt: Date.now(),
+        });
+      }
       setTokens(next);
       setShowJoin(false);
       setName("");
@@ -87,9 +123,8 @@ export default function WalkInPage() {
 
   /* A deleted ticket must not keep the page stuck on a broken card. */
   const removeToken = (token: string) => {
-    const next = tokens.filter((value) => value !== token);
-    writeWalkInTokens(slug, next);
-    setTokens(next);
+    removeWalkInTicket(slug, token);
+    setTokens((current) => current.filter((value) => value !== token));
   };
 
   const shop = shopQuery.data?.shop;
@@ -387,7 +422,13 @@ function TicketCard({
   const statusQuery = useQuery({
     queryKey: ["public-walkin-status", shopSlug, token],
     queryFn: () => publicApi.getWalkInStatus(token),
-    refetchInterval: 20_000,
+    /* A finished ticket never changes again, so stop polling it. */
+    refetchInterval: (query) => {
+      const current = query.state.data?.status;
+      return current && WALKIN_FINISHED_STATUSES.has(current)
+        ? false
+        : queuePollMs;
+    },
     refetchOnWindowFocus: true,
     retry: false,
   });
@@ -401,6 +442,26 @@ function TicketCard({
       onStale();
     }
   }, [statusQuery.isError, statusQuery.error]);
+
+  /* Remember the barber for the live queue, and drop tickets left over from
+   * a previous shop-local day. */
+  useEffect(() => {
+    const status = statusQuery.data;
+    if (!status) return;
+    const timeZone = status.shop.timezone;
+    const joinedDate = localDateOf(status.joinedAt, timeZone);
+    if (joinedDate < localDateOf(new Date(), timeZone)) {
+      onStale();
+      return;
+    }
+    saveWalkInTicketInfo(shopSlug, token, {
+      joinedDate,
+      staffId: status.staffId ?? null,
+      staffName: status.staffName ?? null,
+      status: status.status,
+      checkedAt: Date.now(),
+    });
+  }, [statusQuery.data, shopSlug, token]);
 
   const status = statusQuery.data;
   const onRefresh = () => void statusQuery.refetch();
@@ -431,6 +492,17 @@ function TicketCard({
   }
 
   const active = status.status === "arrived" || status.status === "in_progress";
+  const finished = WALKIN_FINISHED_STATUSES.has(status.status);
+  const updatedLabel = finished
+    ? t("Updated {time}", {
+        time: formatTime(status.updatedAt, status.shop.timezone),
+      })
+    : t(
+        queuePollMs === 60_000
+          ? "Updated {time} · refreshes every 60s"
+          : "Updated {time} · refreshes every 20s",
+        { time: formatTime(status.updatedAt, status.shop.timezone) },
+      );
   const heading =
     status.status === "in_progress"
       ? t("You're in the chair")
@@ -496,11 +568,7 @@ function TicketCard({
       </dl>
 
       <div className="mt-4 flex items-center justify-between gap-3">
-        <p className="text-[11px] text-ink-400">
-          {t("Updated {time} · refreshes every 20s", {
-            time: formatTime(status.updatedAt, status.shop.timezone),
-          })}
-        </p>
+        <p className="text-[11px] text-ink-400">{updatedLabel}</p>
         <Button
           variant="secondary"
           size="sm"

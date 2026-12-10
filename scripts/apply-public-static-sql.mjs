@@ -2074,6 +2074,98 @@ const statements = [
      FOR DELETE TO authenticated
      USING (bucket_id = 'shop-photos' AND public.static_is_admin())`,
 
+  /* ---------------------------------------------------------------- */
+  /* Live queue broadcasts (Supabase Realtime, private broadcast)       */
+  /* ---------------------------------------------------------------- */
+  /* Every queue-relevant write sends a tiny event on this shop's own
+   * private channel. The payload only carries the shop id and a timestamp;
+   * customers still fetch what they see through the public queue RPCs. */
+  `CREATE OR REPLACE FUNCTION public.queue_broadcast()
+   RETURNS trigger
+   LANGUAGE plpgsql SECURITY DEFINER
+   SET search_path = ''
+   AS $$
+   DECLARE
+     v_shop uuid;
+   BEGIN
+     IF TG_TABLE_NAME = 'shops' THEN
+       v_shop := COALESCE(NEW.id, OLD.id);
+     ELSE
+       v_shop := COALESCE(NEW.shop_id, OLD.shop_id);
+     END IF;
+     IF v_shop IS NULL THEN
+       RETURN NULL;
+     END IF;
+     PERFORM realtime.send(
+       jsonb_build_object('shopId', v_shop, 'updatedAt', clock_timestamp()),
+       'queue-updated',
+       'queue:' || v_shop::text,
+       true
+     );
+     RETURN NULL;
+   END;
+   $$`,
+
+  /* Installed only where Supabase Realtime exists, so the disposable local
+   * stacks keep working without a realtime schema. */
+  `DO $queue_broadcast_install$
+   BEGIN
+     IF NOT EXISTS (
+       SELECT 1
+       FROM pg_proc p
+       JOIN pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'realtime' AND p.proname = 'send'
+     ) THEN
+       RAISE NOTICE 'realtime.send not found; live queue broadcasts skipped';
+       RETURN;
+     END IF;
+
+     DROP TRIGGER IF EXISTS bookings_queue_broadcast ON public.bookings;
+     CREATE TRIGGER bookings_queue_broadcast
+       AFTER INSERT OR DELETE ON public.bookings
+       FOR EACH ROW EXECUTE FUNCTION public.queue_broadcast();
+
+     DROP TRIGGER IF EXISTS bookings_queue_broadcast_change ON public.bookings;
+     CREATE TRIGGER bookings_queue_broadcast_change
+       AFTER UPDATE OF status, staff_id, starts_at ON public.bookings
+       FOR EACH ROW EXECUTE FUNCTION public.queue_broadcast();
+
+     DROP TRIGGER IF EXISTS staff_queue_broadcast ON public.staff;
+     CREATE TRIGGER staff_queue_broadcast
+       AFTER INSERT OR DELETE ON public.staff
+       FOR EACH ROW EXECUTE FUNCTION public.queue_broadcast();
+
+     DROP TRIGGER IF EXISTS staff_queue_broadcast_change ON public.staff;
+     CREATE TRIGGER staff_queue_broadcast_change
+       AFTER UPDATE OF display_name, is_active, sort_order ON public.staff
+       FOR EACH ROW EXECUTE FUNCTION public.queue_broadcast();
+
+     DROP TRIGGER IF EXISTS shop_settings_queue_broadcast ON public.shop_settings;
+     CREATE TRIGGER shop_settings_queue_broadcast
+       AFTER UPDATE OF allow_walk_ins ON public.shop_settings
+       FOR EACH ROW EXECUTE FUNCTION public.queue_broadcast();
+
+     DROP TRIGGER IF EXISTS shops_queue_broadcast ON public.shops;
+     CREATE TRIGGER shops_queue_broadcast
+       AFTER UPDATE OF status ON public.shops
+       FOR EACH ROW EXECUTE FUNCTION public.queue_broadcast();
+
+     /* Customers may listen to queue channels only; nothing else on the
+      * realtime schema becomes readable, and clients cannot publish. */
+     IF to_regclass('realtime.messages') IS NOT NULL THEN
+       DROP POLICY IF EXISTS queue_broadcast_read ON realtime.messages;
+       CREATE POLICY queue_broadcast_read ON realtime.messages
+         FOR SELECT TO anon, authenticated
+         USING (
+           realtime.messages.extension = 'broadcast'
+           AND realtime.topic() LIKE 'queue:%'
+         );
+     END IF;
+   END;
+   $queue_broadcast_install$`,
+
+  `REVOKE ALL ON FUNCTION public.queue_broadcast() FROM PUBLIC, anon, authenticated`,
+
   // PostgREST caches the schema; this asks it to pick up the new functions.
   `NOTIFY pgrst, 'reload schema'`,
 ];

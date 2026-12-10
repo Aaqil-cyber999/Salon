@@ -2,15 +2,96 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import type { PublicShop } from "@barberbook/shared";
+import { ApiError } from "../../../lib/api";
 import { useI18n } from "../../../lib/i18n";
 import { publicApi } from "../../../lib/public-api";
 import { localDateOf } from "../../../lib/format";
 import { readManageTokens } from "../../../lib/manage-tokens";
-import { readWalkInTokens } from "../../../lib/walkin-tickets";
+import {
+  WALKIN_ACTIVE_STATUSES,
+  readWalkInTicketInfo,
+  readWalkInTokens,
+  removeWalkInTicket,
+  saveWalkInTicketInfo,
+} from "../../../lib/walkin-tickets";
+import { queuePollMs, useQueueRealtime } from "../../../lib/queue-realtime";
 import { Button, Card, Sheet, Skeleton, buttonClasses } from "../../../components/ui";
 import { ScissorsIcon, UsersIcon } from "../../../components/icons";
 
 const QUEUE_STATUSES = new Set(["pending", "confirmed", "arrived", "in_progress"]);
+
+/* A ticket confirmed within this window is trusted without another RPC. */
+const TICKET_INFO_FRESH_MS = 10 * 60_000;
+
+/** Find which barber this device's ticket or booking belongs to. */
+async function findMyBarber(
+  shop: PublicShop,
+): Promise<{ id: string | null; name: string | null } | null> {
+  const today = localDateOf(new Date(), shop.timezone);
+  const tickets = [...readWalkInTokens(shop.slug)].reverse();
+  const info = readWalkInTicketInfo(shop.slug);
+
+  /* Fresh notes from the ticket page already answer the question. */
+  for (const ticket of tickets) {
+    const entry = info[ticket];
+    if (
+      entry &&
+      entry.joinedDate === today &&
+      entry.checkedAt !== undefined &&
+      Date.now() - entry.checkedAt < TICKET_INFO_FRESH_MS &&
+      entry.status &&
+      WALKIN_ACTIVE_STATUSES.has(entry.status)
+    ) {
+      return { id: entry.staffId, name: entry.staffName };
+    }
+  }
+
+  /* Otherwise check every stored ticket at once, and forget dead ones. */
+  const results = await Promise.allSettled(
+    tickets.map((ticket) => publicApi.getWalkInStatus(ticket)),
+  );
+  for (let index = 0; index < results.length; index += 1) {
+    const result = results[index];
+    const ticket = tickets[index];
+    if (result.status === "rejected") {
+      if (result.reason instanceof ApiError && result.reason.status === 404) {
+        removeWalkInTicket(shop.slug, ticket);
+      }
+      continue;
+    }
+    const status = result.value;
+    const joinedDate = localDateOf(status.joinedAt, shop.timezone);
+    if (joinedDate < today) {
+      removeWalkInTicket(shop.slug, ticket);
+      continue;
+    }
+    saveWalkInTicketInfo(shop.slug, ticket, {
+      joinedDate,
+      staffId: status.staffId ?? null,
+      staffName: status.staffName ?? null,
+      status: status.status,
+      checkedAt: Date.now(),
+    });
+    if (WALKIN_ACTIVE_STATUSES.has(status.status)) {
+      return { id: status.staffId ?? null, name: status.staffName ?? null };
+    }
+  }
+
+  const manage = await Promise.allSettled(
+    readManageTokens(shop.slug).map((token) => publicApi.getBooking(token)),
+  );
+  for (const result of manage) {
+    if (result.status !== "fulfilled") continue;
+    const booking = result.value.booking;
+    if (
+      QUEUE_STATUSES.has(booking.status) &&
+      localDateOf(booking.startsAt, booking.shop.timezone) === today
+    ) {
+      return { id: booking.staffId ?? null, name: booking.staffName ?? null };
+    }
+  }
+  return null;
+}
 
 /** The public Live sheet polls a privacy-safe aggregate RPC. No names or
  * phone numbers ever leave the database. */
@@ -23,7 +104,7 @@ export function LiveQueue({ shop }: { shop: PublicShop }) {
     queryKey: ["public-queue", shop.slug],
     queryFn: () => publicApi.getQueue(shop.slug),
     enabled: open,
-    refetchInterval: open ? 20_000 : false,
+    refetchInterval: open ? queuePollMs : false,
     refetchOnWindowFocus: true,
     staleTime: 10_000,
   });
@@ -33,38 +114,14 @@ export function LiveQueue({ shop }: { shop: PublicShop }) {
   const mine = useQuery({
     queryKey: ["live-my-barber", shop.slug],
     enabled: open,
-    refetchInterval: open ? 20_000 : false,
+    refetchInterval: open ? queuePollMs : false,
     staleTime: 10_000,
-    queryFn: async (): Promise<{ id: string | null; name: string | null } | null> => {
-      for (const ticket of readWalkInTokens(shop.slug)) {
-        try {
-          const status = await publicApi.getWalkInStatus(ticket);
-          if (QUEUE_STATUSES.has(status.status)) {
-            return { id: status.staffId ?? null, name: status.staffName ?? null };
-          }
-        } catch {
-          /* Ticket deleted or from an old day; try the next one. */
-        }
-      }
-      const today = localDateOf(new Date(), shop.timezone);
-      for (const token of readManageTokens(shop.slug)) {
-        try {
-          const { booking } = await publicApi.getBooking(token);
-          if (
-            QUEUE_STATUSES.has(booking.status) &&
-            localDateOf(booking.startsAt, booking.shop.timezone) === today
-          ) {
-            return {
-              id: booking.staffId ?? null,
-              name: booking.staffName ?? null,
-            };
-          }
-        } catch {
-          /* Expired or rotated manage link. */
-        }
-      }
-      return null;
-    },
+    queryFn: () => findMyBarber(shop),
+  });
+
+  useQueueRealtime(shop.id, open, () => {
+    void queue.refetch();
+    void mine.refetch();
   });
 
   const data = queue.data;
@@ -104,9 +161,12 @@ export function LiveQueue({ shop }: { shop: PublicShop }) {
         open={open}
         onClose={() => setOpen(false)}
         title={t("Live queue")}
-        description={t("{shop} · updates every 20 seconds", {
-          shop: shop.name,
-        })}
+        description={t(
+          queuePollMs === 60_000
+            ? "{shop} · refreshes automatically"
+            : "{shop} · updates every 20 seconds",
+          { shop: shop.name },
+        )}
         variant="dialog"
         size="sm"
       >
