@@ -1,4 +1,4 @@
-# BookBarber
+# bookbarber.lk
 
 Multi-tenant online booking for Sri Lankan barbershops. One deployment serves every shop: each barbershop gets a public booking page, owners get a phone-first dashboard, barbers get a scoped view of their own chair, and platform admins can manage every tenant.
 

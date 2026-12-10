@@ -52,7 +52,7 @@ export function AuthShell({
           </h1>
           <p className="mt-4 max-w-md text-[15px] leading-relaxed text-ink-500">
             {t(
-              "BookBarber gives Sri Lankan barbershops a booking page customers actually use, and a dashboard that keeps the day moving.",
+              "bookbarber.lk gives Sri Lankan barbershops a booking page customers actually use, and a dashboard that keeps the day moving.",
             )}
           </p>
           <ul className="mt-7 space-y-3">

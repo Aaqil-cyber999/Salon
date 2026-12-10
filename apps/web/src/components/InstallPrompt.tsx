@@ -70,7 +70,7 @@ export function InstallPrompt() {
           className="mt-0.5 h-10 w-10 shrink-0 rounded-xl"
         />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">{t("Install BookBarber")}</p>
+          <p className="text-sm font-semibold">{t("Install bookbarber.lk")}</p>
           {installEvent ? (
             <>
               <p className="mt-0.5 text-xs leading-relaxed text-paper/70">

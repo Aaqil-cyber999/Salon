@@ -176,7 +176,7 @@ export default function MorePage() {
       </div>
 
       <p className="pb-2 text-center text-[11px] text-ink-400">
-        BookBarber · built for Sri Lankan barbershops
+        bookbarber.lk · built for Sri Lankan barbershops
       </p>
     </div>
   );

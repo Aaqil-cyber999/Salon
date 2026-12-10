@@ -49,7 +49,7 @@ export default function ShopPage() {
             to="/"
             className="font-semibold text-ink-900 underline underline-offset-4"
           >
-            {t("Go to the BookBarber home page")}
+            {t("Go to the bookbarber.lk home page")}
           </Link>
         </p>
       </div>

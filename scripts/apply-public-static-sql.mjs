@@ -619,7 +619,6 @@ const statements = [
      v_position int := 0;
      v_ahead_minutes numeric := 0;
      v_remaining numeric := 0;
-     v_staff int := 0;
      v_wait int := 0;
    BEGIN
      SELECT * INTO v_booking FROM public.bookings
@@ -636,12 +635,15 @@ const statements = [
 
      IF v_booking.status = 'arrived' THEN
        /* Everyone checked in and waiting is ahead in line: earlier walk-in
-        * tickets, plus appointment customers whose slot is already due. */
+        * tickets, plus appointment customers whose slot is already due.
+        * Only this ticket's barber counts, so the position tracks that
+        * barber's own line. */
        SELECT count(*),
               COALESCE(sum(b.duration_minutes + COALESCE(v_settings.buffer_minutes, 0)), 0)
          INTO v_position, v_ahead_minutes
        FROM public.bookings b
        WHERE b.shop_id = v_booking.shop_id
+         AND b.staff_id = v_booking.staff_id
          AND (b.starts_at AT TIME ZONE v_shop.timezone)::date = v_day
          AND b.id <> v_booking.id
          AND b.status IN ('arrived', 'confirmed')
@@ -653,19 +655,16 @@ const statements = [
        v_position := v_position + 1;
      END IF;
 
-     SELECT count(*) INTO v_staff FROM public.staff
-       WHERE shop_id = v_booking.shop_id AND is_active;
      SELECT COALESCE(sum(GREATEST(0, EXTRACT(EPOCH FROM (b.ends_at - now())) / 60)), 0)
        INTO v_remaining
      FROM public.bookings b
      WHERE b.shop_id = v_booking.shop_id
+       AND b.staff_id = v_booking.staff_id
        AND (b.starts_at AT TIME ZONE v_shop.timezone)::date = v_day
        AND b.status = 'in_progress';
 
      IF v_booking.status = 'arrived' THEN
-       v_wait := CEIL(
-         (v_remaining + v_ahead_minutes) / GREATEST(v_staff, 1)
-       )::int;
+       v_wait := CEIL(v_remaining + v_ahead_minutes)::int;
      END IF;
 
      RETURN jsonb_build_object(

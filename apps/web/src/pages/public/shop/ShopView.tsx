@@ -94,7 +94,7 @@ export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
         <footer className="mt-10 pb-4 text-center text-xs text-ink-400">
           Powered by{" "}
           <Link to="/" className="font-semibold text-ink-600">
-            BookBarber
+            bookbarber.lk
           </Link>{" "}
           · {t("Made for Sri Lankan barbershops")}
         </footer>

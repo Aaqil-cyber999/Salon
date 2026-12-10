@@ -33,6 +33,7 @@ export default function WalkInPage() {
   const [showJoin, setShowJoin] = useState(() => readWalkInTokens(slug).length === 0);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [staffId, setStaffId] = useState<string | null>(null);
 
   useEffect(() => {
     const stored = readWalkInTokens(slug);
@@ -66,6 +67,7 @@ export default function WalkInPage() {
         {
           customerName: name,
           customerPhone: phone,
+          staffId,
         },
         crypto.randomUUID(),
       ),
@@ -78,6 +80,7 @@ export default function WalkInPage() {
       setShowJoin(false);
       setName("");
       setPhone("");
+      setStaffId(null);
     },
   });
 
@@ -118,7 +121,7 @@ export default function WalkInPage() {
         <ErrorState message={message} onRetry={() => void shopQuery.refetch()} />
         <p className="mt-6 text-center text-sm text-ink-500">
           <Link to="/" className="font-semibold text-ink-900 underline underline-offset-4">
-            {t("Go to the BookBarber home page")}
+            {t("Go to the bookbarber.lk home page")}
           </Link>
         </p>
       </div>
@@ -269,6 +272,57 @@ export default function WalkInPage() {
                     required
                   />
                 </Field>
+
+                {shop.staff.length > 0 ? (
+                  <div>
+                    <p className="text-sm font-medium text-ink-900">
+                      {t("Choose a barber")}{" "}
+                      <span className="font-normal text-ink-400">
+                        {t("(optional)")}
+                      </span>
+                    </p>
+                    <p className="mt-0.5 text-xs text-ink-500">
+                      {t(
+                        "Your place in the queue follows the barber you pick.",
+                      )}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setStaffId(null)}
+                        className={
+                          staffId === null
+                            ? "inline-flex items-center gap-1.5 rounded-xl border border-brand-400 bg-brand-50/60 px-3 py-2 text-sm font-medium text-ink-900"
+                            : "inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-paper px-3 py-2 text-sm font-medium text-ink-700 transition hover:border-ink-300 active:scale-[0.97] motion-reduce:active:scale-100"
+                        }
+                      >
+                        <ScissorsIcon size={14} /> {t("Any barber")}
+                      </button>
+                      {shop.staff.map((barber) => {
+                        const selected = staffId === barber.id;
+                        return (
+                          <button
+                            key={barber.id}
+                            type="button"
+                            onClick={() => setStaffId(barber.id)}
+                            className={
+                              selected
+                                ? "inline-flex items-center gap-1.5 rounded-xl border border-brand-400 bg-brand-50/60 px-3 py-2 text-sm font-medium text-ink-900"
+                                : "inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-paper px-3 py-2 text-sm font-medium text-ink-700 transition hover:border-ink-300 active:scale-[0.97] motion-reduce:active:scale-100"
+                            }
+                          >
+                            {barber.displayName}
+                            {selected ? (
+                              <span className="flex h-4 w-4 items-center justify-center rounded-full accent-bg">
+                                <CheckIcon size={11} />
+                              </span>
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
 
                 {join.isError ? (
                   <p className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2 text-sm text-danger-700">

@@ -158,6 +158,9 @@ const si: Dict = {
   "2. Choose a barber": "2. කොණ්ඩා කපන්නෙක් තෝරන්න",
   "(optional)": "(විකල්ප)",
   "Any barber": "ඕනෑම කොණ්ඩා කපන්නෙක්",
+  "Choose a barber": "කොණ්ඩා කපන්නෙක් තෝරන්න",
+  "Your place in the queue follows the barber you pick.":
+    "ඔබ තෝරන කොණ්ඩා කපන්නා අනුව ඔබේ පෝලිම් ස්ථානය තීරණය වේ.",
   "Choose a time": "වේලාවක් තෝරන්න",
   "Pick a day": "දවසක් තෝරන්න",
   "Next 14 days · {service}": "ඉදිරි දින 14 · {service}",
@@ -192,7 +195,7 @@ const si: Dict = {
   "{count} services": "සේවා {count}",
   "Book appointment": "වෙන් කිරීම කරන්න",
   "We could not load this shop.": "මෙම සාප්පුව පූරණය කළ නොහැකි විය.",
-  "Go to the BookBarber home page": "BookBarber මුල් පිටුවට යන්න",
+  "Go to the bookbarber.lk home page": "bookbarber.lk මුල් පිටුවට යන්න",
   "Booking reference": "වෙන් කිරීමේ යොමු අංකය",
   "We could not load this booking.": "මෙම වෙන් කිරීම පූරණය කළ නොහැකි විය.",
   "Booking links expire 30 days after the appointment. If you need help,":
@@ -318,8 +321,8 @@ const si: Dict = {
   "Built for barbershops": "බාබර් සාප්පු සඳහා නිර්මිතයි",
   "Your chairs, booked.": "ඔබේ පුටු, වෙන් කර ඇත.",
   "Your day, calm.": "ඔබේ දවස, සන්සුන්.",
-  "BookBarber gives Sri Lankan barbershops a booking page customers actually use, and a dashboard that keeps the day moving.":
-    "BookBarber ශ්‍රී ලංකා බාබර් සාප්පුවලට පාරිභෝගිකයන් සැබවින්ම භාවිත කරන වෙන් කිරීම් පිටුවක් සහ දවස ගමන් කරවන උපකරණ පුවරුවක් ලබා දෙයි.",
+  "bookbarber.lk gives Sri Lankan barbershops a booking page customers actually use, and a dashboard that keeps the day moving.":
+    "bookbarber.lk ශ්‍රී ලංකා බාබර් සාප්පුවලට පාරිභෝගිකයන් සැබවින්ම භාවිත කරන වෙන් කිරීම් පිටුවක් සහ දවස ගමන් කරවන උපකරණ පුවරුවක් ලබා දෙයි.",
   "Live availability that never double-books a barber":
     "කොණ්ඩා කපන්නෙකු දෙවරක් වෙන් නොකරන සජීවී ලබා ගැනීමේ හැකියාව",
   "Walk-ins, approvals and today's queue in one screen":
@@ -330,7 +333,7 @@ const si: Dict = {
     "ශ්‍රී ලංකා දුරකථන අංක සහ LKR මිල සඳහා නිර්මිතයි",
   "Manage today's queue, your services and your booking link.":
     "අද පෝලිම, ඔබේ සේවා සහ වෙන් කිරීම් සබැඳිය කළමනාකරණය කරන්න.",
-  "New to BookBarber?": "BookBarber අලුත්ද?",
+  "New to bookbarber.lk?": "bookbarber.lk අලුත්ද?",
   "Create an account": "ගිණුමක් සාදන්න",
   Email: "ඊමේල්",
   Password: "මුරපදය",
@@ -392,7 +395,7 @@ const si: Dict = {
   "Cancel with a reason": "හේතුවක් සමඟ අවලංගු කරන්න",
   "Reason (optional). The customer may see this.":
     "හේතුව (විකල්ප). පාරිභෝගිකයාට මෙය පෙනිය හැක.",
-  "Install BookBarber": "BookBarber ස්ථාපනය කරන්න",
+  "Install bookbarber.lk": "bookbarber.lk ස්ථාපනය කරන්න",
   "One tap from your home screen. Book faster next time.":
     "මුල් තිරයෙන් එක් ස්පර්ශයක්. ඊළඟ වතාවේ වේගයෙන් වෙන් කරන්න.",
   Install: "ස්ථාපනය කරන්න",
@@ -421,8 +424,8 @@ const si: Dict = {
   "Create your shop": "ඔබේ සාප්පුව සාදන්න",
   "Start with the name and public link. You can change them later.":
     "නම සහ පොදු සබැඳිය සමඟ ආරම්භ කරන්න. පසුව ඒවා වෙනස් කළ හැක.",
-  "Self-service shop creation is currently closed. Ask the BookBarber team to set up your shop, then refresh this page.":
-    "ස්වයං සේවා සාප්පු නිර්මාණය දැනට වසා ඇත. ඔබේ සාප්පුව සැකසීමට BookBarber කණ්ඩායමෙන් ඉල්ලා මෙම පිටුව යාවත්කාලීන කරන්න.",
+  "Self-service shop creation is currently closed. Ask the bookbarber.lk team to set up your shop, then refresh this page.":
+    "ස්වයං සේවා සාප්පු නිර්මාණය දැනට වසා ඇත. ඔබේ සාප්පුව සැකසීමට bookbarber.lk කණ්ඩායමෙන් ඉල්ලා මෙම පිටුව යාවත්කාලීන කරන්න.",
   "Enter your shop name.": "ඔබේ සාප්පුවේ නම ඇතුළත් කරන්න.",
   "Use a link of 3–40 lowercase letters, numbers or hyphens.":
     "කුඩා අකුරු, අංක හෝ ඉරි යොදා 3–40ක සබැඳියක් භාවිත කරන්න.",
@@ -575,6 +578,9 @@ const ta: Dict = {
   "2. Choose a barber": "2. முடிதிருத்துபவரைத் தேர்ந்தெடுங்கள்",
   "(optional)": "(விருப்பமானது)",
   "Any barber": "எந்த முடிதிருத்துபவரும்",
+  "Choose a barber": "முடிதிருத்துபவரைத் தேர்ந்தெடுங்கள்",
+  "Your place in the queue follows the barber you pick.":
+    "நீங்கள் தேர்ந்தெடுக்கும் முடிதிருத்துபவருக்கு ஏற்ப உங்கள் வரிசை இடம் மாறும்.",
   "Choose a time": "நேரத்தைத் தேர்ந்தெடுங்கள்",
   "Pick a day": "நாளைத் தேர்ந்தெடுங்கள்",
   "Next 14 days · {service}": "அடுத்த 14 நாட்கள் · {service}",
@@ -610,8 +616,8 @@ const ta: Dict = {
   "{count} services": "{count} சேவைகள்",
   "Book appointment": "முன்பதிவு செய்",
   "We could not load this shop.": "இந்தக் கடையை ஏற்ற முடியவில்லை.",
-  "Go to the BookBarber home page":
-    "BookBarber முகப்புப் பக்கத்திற்குச் செல்லவும்",
+  "Go to the bookbarber.lk home page":
+    "bookbarber.lk முகப்புப் பக்கத்திற்குச் செல்லவும்",
   "Booking reference": "முன்பதிவு குறிப்பு எண்",
   "We could not load this booking.": "இந்த முன்பதிவை ஏற்ற முடியவில்லை.",
   "Booking links expire 30 days after the appointment. If you need help,":
@@ -738,8 +744,8 @@ const ta: Dict = {
   "Built for barbershops": "முடிதிருத்தும் கடைகளுக்காக உருவாக்கப்பட்டது",
   "Your chairs, booked.": "உங்கள் நாற்காலிகள், முன்பதிவு செய்யப்பட்டன.",
   "Your day, calm.": "உங்கள் நாள், அமைதி.",
-  "BookBarber gives Sri Lankan barbershops a booking page customers actually use, and a dashboard that keeps the day moving.":
-    "BookBarber இலங்கை முடிதிருத்தும் கடைகளுக்கு வாடிக்கையாளர்கள் உண்மையில் பயன்படுத்தும் முன்பதிவுப் பக்கத்தையும், நாளை சீராக நடத்தும் டாஷ்போர்டையும் வழங்குகிறது.",
+  "bookbarber.lk gives Sri Lankan barbershops a booking page customers actually use, and a dashboard that keeps the day moving.":
+    "bookbarber.lk இலங்கை முடிதிருத்தும் கடைகளுக்கு வாடிக்கையாளர்கள் உண்மையில் பயன்படுத்தும் முன்பதிவுப் பக்கத்தையும், நாளை சீராக நடத்தும் டாஷ்போர்டையும் வழங்குகிறது.",
   "Live availability that never double-books a barber":
     "ஒரு முடிதிருத்துபவரை இரட்டை முன்பதிவு செய்யாத நேரலை இருப்பு",
   "Walk-ins, approvals and today's queue in one screen":
@@ -750,7 +756,7 @@ const ta: Dict = {
     "இலங்கை தொலைபேசி எண்கள் மற்றும் LKR விலைக்காக உருவாக்கப்பட்டது",
   "Manage today's queue, your services and your booking link.":
     "இன்றைய வரிசை, உங்கள் சேவைகள் மற்றும் முன்பதிவு இணைப்பை நிர்வகிக்கவும்.",
-  "New to BookBarber?": "BookBarber புதியதா?",
+  "New to bookbarber.lk?": "bookbarber.lk புதியதா?",
   "Create an account": "கணக்கை உருவாக்கு",
   Email: "மின்னஞ்சல்",
   Password: "கடவுச்சொல்",
@@ -813,7 +819,7 @@ const ta: Dict = {
   "Cancel with a reason": "காரணத்துடன் ரத்து செய்",
   "Reason (optional). The customer may see this.":
     "காரணம் (விருப்பம்). வாடிக்கையாளர் இதைப் பார்க்கலாம்.",
-  "Install BookBarber": "BookBarber ஐ நிறுவு",
+  "Install bookbarber.lk": "bookbarber.lk ஐ நிறுவு",
   "One tap from your home screen. Book faster next time.":
     "உங்கள் முகப்புத் திரையிலிருந்து ஒரு தட்டல். அடுத்த முறை வேகமாக முன்பதிவு செய்யுங்கள்.",
   Install: "நிறுவு",
@@ -842,8 +848,8 @@ const ta: Dict = {
   "Create your shop": "உங்கள் கடையை உருவாக்குங்கள்",
   "Start with the name and public link. You can change them later.":
     "பெயரும் பொது இணைப்பும் கொண்டு தொடங்குங்கள். பிறகு அவற்றை மாற்றலாம்.",
-  "Self-service shop creation is currently closed. Ask the BookBarber team to set up your shop, then refresh this page.":
-    "சுயசேவை கடை உருவாக்கம் இப்போது மூடப்பட்டுள்ளது. உங்கள் கடையை அமைக்க BookBarber குழுவைக் கேட்டு இந்தப் பக்கத்தைப் புதுப்பிக்கவும்.",
+  "Self-service shop creation is currently closed. Ask the bookbarber.lk team to set up your shop, then refresh this page.":
+    "சுயசேவை கடை உருவாக்கம் இப்போது மூடப்பட்டுள்ளது. உங்கள் கடையை அமைக்க bookbarber.lk குழுவைக் கேட்டு இந்தப் பக்கத்தைப் புதுப்பிக்கவும்.",
   "Enter your shop name.": "உங்கள் கடையின் பெயரை உள்ளிடுங்கள்.",
   "Use a link of 3–40 lowercase letters, numbers or hyphens.":
     "சிற்றெழுத்துகள், எண்கள் அல்லது இணைப்புக்கோடுகளால் 3–40 எழுத்து இணைப்பைப் பயன்படுத்துங்கள்.",

@@ -143,7 +143,7 @@ export default function OnboardingPage() {
             <div className="mt-5 space-y-3">
               <ErrorState
                 message={t(
-                  "Self-service shop creation is currently closed. Ask the BookBarber team to set up your shop, then refresh this page.",
+                  "Self-service shop creation is currently closed. Ask the bookbarber.lk team to set up your shop, then refresh this page.",
                 )}
               />
               <Button variant="secondary" onClick={() => void me.refetch()}>

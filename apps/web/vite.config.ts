@@ -40,8 +40,8 @@ export default defineConfig({
       manifest: {
         // The name is shown under the launcher icon and on the splash screen:
         // keep it to the brand alone instead of a tagline.
-        name: "BookBarber",
-        short_name: "BookBarber",
+        name: "bookbarber.lk",
+        short_name: "bookbarber.lk",
         description: "Simple online booking for Sri Lankan barbershops.",
         theme_color: "#171614",
         background_color: "#F7F3EC",

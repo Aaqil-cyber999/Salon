@@ -2,7 +2,7 @@
   "name": "barberbook",
   "private": true,
   "version": "0.1.0",
-  "description": "BookBarber — multi-tenant barbershop booking SaaS for Sri Lanka",
+  "description": "bookbarber.lk — multi-tenant barbershop booking SaaS for Sri Lanka",
   "type": "module",
   "workspaces": [
     "packages/*",

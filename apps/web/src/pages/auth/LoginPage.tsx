@@ -58,7 +58,7 @@ export default function LoginPage() {
       )}
       footer={
         <span className="block text-ink-500">
-          {t("New to BookBarber?")}{" "}
+          {t("New to bookbarber.lk?")}{" "}
           <Link
             to="/signup"
             className="font-semibold text-brand-700 underline underline-offset-4"
