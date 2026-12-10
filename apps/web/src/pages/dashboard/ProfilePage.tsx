@@ -23,7 +23,6 @@ type Draft = {
   city: string;
   phone: string;
   whatsappNumber: string;
-  accentColor: string;
   logoUrl: string;
   timezone: string;
 };
@@ -35,7 +34,6 @@ const empty: Draft = {
   city: "",
   phone: "",
   whatsappNumber: "",
-  accentColor: "#147A5F",
   logoUrl: "",
   timezone: "Asia/Colombo",
 };
@@ -59,7 +57,6 @@ export default function ProfilePage() {
       city: shop.city ?? "",
       phone: shop.phone ?? "",
       whatsappNumber: shop.whatsappNumber ?? "",
-      accentColor: shop.accentColor ?? "#147A5F",
       logoUrl: shop.logoUrl ?? "",
       timezone: shop.timezone,
     });
@@ -68,9 +65,6 @@ export default function ProfilePage() {
   const save = useMutation({
     mutationFn: () => {
       if (draft.name.trim().length < 2) throw new Error("Enter the shop name.");
-      if (!/^#[0-9a-fA-F]{6}$/.test(draft.accentColor)) {
-        throw new Error("Pick a valid brand colour.");
-      }
       return api.patch(
         `/shops/${shopId}`,
         {
@@ -80,7 +74,6 @@ export default function ProfilePage() {
           city: draft.city.trim() || null,
           phone: draft.phone.trim() || null,
           whatsappNumber: draft.whatsappNumber.trim() || null,
-          accentColor: draft.accentColor,
           logoUrl: draft.logoUrl.trim() || null,
           timezone: draft.timezone.trim() || "Asia/Colombo",
         },
@@ -200,31 +193,6 @@ export default function ProfilePage() {
       <Card className="p-5">
         <h2 className="text-sm font-semibold text-ink-900">Branding</h2>
         <div className="mt-3 grid gap-4">
-          <Field label="Accent colour" hint="Buttons and highlights">
-            <div className="flex items-center gap-2">
-              <input
-                type="color"
-                value={draft.accentColor}
-                onChange={(event) =>
-                  setDraft({ ...draft, accentColor: event.target.value })
-                }
-                className="h-11 w-14 cursor-pointer rounded-xl border border-ink-200 bg-paper p-1"
-                aria-label="Accent colour picker"
-              />
-              <Input
-                value={draft.accentColor}
-                onChange={(event) =>
-                  setDraft({ ...draft, accentColor: event.target.value })
-                }
-                className="max-w-[140px] font-mono uppercase"
-              />
-              <span
-                className="h-11 flex-1 rounded-xl"
-                style={{ backgroundColor: draft.accentColor }}
-                aria-hidden="true"
-              />
-            </div>
-          </Field>
           <Field label="Logo URL" hint="Square image works best">
             <Input
               type="url"

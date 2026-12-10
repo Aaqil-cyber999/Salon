@@ -1,9 +1,13 @@
-export function accentVars(color: string | null | undefined): Record<string, string> {
-  const accent = /^#[0-9a-fA-F]{6}$/.test(color ?? "") ? (color as string) : "#147A5F";
+const BRAND_ACCENT = "#147a5f";
+
+/** One shared brand colour across the whole product: shop pages, booking,
+ * walk-in tickets and the dashboard all use the same green. Stored per-shop
+ * accent values are deliberately ignored. */
+export function accentVars(_color?: string | null): Record<string, string> {
   return {
-    "--accent": accent,
-    "--accent-soft": `${accent}1A`,
-    "--accent-contrast": contrastText(accent),
+    "--accent": BRAND_ACCENT,
+    "--accent-soft": `${BRAND_ACCENT}1A`,
+    "--accent-contrast": contrastText(BRAND_ACCENT),
   };
 }
 
