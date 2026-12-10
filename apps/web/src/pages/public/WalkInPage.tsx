@@ -19,6 +19,7 @@ import {
   buttonClasses,
 } from "../../components/ui";
 import { readWalkInTokens, writeWalkInTokens } from "../../lib/walkin-tickets";
+import { BarberAvatar } from "./shop/BarberAvatar";
 import {
   CheckIcon,
   PlusIcon,
@@ -273,9 +274,9 @@ export default function WalkInPage() {
                   />
                 </Field>
 
-                {shop.staff.length > 0 ? (
+                {shop.staff.length > 1 ? (
                   <div>
-                    <p className="text-sm font-medium text-ink-900">
+                    <p className="text-sm font-semibold text-ink-900">
                       {t("Choose a barber")}{" "}
                       <span className="font-normal text-ink-400">
                         {t("(optional)")}
@@ -286,19 +287,24 @@ export default function WalkInPage() {
                         "Your place in the queue follows the barber you pick.",
                       )}
                     </p>
-                    <div className="mt-2 flex flex-wrap gap-2">
+                    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                       <button
                         type="button"
                         onClick={() => setStaffId(null)}
                         className={
                           staffId === null
-                            ? "inline-flex items-center gap-1.5 rounded-xl border border-brand-400 bg-brand-50/60 px-3 py-2 text-sm font-medium text-ink-900"
-                            : "inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-paper px-3 py-2 text-sm font-medium text-ink-700 transition hover:border-ink-300 active:scale-[0.97] motion-reduce:active:scale-100"
+                            ? "flex flex-col items-center gap-2 rounded-xl border border-brand-400 bg-brand-50/50 px-2 py-3 active:scale-[0.97] motion-reduce:active:scale-100"
+                            : "flex flex-col items-center gap-2 rounded-xl border border-ink-200 bg-paper px-2 py-3 transition hover:border-ink-300 active:scale-[0.97] motion-reduce:active:scale-100"
                         }
                       >
-                        <ScissorsIcon size={14} /> {t("Any barber")}
+                        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-ink-100 text-ink-500">
+                          <ScissorsIcon size={22} />
+                        </span>
+                        <span className="text-sm font-medium">
+                          {t("Any barber")}
+                        </span>
                       </button>
-                      {shop.staff.map((barber) => {
+                      {shop.staff.map((barber, index) => {
                         const selected = staffId === barber.id;
                         return (
                           <button
@@ -307,16 +313,25 @@ export default function WalkInPage() {
                             onClick={() => setStaffId(barber.id)}
                             className={
                               selected
-                                ? "inline-flex items-center gap-1.5 rounded-xl border border-brand-400 bg-brand-50/60 px-3 py-2 text-sm font-medium text-ink-900"
-                                : "inline-flex items-center gap-1.5 rounded-xl border border-ink-200 bg-paper px-3 py-2 text-sm font-medium text-ink-700 transition hover:border-ink-300 active:scale-[0.97] motion-reduce:active:scale-100"
+                                ? "flex flex-col items-center gap-2 rounded-xl border border-brand-400 bg-brand-50/50 px-2 py-3 active:scale-[0.97] motion-reduce:active:scale-100"
+                                : "flex flex-col items-center gap-2 rounded-xl border border-ink-200 bg-paper px-2 py-3 transition hover:border-ink-300 active:scale-[0.97] motion-reduce:active:scale-100"
                             }
                           >
-                            {barber.displayName}
-                            {selected ? (
-                              <span className="flex h-4 w-4 items-center justify-center rounded-full accent-bg">
-                                <CheckIcon size={11} />
-                              </span>
-                            ) : null}
+                            <span className="relative">
+                              <BarberAvatar
+                                barber={barber}
+                                index={index}
+                                size={56}
+                              />
+                              {selected ? (
+                                <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full accent-bg ring-2 ring-paper">
+                                  <CheckIcon size={12} />
+                                </span>
+                              ) : null}
+                            </span>
+                            <span className="w-full truncate text-center text-sm font-medium">
+                              {barber.displayName}
+                            </span>
                           </button>
                         );
                       })}
