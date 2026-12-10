@@ -63,6 +63,23 @@ export default function AddBookingPage() {
     (service) => service.isActive,
   );
   const activeStaff = (staff.data?.staff ?? []).filter((barber) => barber.isActive);
+  const ownStaff = activeStaff.find((barber) => barber.id === ownStaffId);
+
+  /* A barber can only take services explicitly linked to them. Keeping the
+   * default service/staff pair valid means "Add booking" never posts a combo
+   * the server is guaranteed to reject. */
+  const offeredServices =
+    isStaff && ownStaff
+      ? activeServices.filter((service) =>
+          ownStaff.serviceIds.includes(service.id),
+        )
+      : activeServices;
+  const selectedService = offeredServices.find(
+    (service) => service.id === serviceId,
+  );
+  const selectableStaff = activeStaff.filter(
+    (barber) => selectedService && barber.serviceIds.includes(selectedService.id),
+  );
 
   useEffect(() => {
     if (isStaff && ownStaffId) setStaffId(ownStaffId);
@@ -73,25 +90,30 @@ export default function AddBookingPage() {
   }, [walkInsAllowed, startNow]);
 
   useEffect(() => {
-    if (!serviceId && activeServices[0]) setServiceId(activeServices[0].id);
-  }, [activeServices, serviceId]);
+    if (
+      serviceId &&
+      offeredServices.some((service) => service.id === serviceId)
+    ) {
+      return;
+    }
+    setServiceId(offeredServices[0]?.id ?? "");
+  }, [offeredServices, serviceId]);
 
   useEffect(() => {
-    if (!staffId && !isStaff && activeStaff[0]) setStaffId(activeStaff[0].id);
-  }, [activeStaff, staffId, isStaff]);
-
-  const selectedService = activeServices.find((service) => service.id === serviceId);
-  const selectableStaff = activeStaff.filter(
-    (barber) =>
-      !selectedService ||
-      barber.serviceIds.length === 0 ||
-      barber.serviceIds.includes(selectedService.id),
-  );
+    if (isStaff) return;
+    if (staffId && selectableStaff.some((barber) => barber.id === staffId)) {
+      return;
+    }
+    setStaffId(selectableStaff[0]?.id ?? "");
+  }, [isStaff, selectableStaff, staffId]);
 
   const create = useMutation({
     mutationFn: () => {
       if (!serviceId) throw new Error("Choose a service.");
       if (!staffId) throw new Error("Choose a barber.");
+      if (!selectableStaff.some((barber) => barber.id === staffId)) {
+        throw new Error("Choose a barber who offers this service.");
+      }
       if (!customerName.trim()) throw new Error("Enter the customer's name.");
       if (customerPhone.trim() && !normalizeSriLankanPhone(customerPhone)) {
         throw new Error("Enter a valid Sri Lankan phone number, or leave it blank.");
@@ -125,7 +147,14 @@ export default function AddBookingPage() {
       void queryClient.invalidateQueries({ queryKey: shopKeys.today(shopId) });
       void queryClient.invalidateQueries({ queryKey: ["shop", shopId, "bookings"] });
       void queryClient.invalidateQueries({ queryKey: ["shop", shopId, "stats"] });
-      navigate("/dashboard/today");
+      if (startNow) {
+        navigate("/dashboard/today");
+      } else {
+        /* Future bookings are not on Today, so open the bookings list with a
+         * range that includes the date the user just picked. */
+        const date = localDateOf(result.booking.startsAt, timeZone);
+        navigate(`/dashboard/bookings?date=${encodeURIComponent(date)}`);
+      }
     },
     onError: (mutationError) => {
       setError(
@@ -166,7 +195,7 @@ export default function AddBookingPage() {
                 value={serviceId}
                 onChange={(event) => setServiceId(event.target.value)}
               >
-                {activeServices.map((service) => (
+                {offeredServices.map((service) => (
                   <option key={service.id} value={service.id}>
                     {service.name} · {service.durationMinutes} min
                   </option>
@@ -188,6 +217,13 @@ export default function AddBookingPage() {
               </Select>
             </Field>
           </div>
+
+          {selectedService && selectableStaff.length === 0 ? (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
+              No active barber is linked to {selectedService.name} yet. Link one
+              under Staff, or pick another service.
+            </p>
+          ) : null}
 
           <div className="rounded-xl border border-ink-100 bg-ink-50/40 p-3.5">
             <Toggle

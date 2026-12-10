@@ -1,5 +1,10 @@
 import { useMemo, useState } from "react";
-import type { BookingStatus, BookingView } from "@barberbook/shared";
+import { useSearchParams } from "react-router-dom";
+import {
+  localDayDiff,
+  type BookingStatus,
+  type BookingView,
+} from "@barberbook/shared";
 import { useActiveShopId } from "../../lib/shop";
 import { useBookings, useShopHome, useStaff } from "../../lib/dashboard";
 import { useBookingStatus } from "../../lib/booking-actions";
@@ -36,6 +41,7 @@ const statusOptions: Array<{ value: "" | BookingStatus; label: string }> = [
 
 export default function UpcomingPage() {
   const shopId = useActiveShopId();
+  const [searchParams, setSearchParams] = useSearchParams();
   const home = useShopHome(shopId);
   const staff = useStaff(shopId);
   const statusMutation = useBookingStatus(shopId);
@@ -47,8 +53,35 @@ export default function UpcomingPage() {
 
   const timeZone = home.data?.shop.timezone ?? "Asia/Colombo";
   const isOwner = home.data?.membership.role === "owner";
-  const from = localDateOf(new Date(), timeZone);
-  const to = localDateOf(addDays(new Date(), Number(days)), timeZone);
+  const today = localDateOf(new Date(), timeZone);
+
+  /* Adding an appointment sends the user here with ?date=YYYY-MM-DD. Widen
+   * the range (never narrow it) so the booking they just created is visible
+   * even when it is further ahead than the default 14 days. */
+  const focusDate = searchParams.get("date");
+  const focusDays =
+    focusDate && /^\d{4}-\d{2}-\d{2}$/.test(focusDate) && focusDate >= today
+      ? localDayDiff(today, focusDate) + 1
+      : 0;
+  const effectiveDays = Math.max(Number(days), focusDays);
+  const dayOptions = [...rangeOptions];
+  if (!dayOptions.some((option) => option.value === String(effectiveDays))) {
+    dayOptions.push({
+      value: String(effectiveDays),
+      label: `Next ${effectiveDays} days`,
+    });
+  }
+  dayOptions.sort((a, b) => Number(a.value) - Number(b.value));
+
+  const from = today;
+  const to = localDateOf(addDays(new Date(), effectiveDays), timeZone);
+
+  const clearFocusDate = () => {
+    if (!focusDate) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete("date");
+    setSearchParams(next, { replace: true });
+  };
 
   const query = useBookings(shopId, {
     from,
@@ -83,8 +116,15 @@ export default function UpcomingPage() {
       />
 
       <div className="grid gap-2 sm:grid-cols-3">
-        <Select value={days} onChange={(event) => setDays(event.target.value)} aria-label="Date range">
-          {rangeOptions.map((option) => (
+        <Select
+          value={String(effectiveDays)}
+          onChange={(event) => {
+            setDays(event.target.value);
+            clearFocusDate();
+          }}
+          aria-label="Date range"
+        >
+          {dayOptions.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
