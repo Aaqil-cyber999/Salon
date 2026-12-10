@@ -18,3 +18,4 @@ npm-debug.log*
 .idea/
 playwright-report/
 test-results/
+supabase/.temp/
