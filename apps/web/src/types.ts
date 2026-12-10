@@ -55,6 +55,7 @@ export type PublicWalkInStatus = {
   position: number;
   estimatedWaitMinutes: number;
   serviceName: string;
+  staffId: string | null;
   staffName: string | null;
   joinedAt: string;
   shop: {

@@ -674,6 +674,7 @@ const statements = [
        'position', GREATEST(v_position, 0),
        'estimatedWaitMinutes', GREATEST(v_wait, 0),
        'serviceName', v_booking.service_name,
+       'staffId', v_booking.staff_id,
        'staffName', v_staff_name,
        'joinedAt', to_char(v_booking.starts_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
        'shop', jsonb_build_object(

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../lib/api";
 import { accentVars } from "../../lib/theme";
 import { publicApi } from "../../lib/public-api";
+import { saveManageToken } from "../../lib/manage-tokens";
 import {
   formatDuration,
   formatLongDate,
@@ -56,6 +57,12 @@ export default function BookingPage() {
   const booking = bookingQuery.data?.booking;
   const timeZone = booking?.shop.timezone ?? "Asia/Colombo";
   const fresh = Boolean((location.state as { fresh?: boolean } | null)?.fresh);
+
+  /* A booking opened from its manage link counts as "mine" on this device,
+   * so the live queue can focus on that barber. */
+  useEffect(() => {
+    if (booking && token) saveManageToken(booking.shop.slug, token);
+  }, [booking, token]);
 
   /* In-app reminder for the last day before a confirmed appointment. It is
    * computed on load; the calendar file carries the recurring reminder. */

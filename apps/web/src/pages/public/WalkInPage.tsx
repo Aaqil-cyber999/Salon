@@ -18,6 +18,7 @@ import {
   Skeleton,
   buttonClasses,
 } from "../../components/ui";
+import { readWalkInTokens, writeWalkInTokens } from "../../lib/walkin-tickets";
 import {
   CheckIcon,
   PlusIcon,
@@ -25,48 +26,16 @@ import {
   UsersIcon,
 } from "../../components/icons";
 
-const storageKey = (slug: string) => `bb-walkin:${slug}`;
-
-/* Older builds stored one token; newer ones keep a JSON array so a family
- * can collect several tickets without losing the earlier ones. */
-function readTokens(slug: string): string[] {
-  try {
-    const raw = window.localStorage.getItem(storageKey(slug));
-    if (!raw) return [];
-    if (raw.startsWith("[")) {
-      const parsed: unknown = JSON.parse(raw);
-      return Array.isArray(parsed)
-        ? parsed.filter(
-            (value): value is string =>
-              typeof value === "string" && value.length > 0,
-          )
-        : [];
-    }
-    return [raw];
-  } catch {
-    return [];
-  }
-}
-
-function writeTokens(slug: string, tokens: string[]) {
-  try {
-    if (tokens.length === 0) window.localStorage.removeItem(storageKey(slug));
-    else window.localStorage.setItem(storageKey(slug), JSON.stringify(tokens));
-  } catch {
-    /* Private mode may block storage; the tickets still work in this tab. */
-  }
-}
-
 export default function WalkInPage() {
   const { slug = "" } = useParams();
   const { t } = useI18n();
-  const [tokens, setTokens] = useState<string[]>(() => readTokens(slug));
-  const [showJoin, setShowJoin] = useState(() => readTokens(slug).length === 0);
+  const [tokens, setTokens] = useState<string[]>(() => readWalkInTokens(slug));
+  const [showJoin, setShowJoin] = useState(() => readWalkInTokens(slug).length === 0);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
 
   useEffect(() => {
-    const stored = readTokens(slug);
+    const stored = readWalkInTokens(slug);
     setTokens(stored);
     setShowJoin(stored.length === 0);
   }, [slug]);
@@ -102,9 +71,9 @@ export default function WalkInPage() {
       ),
     onSuccess: (result) => {
       const next = [
-        ...new Set([...readTokens(slug), result.statusToken]),
+        ...new Set([...readWalkInTokens(slug), result.statusToken]),
       ].slice(-6);
-      writeTokens(slug, next);
+      writeWalkInTokens(slug, next);
       setTokens(next);
       setShowJoin(false);
       setName("");
@@ -115,7 +84,7 @@ export default function WalkInPage() {
   /* A deleted ticket must not keep the page stuck on a broken card. */
   const removeToken = (token: string) => {
     const next = tokens.filter((value) => value !== token);
-    writeTokens(slug, next);
+    writeWalkInTokens(slug, next);
     setTokens(next);
   };
 

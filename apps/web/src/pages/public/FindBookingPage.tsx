@@ -6,6 +6,7 @@ import { z } from "zod";
 import { normalizeSriLankanPhone } from "@barberbook/shared";
 import { ApiError } from "../../lib/api";
 import { publicApi } from "../../lib/public-api";
+import { saveManageToken } from "../../lib/manage-tokens";
 import { Logo } from "../../components/brand";
 import { BackLink } from "../../components/back-link";
 import { LanguageSwitcher } from "../../components/language-switcher";
@@ -64,6 +65,7 @@ export default function FindBookingPage() {
         values.reference,
         values.phone,
       );
+      saveManageToken(values.slug, response.manageToken);
       navigate(`/b/${response.manageToken}`, { replace: true });
     } catch (error) {
       setFormError(

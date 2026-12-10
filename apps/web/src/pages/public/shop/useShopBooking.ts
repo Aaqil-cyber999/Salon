@@ -8,6 +8,7 @@ import { ApiError } from "../../../lib/api";
 import { publicApi } from "../../../lib/public-api";
 import { usePwaUpdateGuard } from "../../../lib/pwa-update";
 import { upcomingDates } from "../../../lib/format";
+import { saveManageToken } from "../../../lib/manage-tokens";
 import { useToast } from "../../../components/ui";
 import {
   bookingDetailsSchema,
@@ -125,6 +126,7 @@ export function useShopBooking(slug: string, shop: PublicShop) {
     },
     onSuccess: (response) => {
       if (response.manageToken) {
+        saveManageToken(slug, response.manageToken);
         navigate(`/b/${response.manageToken}`, { state: { fresh: true } });
       } else {
         navigate(
