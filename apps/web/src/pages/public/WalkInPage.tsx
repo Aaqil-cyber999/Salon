@@ -6,6 +6,7 @@ import { accentVars } from "../../lib/theme";
 import { publicApi } from "../../lib/public-api";
 import { formatDuration, formatMoney, formatTime } from "../../lib/format";
 import { Logo, ShopMark } from "../../components/brand";
+import { BackLink } from "../../components/back-link";
 import { LanguageSwitcher } from "../../components/language-switcher";
 import { useI18n } from "../../lib/i18n";
 import {
@@ -20,7 +21,6 @@ import {
 } from "../../components/ui";
 import {
   CheckIcon,
-  ClockIcon,
   ScissorsIcon,
   UsersIcon,
 } from "../../components/icons";
@@ -156,9 +156,10 @@ export default function WalkInPage() {
       className="bb-page-enter min-h-screen pb-10"
     >
       <header className="safe-top border-b border-ink-100 bg-paper/80 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
+        <div className="mx-auto flex max-w-3xl items-center gap-1 px-4 py-3">
+          <BackLink />
           <Logo to="/" />
-          <div className="flex items-center gap-1 sm:gap-2">
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
             <LanguageSwitcher compact />
             <Link
               to={`/shop/${shop.slug}`}
@@ -192,7 +193,7 @@ export default function WalkInPage() {
             </div>
           </div>
 
-          <div className="relative mt-5 grid grid-cols-3 gap-2 text-center">
+          <div className="relative mt-5 grid grid-cols-2 gap-2 text-center">
             <div className="rounded-2xl bg-paper/10 px-2 py-3">
               <ScissorsIcon size={16} className="mx-auto text-paper/70" />
               <p className="mt-1 text-lg font-semibold">{queue?.inChair ?? "—"}</p>
@@ -207,15 +208,6 @@ export default function WalkInPage() {
               </p>
               <p className="text-[10px] uppercase tracking-wide text-paper/60">
                 {t("Waiting")}
-              </p>
-            </div>
-            <div className="rounded-2xl bg-paper/10 px-2 py-3">
-              <ClockIcon size={16} className="mx-auto text-paper/70" />
-              <p className="mt-1 text-lg font-semibold">
-                {queue ? `${queue.estimatedWaitMinutes}m` : "—"}
-              </p>
-              <p className="text-[10px] uppercase tracking-wide text-paper/60">
-                {t("Est. wait")}
               </p>
             </div>
           </div>
@@ -432,20 +424,6 @@ function TicketCard({
       </div>
 
       <p className="mt-4 text-lg font-semibold text-ink-950">{heading}</p>
-
-      {status.status === "arrived" ? (
-        <p className="mt-1 text-sm text-ink-600">
-          {t("Estimated wait")}{" "}
-          <span className="font-semibold text-ink-900">
-            {status.estimatedWaitMinutes <= 0
-              ? t("under 5 minutes")
-              : t("about {minutes} minutes", {
-                  minutes: status.estimatedWaitMinutes,
-                })}
-          </span>
-          . {t("The shop will call your name.")}
-        </p>
-      ) : null}
 
       <dl className="mt-4 grid gap-2 rounded-2xl border border-ink-100 bg-cream/50 p-4 text-sm">
         <div className="flex items-center justify-between gap-3">

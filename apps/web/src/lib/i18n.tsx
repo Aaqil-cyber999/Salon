@@ -42,6 +42,7 @@ const si: Dict = {
   "Sign in": "පිවිසෙන්න",
   "Sign out": "ඉවත් වන්න",
   Home: "මුල් පිටුව",
+  "Go back": "ආපසු යන්න",
   "Back to home": "මුල් පිටුවට",
   "Book a barbershop near you": "ඔබ අසල බාබර් සාප්පුවක් වෙන් කරන්න",
   "Find your barber.": "ඔබේ කොණ්ඩා කපන්නා සොයන්න.",
@@ -133,8 +134,8 @@ const si: Dict = {
   "The shop is closed right now. You can still join the queue for today if walk-ins are on.":
     "සාප්පුව දැන් වසා ඇත. පැමිණෙන අමුත්තන් සඳහා සක්‍රීය නම් අද පෝලිමට තවමත් එකතු විය හැක.",
   "Join the queue": "පෝලිමට එකතු වන්න",
-  "See the wait before you head over.":
-    "පිටත් වීමට පෙර රැඳී සිටින වේලාව බලන්න.",
+  "Check how busy the shop is before you head over.":
+    "පිටත් වීමට පෙර සාප්පුව කොපමණ කාර්යබහුල දැයි බලන්න.",
   "Walk-ins are turned off for this shop. Book an appointment instead.":
     "මෙම සාප්පුව සඳහා පැමිණෙන අමුත්තන් ක්‍රියා විරහිතයි. ඒ වෙනුවට වෙන් කිරීමක් කරන්න.",
   "Are you at the shop now, or booking ahead?":
@@ -448,6 +449,7 @@ const ta: Dict = {
   "Sign in": "உள்நுழை",
   "Sign out": "வெளியேறு",
   Home: "முகப்பு",
+  "Go back": "பின்செல்லவும்",
   "Back to home": "முகப்புக்குத் திரும்பு",
   "Book a barbershop near you":
     "உங்களுக்கு அருகிலுள்ள முடிதிருத்தும் கடையை முன்பதிவு செய்யுங்கள்",
@@ -542,8 +544,8 @@ const ta: Dict = {
   "The shop is closed right now. You can still join the queue for today if walk-ins are on.":
     "கடை இப்போது மூடப்பட்டுள்ளது. நேரடி வருகைகள் இயக்கத்தில் இருந்தால் இன்றைய வரிசையில் இன்னும் சேரலாம்.",
   "Join the queue": "வரிசையில் சேரவும்",
-  "See the wait before you head over.":
-    "புறப்படும் முன் காத்திருப்பு நேரத்தைப் பாருங்கள்.",
+  "Check how busy the shop is before you head over.":
+    "புறப்படும் முன் கடை எவ்வளவு பிஸியாக உள்ளது என்று பாருங்கள்.",
   "Walk-ins are turned off for this shop. Book an appointment instead.":
     "இந்தக் கடையில் நேரடி வருகைகள் நிறுத்தப்பட்டுள்ளன. அதற்குப் பதிலாக முன்பதிவு செய்யுங்கள்.",
   "Are you at the shop now, or booking ahead?":

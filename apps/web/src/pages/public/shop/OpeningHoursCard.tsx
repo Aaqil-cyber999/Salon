@@ -51,7 +51,7 @@ export function OpeningHoursCard({
                   {t("Live queue")}
                 </p>
                 <p className="text-xs text-ink-500">
-                  {t("See the wait before you head over.")}
+                  {t("Check how busy the shop is before you head over.")}
                 </p>
               </div>
             </div>

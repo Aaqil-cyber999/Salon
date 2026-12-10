@@ -5,7 +5,7 @@ import type { PublicShop } from "@barberbook/shared";
 import { useI18n } from "../../../lib/i18n";
 import { publicApi } from "../../../lib/public-api";
 import { Button, Card, Sheet, Skeleton, buttonClasses } from "../../../components/ui";
-import { ClockIcon, ScissorsIcon, UsersIcon } from "../../../components/icons";
+import { ScissorsIcon, UsersIcon } from "../../../components/icons";
 
 /** The public Live sheet polls a privacy-safe aggregate RPC. No names or
  * phone numbers ever leave the database. */
@@ -84,19 +84,6 @@ export function LiveQueue({ shop }: { shop: PublicShop }) {
                   {data.walkInsWaiting}
                 </p>
               </div>
-            </div>
-
-            <div className="flex items-center justify-between rounded-2xl border border-brand-100 bg-brand-50/60 px-4 py-3">
-              <span className="flex items-center gap-2 text-sm font-medium text-brand-800">
-                <ClockIcon size={16} /> {t("Estimated wait")}
-              </span>
-              <span className="text-sm font-semibold text-brand-900">
-                {data.estimatedWaitMinutes <= 0
-                  ? t("Little to no wait")
-                  : t("About {minutes} min", {
-                      minutes: data.estimatedWaitMinutes,
-                    })}
-              </span>
             </div>
 
             {!data.isOpen ? (

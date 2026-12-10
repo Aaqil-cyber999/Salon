@@ -122,16 +122,6 @@ export default function MorePage() {
           description: "Sign out, switch shops and manage access",
           icon: <QrIcon size={18} />,
         },
-        ...(me.data?.isPlatformAdmin
-          ? [
-              {
-                to: "/admin",
-                label: "Platform admin",
-                description: "All shops, suspensions and platform stats",
-                icon: <SettingsIcon size={18} />,
-              },
-            ]
-          : []),
       ],
     },
   ];

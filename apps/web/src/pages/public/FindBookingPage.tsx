@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -7,11 +7,12 @@ import { normalizeSriLankanPhone } from "@barberbook/shared";
 import { ApiError } from "../../lib/api";
 import { publicApi } from "../../lib/public-api";
 import { Logo } from "../../components/brand";
+import { BackLink } from "../../components/back-link";
 import { LanguageSwitcher } from "../../components/language-switcher";
 import { useI18n } from "../../lib/i18n";
 import { Turnstile } from "../../components/Turnstile";
 import { Button, Card, ErrorState, Field, Input } from "../../components/ui";
-import { ChevronLeftIcon, ClockIcon, LockIcon } from "../../components/icons";
+import { ClockIcon, LockIcon } from "../../components/icons";
 
 const schema = z.object({
   slug: z
@@ -93,12 +94,7 @@ export default function FindBookingPage() {
       </header>
 
       <main className="mx-auto max-w-lg px-4 py-8 sm:py-12">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1 text-sm font-medium text-ink-500 hover:text-ink-900"
-        >
-          <ChevronLeftIcon size={16} /> {t("Home")}
-        </Link>
+        <BackLink />
 
         <h1 className="mt-4 text-3xl font-semibold text-ink-950">
           {t("Find your booking")}

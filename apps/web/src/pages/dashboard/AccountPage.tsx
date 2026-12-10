@@ -16,11 +16,9 @@ import {
 } from "../../components/ui";
 import {
   CheckIcon,
-  ChevronRightIcon,
   GlobeIcon,
   LockIcon,
   LogOutIcon,
-  ShieldIcon,
   UserIcon,
 } from "../../components/icons";
 
@@ -166,26 +164,6 @@ export default function AccountPage() {
           </div>
         )}
       </section>
-
-      {me.data?.isPlatformAdmin ? (
-        <Link
-          to="/admin"
-          className="flex items-center gap-3 rounded-2xl border border-gold-400/40 bg-gold-400/10 px-4 py-3.5 transition hover:bg-gold-400/15"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gold-400/20 text-gold-600">
-            <ShieldIcon size={18} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-ink-950">
-              Platform admin
-            </span>
-            <span className="block text-xs text-ink-500">
-              Manage all shops, suspensions and platform stats
-            </span>
-          </span>
-          <ChevronRightIcon size={16} className="text-ink-300" />
-        </Link>
-      ) : null}
 
       <Card className="p-5">
         <div className="flex items-center gap-2">

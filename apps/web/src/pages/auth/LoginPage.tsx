@@ -4,7 +4,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuth } from "../../lib/auth";
-import { fetchMe } from "../../lib/me";
 import { useI18n } from "../../lib/i18n";
 import {
   Button,
@@ -42,9 +41,8 @@ export default function LoginPage() {
     setFormError(null);
     try {
       await signIn(values.email, values.password);
-      const me = await fetchMe();
       toast.push({ tone: "success", title: t("Welcome back.") });
-      navigate(me.isPlatformAdmin ? "/admin" : next, { replace: true });
+      navigate(next, { replace: true });
     } catch (error) {
       setFormError(
         error instanceof Error ? error.message : t("Could not sign in."),

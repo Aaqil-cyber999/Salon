@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { PublicShop } from "@barberbook/shared";
 import { Logo } from "../../../components/brand";
+import { BackLink } from "../../../components/back-link";
 import { FavoriteButton } from "../../../components/favorite-button";
 import { LanguageSwitcher } from "../../../components/language-switcher";
 import { useI18n } from "../../../lib/i18n";
@@ -49,9 +50,10 @@ export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
       className="bb-page-enter min-h-screen pb-28 lg:pb-10"
     >
       <header className="safe-top border-b border-ink-100 bg-paper/80 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
+        <div className="mx-auto flex max-w-5xl items-center gap-1 px-4 py-3">
+          <BackLink />
           <Logo to="/" responsive />
-          <div className="flex items-center gap-1 sm:gap-3">
+          <div className="ml-auto flex items-center gap-1 sm:gap-3">
             <LanguageSwitcher compact />
             <Link
               to="/find-booking"

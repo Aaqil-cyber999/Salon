@@ -1,12 +1,14 @@
 import { Link } from "react-router-dom";
 import { Logo } from "../../components/brand";
+import { BackLink } from "../../components/back-link";
 import { Button, Card } from "../../components/ui";
 import { ScissorsIcon } from "../../components/icons";
 
 export default function NotFoundPage() {
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="mx-auto w-full max-w-6xl px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top))]">
+      <header className="mx-auto flex w-full max-w-6xl items-center gap-1 px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top))]">
+        <BackLink />
         <Logo />
       </header>
       <main className="flex flex-1 items-center justify-center px-4 py-10">
