@@ -161,12 +161,7 @@ export function LiveQueue({ shop }: { shop: PublicShop }) {
         open={open}
         onClose={() => setOpen(false)}
         title={t("Live queue")}
-        description={t(
-          queuePollMs === 60_000
-            ? "{shop} · refreshes automatically"
-            : "{shop} · updates every 20 seconds",
-          { shop: shop.name },
-        )}
+        description={shop.name}
         variant="dialog"
         size="sm"
       >

@@ -492,17 +492,6 @@ function TicketCard({
   }
 
   const active = status.status === "arrived" || status.status === "in_progress";
-  const finished = WALKIN_FINISHED_STATUSES.has(status.status);
-  const updatedLabel = finished
-    ? t("Updated {time}", {
-        time: formatTime(status.updatedAt, status.shop.timezone),
-      })
-    : t(
-        queuePollMs === 60_000
-          ? "Updated {time} · refreshes every 60s"
-          : "Updated {time} · refreshes every 20s",
-        { time: formatTime(status.updatedAt, status.shop.timezone) },
-      );
   const heading =
     status.status === "in_progress"
       ? t("You're in the chair")
@@ -567,8 +556,7 @@ function TicketCard({
         </div>
       </dl>
 
-      <div className="mt-4 flex items-center justify-between gap-3">
-        <p className="text-[11px] text-ink-400">{updatedLabel}</p>
+      <div className="mt-4 flex items-center justify-end">
         <Button
           variant="secondary"
           size="sm"
