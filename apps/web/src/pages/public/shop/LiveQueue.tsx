@@ -117,10 +117,6 @@ export function LiveQueue({ shop }: { shop: PublicShop }) {
                 instead.
               </p>
             )}
-
-            <p className="text-center text-[11px] text-ink-400">
-              Only queue numbers are shown · no customer details
-            </p>
           </div>
         ) : null}
       </Sheet>

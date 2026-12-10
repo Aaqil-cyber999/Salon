@@ -315,11 +315,6 @@ export default function WalkInPage() {
               >
                 Get my queue ticket
               </Button>
-
-              <p className="text-center text-[11px] text-ink-400">
-                Your name and number are only shared with the shop. The public
-                Live view shows counts only.
-              </p>
             </form>
           </Card>
         )}

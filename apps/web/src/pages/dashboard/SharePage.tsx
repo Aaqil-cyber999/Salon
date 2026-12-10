@@ -273,8 +273,7 @@ export default function SharePage() {
             <p className="mt-1 text-xs leading-relaxed text-ink-500">
               Customers scan it to join today&apos;s live queue and get a W-###
               ticket. It appears on your Today screen instantly — no app or
-              account needed. The public Live view only shows counts, never
-              names or phone numbers.
+              account needed.
             </p>
             <div className="mt-3 rounded-xl border border-ink-100 bg-ink-50/50 p-3">
               <p className="break-all font-mono text-xs text-ink-700">
