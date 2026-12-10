@@ -5,17 +5,16 @@ import { registerSW } from "virtual:pwa-register";
  * PWA update orchestration
  * -----------------------
  * The generated service worker is registered in "prompt" mode: a new deploy
- * installs and waits, but never takes over a page on its own. This module is
- * the only place that decides when it is safe to activate it and reload.
+ * installs and waits, and never takes over a page on its own. The banner in
+ * UpdateNotice tells the customer a new version is ready and reloads only
+ * when they tap "Reload".
  *
- * A reload is postponed while the customer has unsaved text in a form, while a
- * multi-step flow is active, or while a write request is in flight. That keeps
- * an update from eating a booking form or a request to create a booking.
+ * Dirty forms and in-flight writes are still tracked so the banner can warn
+ * that reloading now would discard what they are doing.
  */
 
 const CHECK_INTERVAL = 15 * 60 * 1000;
 const FIRST_CHECK_DELAY = 5 * 1000;
-const QUIET_PERIOD = 1500;
 const SUBMIT_WINDOW = 10 * 1000;
 
 type UpdateSnapshot = {
@@ -32,10 +31,8 @@ const inFlightWrites = new Set<symbol>();
 let initialized = false;
 let updateAvailable = false;
 let applying = false;
-let lastActivityAt = 0;
 let lastSubmittedForm: HTMLFormElement | null = null;
 let lastSubmitAt = 0;
-let evaluateTimer: number | undefined;
 
 let snapshot: UpdateSnapshot = {
   available: false,
@@ -53,18 +50,16 @@ export function getPwaUpdateSnapshot(): UpdateSnapshot {
   return snapshot;
 }
 
-/** Keeps an update deferred while a multi-step flow is in progress. */
+/** Keeps the banner advisory while a multi-step flow is in progress. */
 export function usePwaUpdateGuard(active: boolean): void {
   useEffect(() => {
     if (!active) return;
     const guard = Symbol("pwa-update-guard");
     activeGuards.add(guard);
     refresh();
-    scheduleEvaluate();
     return () => {
       activeGuards.delete(guard);
       refresh();
-      scheduleEvaluate();
     };
   }, [active]);
 }
@@ -98,12 +93,6 @@ function isBlocked(): boolean {
   );
 }
 
-function scheduleEvaluate(delay = 0): void {
-  if (typeof window === "undefined") return;
-  window.clearTimeout(evaluateTimer);
-  evaluateTimer = window.setTimeout(evaluateUpdate, delay);
-}
-
 /** Sends SKIP_WAITING and resolves once the new worker controls this page. */
 function activateWaitingWorker(): Promise<void> {
   return new Promise((resolve) => {
@@ -129,17 +118,9 @@ function activateWaitingWorker(): Promise<void> {
   });
 }
 
-function evaluateUpdate(): void {
-  refresh();
+/** Activates the waiting worker and reloads; called by the update banner. */
+export function applyPwaUpdate(): void {
   if (!updateAvailable || applying) return;
-  if (isBlocked()) return;
-
-  const quietFor = Date.now() - lastActivityAt;
-  if (quietFor < QUIET_PERIOD) {
-    scheduleEvaluate(QUIET_PERIOD - quietFor);
-    return;
-  }
-
   applying = true;
   refresh();
   void activateWaitingWorker()
@@ -173,8 +154,6 @@ function markDirty(event: Event): void {
   const owner = dirtyOwner(event.target);
   if (!owner) return;
 
-  lastActivityAt = Date.now();
-
   /* Fields in a real form stay dirty until that form is submitted
    * successfully, reset, or unmounted. A loose search/filter box only matters
    * while the customer is typing in it, so it clears on blur. */
@@ -193,7 +172,6 @@ function markDirty(event: Event): void {
   }
 
   refresh();
-  if (updateAvailable) scheduleEvaluate();
 }
 
 function markCleanOnBlur(event: Event): void {
@@ -201,7 +179,6 @@ function markCleanOnBlur(event: Event): void {
   if (!owner || owner instanceof HTMLFormElement) return;
   dirtyFields.delete(owner);
   refresh();
-  if (updateAvailable) scheduleEvaluate();
 }
 
 function clearFormDirty(form: HTMLFormElement): void {
@@ -220,9 +197,7 @@ function beginWrite(): (ok: boolean) => void {
       ? lastSubmittedForm
       : null;
   inFlightWrites.add(id);
-  lastActivityAt = Date.now();
   refresh();
-  if (updateAvailable) scheduleEvaluate();
 
   let finished = false;
   return (ok: boolean) => {
@@ -234,9 +209,7 @@ function beginWrite(): (ok: boolean) => void {
       clearFormDirty(form);
     }
 
-    lastActivityAt = Date.now();
     refresh();
-    if (updateAvailable) scheduleEvaluate();
   };
 }
 
@@ -261,24 +234,13 @@ function installActivityTracking(): void {
       if (!(event.target instanceof HTMLFormElement)) return;
       clearFormDirty(event.target);
       refresh();
-      if (updateAvailable) scheduleEvaluate();
     },
     true,
   );
 
-  /* Forms unmount on SPA navigation without firing input/change. Re-evaluate
-   * when the DOM changes so an update can proceed once the form is gone. */
-  const observer = new MutationObserver(() => {
-    if (!updateAvailable) return;
-    scheduleEvaluate(50);
-  });
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true,
-  });
-
   /* All hosted writes (API, Supabase RPCs, auth) go through fetch. Tracking at
-   * this level means even a write outside `lib/api.ts` can delay an update. */
+   * this level means even a write outside `lib/api.ts` marks the page as busy
+   * in the update banner's hint. */
   const nativeFetch = window.fetch.bind(window);
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const method = (
@@ -321,8 +283,8 @@ function installUpdateChecks(): void {
 }
 
 /**
- * Registers the one service worker used by the app and starts safely applying
- * new versions. Safe to call once, from the application entry point.
+ * Registers the one service worker used by the app and surfaces waiting
+ * updates. Safe to call once, from the application entry point.
  */
 export function initPwaUpdates(): void {
   if (initialized || typeof window === "undefined") return;
@@ -341,10 +303,16 @@ export function initPwaUpdates(): void {
     onNeedRefresh: () => {
       updateAvailable = true;
       refresh();
-      scheduleEvaluate();
     },
     onRegisteredSW: (_swUrl, registration) => {
       if (!registration) return;
+      /* A deploy may have completed while the app was closed: the next visit
+       * finds the new worker already waiting, without a Workbox "waiting"
+       * event for this page. Surface the banner for it too. */
+      if (registration.waiting) {
+        updateAvailable = true;
+        refresh();
+      }
       installUpdateChecks();
       /* An update may already have been published while the app was closed. */
       window.setTimeout(() => {
