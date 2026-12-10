@@ -27,33 +27,53 @@ import {
 
 const storageKey = (slug: string) => `bb-walkin:${slug}`;
 
-function readToken(slug: string): string | null {
+/* Older builds stored one token; newer ones keep a JSON array so a family
+ * can collect several tickets without losing the earlier ones. */
+function readTokens(slug: string): string[] {
   try {
-    return window.localStorage.getItem(storageKey(slug));
+    const raw = window.localStorage.getItem(storageKey(slug));
+    if (!raw) return [];
+    if (raw.startsWith("[")) {
+      const parsed: unknown = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? parsed.filter(
+            (value): value is string =>
+              typeof value === "string" && value.length > 0,
+          )
+        : [];
+    }
+    return [raw];
   } catch {
-    return null;
+    return [];
   }
 }
 
-function writeToken(slug: string, token: string | null) {
+function writeTokens(slug: string, tokens: string[]) {
   try {
-    if (token) window.localStorage.setItem(storageKey(slug), token);
-    else window.localStorage.removeItem(storageKey(slug));
+    if (tokens.length === 0) window.localStorage.removeItem(storageKey(slug));
+    else window.localStorage.setItem(storageKey(slug), JSON.stringify(tokens));
   } catch {
-    /* Private mode may block storage; the ticket still works in this tab. */
+    /* Private mode may block storage; the tickets still work in this tab. */
   }
 }
 
 export default function WalkInPage() {
   const { slug = "" } = useParams();
   const { t } = useI18n();
-  const [token, setToken] = useState<string | null>(() => readToken(slug));
+  const [tokens, setTokens] = useState<string[]>(() => readTokens(slug));
+  const [showJoin, setShowJoin] = useState(() => readTokens(slug).length === 0);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
 
   useEffect(() => {
-    setToken(readToken(slug));
+    const stored = readTokens(slug);
+    setTokens(stored);
+    setShowJoin(stored.length === 0);
   }, [slug]);
+
+  useEffect(() => {
+    if (tokens.length === 0) setShowJoin(true);
+  }, [tokens.length]);
 
   const shopQuery = useQuery({
     queryKey: ["public-shop", slug],
@@ -70,24 +90,6 @@ export default function WalkInPage() {
     staleTime: 10_000,
   });
 
-  const statusQuery = useQuery({
-    queryKey: ["public-walkin-status", slug, token],
-    queryFn: () => publicApi.getWalkInStatus(token as string),
-    enabled: Boolean(token),
-    refetchInterval: 20_000,
-    refetchOnWindowFocus: true,
-    retry: false,
-  });
-
-  /* A stale ticket from another browser/shop must not trap the customer. */
-  useEffect(() => {
-    if (!statusQuery.isError) return;
-    if (statusQuery.error instanceof ApiError && statusQuery.error.status === 404) {
-      writeToken(slug, null);
-      setToken(null);
-    }
-  }, [statusQuery.isError, statusQuery.error, slug]);
-
   const join = useMutation({
     mutationFn: () =>
       publicApi.joinWalkIn(
@@ -99,16 +101,26 @@ export default function WalkInPage() {
         crypto.randomUUID(),
       ),
     onSuccess: (result) => {
-      writeToken(slug, result.statusToken);
-      setToken(result.statusToken);
+      const next = [
+        ...new Set([...readTokens(slug), result.statusToken]),
+      ].slice(-6);
+      writeTokens(slug, next);
+      setTokens(next);
+      setShowJoin(false);
       setName("");
       setPhone("");
     },
   });
 
+  /* A deleted ticket must not keep the page stuck on a broken card. */
+  const removeToken = (token: string) => {
+    const next = tokens.filter((value) => value !== token);
+    writeTokens(slug, next);
+    setTokens(next);
+  };
+
   const shop = shopQuery.data?.shop;
   const queue = queueQuery.data;
-  const status = statusQuery.data;
 
   if (shopQuery.isLoading) {
     return (
@@ -210,104 +222,114 @@ export default function WalkInPage() {
           </div>
         </section>
 
-        {token ? (
-          <TicketCard
-            shopSlug={shop.slug}
-            status={status}
-            loading={statusQuery.isLoading}
-            isError={statusQuery.isError && !(statusQuery.error instanceof ApiError && statusQuery.error.status === 404)}
-            onRefresh={() => void statusQuery.refetch()}
-            refreshing={statusQuery.isFetching}
-            onNewTicket={() => {
-              writeToken(slug, null);
-              setToken(null);
-            }}
-          />
-        ) : walkInsOff ? (
-          <Card className="mt-4 p-5">
-            <h2 className="text-base font-semibold text-ink-950">
-              {t("Walk-ins are closed right now")}
-            </h2>
-            <p className="mt-1 text-sm text-ink-600">
-              {suspended
-                ? t("This shop is paused and is not taking queue tickets.")
-                : t(
-                    "The shop has turned off walk-ins for now. You can still book an appointment ahead.",
-                  )}
-            </p>
-            <Link
-              to={`/shop/${shop.slug}`}
-              className={buttonClasses({ variant: "primary", className: "mt-4" })}
-            >
-              {t("Book an appointment")}
-            </Link>
-          </Card>
-        ) : (
-          <Card className="mt-4 p-5 sm:p-6">
-            <h2 className="text-base font-semibold text-ink-950">
-              {t("Join today's queue")}
-            </h2>
-            <p className="mt-1 text-sm text-ink-600">
-              {t(
-                "We'll give you a ticket number. The shop serves walk-ins in arrival order, so keep this page open to follow your place.",
-              )}
-            </p>
+        {tokens.length > 0 ? (
+          <div className="mt-4 space-y-3">
+            {tokens.map((ticket) => (
+              <TicketCard
+                key={ticket}
+                shopSlug={shop.slug}
+                token={ticket}
+                onStale={() => removeToken(ticket)}
+              />
+            ))}
+          </div>
+        ) : null}
 
-            <form
-              className="mt-4 space-y-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (join.isPending) return;
-                join.mutate();
-              }}
-            >
-              <Field label={t("Your name")} required>
-                <Input
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  placeholder={t("Name for the barber")}
-                  autoComplete="name"
-                  minLength={2}
-                  maxLength={80}
-                  required
-                />
-              </Field>
-
-              <Field
-                label={t("Phone number")}
-                hint={t("So the shop can reach you")}
-                required
+        {showJoin ? (
+          walkInsOff ? (
+            <Card className="mt-4 p-5">
+              <h2 className="text-base font-semibold text-ink-950">
+                {t("Walk-ins are closed right now")}
+              </h2>
+              <p className="mt-1 text-sm text-ink-600">
+                {suspended
+                  ? t("This shop is paused and is not taking queue tickets.")
+                  : t(
+                      "The shop has turned off walk-ins for now. You can still book an appointment ahead.",
+                    )}
+              </p>
+              <Link
+                to={`/shop/${shop.slug}`}
+                className={buttonClasses({ variant: "primary", className: "mt-4" })}
               >
-                <Input
-                  value={phone}
-                  onChange={(event) => setPhone(event.target.value)}
-                  placeholder="07X XXX XXXX"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  required
-                />
-              </Field>
+                {t("Book an appointment")}
+              </Link>
+            </Card>
+          ) : (
+            <Card className="mt-4 p-5 sm:p-6">
+              <h2 className="text-base font-semibold text-ink-950">
+                {t("Join today's queue")}
+              </h2>
+              <p className="mt-1 text-sm text-ink-600">
+                {t(
+                  "We'll give you a ticket number. The shop serves walk-ins in arrival order, so keep this page open to follow your place.",
+                )}
+              </p>
 
-              {join.isError ? (
-                <p className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2 text-sm text-danger-700">
-                  {join.error instanceof ApiError
-                    ? join.error.message
-                    : t("Could not join the queue. Please try again.")}
-                </p>
-              ) : null}
-
-              <Button
-                type="submit"
-                variant="accent"
-                className="w-full"
-                loading={join.isPending}
-                disabled={name.trim().length < 2 || phone.trim().length < 7}
+              <form
+                className="mt-4 space-y-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (join.isPending) return;
+                  join.mutate();
+                }}
               >
-                {t("Get my queue ticket")}
-              </Button>
-            </form>
-          </Card>
-        )}
+                <Field label={t("Your name")} required>
+                  <Input
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    placeholder={t("Name for the barber")}
+                    autoComplete="name"
+                    minLength={2}
+                    maxLength={80}
+                    required
+                  />
+                </Field>
+
+                <Field
+                  label={t("Phone number")}
+                  hint={t("So the shop can reach you")}
+                  required
+                >
+                  <Input
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    placeholder="07X XXX XXXX"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    required
+                  />
+                </Field>
+
+                {join.isError ? (
+                  <p className="rounded-xl border border-danger-200 bg-danger-50 px-3 py-2 text-sm text-danger-700">
+                    {join.error instanceof ApiError
+                      ? join.error.message
+                      : t("Could not join the queue. Please try again.")}
+                  </p>
+                ) : null}
+
+                <Button
+                  type="submit"
+                  variant="accent"
+                  className="w-full"
+                  loading={join.isPending}
+                  disabled={name.trim().length < 2 || phone.trim().length < 7}
+                >
+                  {t("Get my queue ticket")}
+                </Button>
+              </form>
+            </Card>
+          )
+        ) : !walkInsOff && tokens.length > 0 ? (
+          <Button
+            variant="secondary"
+            className="mt-4 w-full"
+            onClick={() => setShowJoin(true)}
+          >
+            <PlusIcon size={16} /> {t("Add another token")}
+          </Button>
+        ) : null}
       </main>
     </div>
   );
@@ -315,37 +337,39 @@ export default function WalkInPage() {
 
 function TicketCard({
   shopSlug,
-  status,
-  loading,
-  isError,
-  onRefresh,
-  refreshing,
-  onNewTicket,
+  token,
+  onStale,
 }: {
   shopSlug: string;
-  status:
-    | {
-        token: string | null;
-        status: string;
-        position: number;
-        estimatedWaitMinutes: number;
-        serviceName: string;
-        staffName: string | null;
-        joinedAt: string;
-        shop: { timezone: string };
-        updatedAt: string;
-      }
-    | undefined;
-  loading: boolean;
-  isError: boolean;
-  onRefresh: () => void;
-  refreshing: boolean;
-  onNewTicket: () => void;
+  token: string;
+  /** The ticket no longer exists (deleted at the shop); drop it from the list. */
+  onStale: () => void;
 }) {
   const { t } = useI18n();
-  if (loading) {
+  const statusQuery = useQuery({
+    queryKey: ["public-walkin-status", shopSlug, token],
+    queryFn: () => publicApi.getWalkInStatus(token),
+    refetchInterval: 20_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+
+  useEffect(() => {
+    if (!statusQuery.isError) return;
+    if (
+      statusQuery.error instanceof ApiError &&
+      statusQuery.error.status === 404
+    ) {
+      onStale();
+    }
+  }, [statusQuery.isError, statusQuery.error]);
+
+  const status = statusQuery.data;
+  const onRefresh = () => void statusQuery.refetch();
+
+  if (statusQuery.isLoading) {
     return (
-      <Card className="mt-4 space-y-3 p-5">
+      <Card className="space-y-3 p-5">
         <Skeleton className="h-6 w-32" />
         <Skeleton className="h-16 w-40" />
         <Skeleton className="h-4 w-56" />
@@ -353,9 +377,9 @@ function TicketCard({
     );
   }
 
-  if (isError || !status) {
+  if (statusQuery.isError || !status) {
     return (
-      <Card className="mt-4 p-5">
+      <Card className="p-5">
         <p className="text-sm text-ink-600">
           {t(
             "We could not refresh your ticket. Check your connection and try again.",
@@ -381,7 +405,7 @@ function TicketCard({
             : t("{count} ahead of you", { count: status.position - 1 });
 
   return (
-    <Card className="mt-4 p-5 sm:p-6">
+    <Card className="p-5 sm:p-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-500">
@@ -443,20 +467,11 @@ function TicketCard({
           variant="secondary"
           size="sm"
           onClick={onRefresh}
-          loading={refreshing}
+          loading={statusQuery.isFetching}
         >
           {t("Refresh")}
         </Button>
       </div>
-
-      <Button
-        variant="secondary"
-        size="sm"
-        className="mt-4 w-full active:scale-[0.98] motion-reduce:active:scale-100"
-        onClick={onNewTicket}
-      >
-        <PlusIcon size={16} /> {t("Add another token")}
-      </Button>
 
       {!active ? (
         <Link
