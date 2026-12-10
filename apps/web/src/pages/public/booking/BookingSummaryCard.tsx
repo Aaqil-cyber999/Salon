@@ -117,6 +117,9 @@ export function BookingSummaryCard({
             label={t("Duration")}
             value={formatDuration(booking.durationMinutes)}
           />
+          {booking.queueToken ? (
+            <BookingRow label={t("Queue token")} value={booking.queueToken} />
+          ) : null}
           <BookingRow label={t("Name")} value={booking.customerName} />
           <BookingRow label={t("Phone")} value={booking.customerPhone} />
           {booking.customerNote ? (

@@ -248,6 +248,29 @@ async function assertShopOpen(
   }
 }
 
+/**
+ * Issues the next per-day queue token atomically, mirroring the hosted
+ * public.shop_queue_counters logic so API bookings share the numbering.
+ */
+async function issueQueueToken(
+  tx: DbClient,
+  shopId: string,
+  timeZone: string,
+  startsAt: Date,
+  kind: "walkin" | "appointment",
+): Promise<string> {
+  const day = localDateOf(startsAt, timeZone);
+  const rows = (await tx.execute(sql`
+    insert into public.shop_queue_counters as c (shop_id, day, kind, last_number)
+    values (${shopId}, ${day}, ${kind}, 1)
+    on conflict (shop_id, day, kind)
+    do update set last_number = c.last_number + 1
+    returning last_number
+  `)) as unknown as Array<{ last_number: number }>;
+  const next = Number(rows[0]?.last_number ?? 0);
+  return `${kind === "walkin" ? "W" : "A"}-${String(next).padStart(3, "0")}`;
+}
+
 async function nextReference(tx: DbClient, shopId: string): Promise<string> {
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const candidate = generateReference();
@@ -439,12 +462,20 @@ export async function createBooking(
       const manageToken = isOnline ? randomToken(32) : null;
       const tokenHash = manageToken ? await sha256Hex(manageToken) : null;
       const reference = await nextReference(tx, shop.id);
+      const queueToken = await issueQueueToken(
+        tx,
+        shop.id,
+        shop.timezone,
+        params.startsAt,
+        params.startedNow ? "walkin" : "appointment",
+      );
 
       const [booking] = await tx
         .insert(bookings)
         .values({
           shopId: shop.id,
           reference,
+          queueToken,
           staffId: chosen.id,
           serviceId: service.id,
           customerId: customer.id,
