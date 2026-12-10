@@ -162,6 +162,9 @@ const si: Dict = {
   "Choose a barber": "කොණ්ඩා කපන්නෙක් තෝරන්න",
   "Your place in the queue follows the barber you pick.":
     "ඔබ තෝරන කොණ්ඩා කපන්නා අනුව ඔබේ පෝලිම් ස්ථානය තීරණය වේ.",
+  Other: "වෙනත්",
+  "Not listed? Join the walk-in queue.":
+    "ලැයිස්තුවේ නැද්ද? පෝලිමට එකතු වන්න.",
   "Choose a time": "වේලාවක් තෝරන්න",
   "Pick a day": "දවසක් තෝරන්න",
   "Next 14 days · {service}": "ඉදිරි දින 14 · {service}",
@@ -583,6 +586,9 @@ const ta: Dict = {
   "Choose a barber": "முடிதிருத்துபவரைத் தேர்ந்தெடுங்கள்",
   "Your place in the queue follows the barber you pick.":
     "நீங்கள் தேர்ந்தெடுக்கும் முடிதிருத்துபவருக்கு ஏற்ப உங்கள் வரிசை இடம் மாறும்.",
+  Other: "மற்றவை",
+  "Not listed? Join the walk-in queue.":
+    "பட்டியலில் இல்லையா? வரிசையில் சேருங்கள்.",
   "Choose a time": "நேரத்தைத் தேர்ந்தெடுங்கள்",
   "Pick a day": "நாளைத் தேர்ந்தெடுங்கள்",
   "Next 14 days · {service}": "அடுத்த 14 நாட்கள் · {service}",
