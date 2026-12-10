@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { staticSupabaseMode } from "../lib/public-api";
 
 type TurnstileApi = {
   render: (
@@ -42,8 +41,10 @@ function loadScript(): Promise<void> {
 }
 
 /**
- * Renders the Cloudflare widget only when a site key is configured. Local
- * development without a key relies on the API's development bypass.
+ * Renders the Cloudflare widget when a site key is configured. The token is
+ * verified server-side by the API, or by the public-booking Edge Function on
+ * the static build. Local development without a key relies on the API's
+ * development bypass.
  */
 export function Turnstile({
   onToken,
@@ -56,7 +57,7 @@ export function Turnstile({
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!SITE_KEY || staticSupabaseMode) return;
+    if (!SITE_KEY) return;
     let widgetId: string | null = null;
     let cancelled = false;
 
@@ -89,8 +90,7 @@ export function Turnstile({
     };
   }, [onToken, resetKey]);
 
-  // Static GitHub Pages builds cannot verify the challenge server-side.
-  if (!SITE_KEY || staticSupabaseMode) return null;
+  if (!SITE_KEY) return null;
   if (failed) {
     return (
       <p className="text-xs text-danger-500">

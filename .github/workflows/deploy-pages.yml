@@ -49,6 +49,9 @@ jobs:
           VITE_API_BASE: ${{ vars.VITE_API_BASE }}
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://otsjwmovabacjwvmhalb.supabase.co' }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || 'sb_publishable_xRV7QFQJV5DJBdXjqUaafQ_PFXPScxB' }}
+          # Public Turnstile site key. The matching secret lives only in the
+          # public-booking Edge Function; bookings fail closed until both exist.
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
 
       - run: node scripts/gh-pages-fallback.mjs
 

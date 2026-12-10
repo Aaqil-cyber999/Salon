@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { normalizeSriLankanPhone } from "@barberbook/shared";
 import { ApiError } from "../../lib/api";
-import { publicApi } from "../../lib/public-api";
+import { publicApi, staticSupabaseMode } from "../../lib/public-api";
 import { saveManageToken } from "../../lib/manage-tokens";
 import { Logo } from "../../components/brand";
 import { BackLink } from "../../components/back-link";
@@ -158,7 +158,11 @@ export default function FindBookingPage() {
               />
             </Field>
 
-            <Turnstile onToken={setTurnstileToken} resetKey={turnstileKey} />
+            {/* Lookup on the static build has no server-side check yet, so the
+              * widget would mislead without protecting anything. */}
+            {staticSupabaseMode ? null : (
+              <Turnstile onToken={setTurnstileToken} resetKey={turnstileKey} />
+            )}
 
             <Button
               type="submit"
