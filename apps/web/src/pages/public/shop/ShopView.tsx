@@ -79,7 +79,11 @@ export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
           todayLabel={t(todayHoursLabel(shop.workingHours, shop.timezone))}
           live={<LiveQueue shop={shop} />}
         />
-        <OpeningHoursCard workingHours={shop.workingHours} />
+        <OpeningHoursCard
+          workingHours={shop.workingHours}
+          slug={shop.slug}
+          allowWalkIns={shop.allowWalkIns}
+        />
         <BookingPanel shop={shop} booking={booking} />
 
         <footer className="mt-10 pb-4 text-center text-xs text-ink-400">
