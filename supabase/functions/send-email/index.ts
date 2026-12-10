@@ -45,12 +45,25 @@ function restHeaders(): Record<string, string> {
   };
 }
 
+async function restFailure(context: string, response: Response): Promise<void> {
+  let detail = "";
+  try {
+    detail = (await response.text()).slice(0, 300);
+  } catch {
+    /* body already consumed or empty */
+  }
+  console.error(`outbox ${context} failed`, response.status, detail);
+}
+
 async function fetchRow(id: string): Promise<OutboxRow | null> {
   const response = await fetch(
     `${SUPABASE_URL}/rest/v1/email_outbox?id=eq.${encodeURIComponent(id)}&select=*`,
     { headers: restHeaders() },
   );
-  if (!response.ok) return null;
+  if (!response.ok) {
+    await restFailure("fetch", response);
+    return null;
+  }
   const rows = (await response.json()) as OutboxRow[];
   return rows[0] ?? null;
 }
@@ -68,7 +81,10 @@ async function claimRow(id: string): Promise<OutboxRow | null> {
       }),
     },
   );
-  if (!response.ok) return null;
+  if (!response.ok) {
+    await restFailure("claim", response);
+    return null;
+  }
   const rows = (await response.json()) as OutboxRow[];
   return rows[0] ?? null;
 }
@@ -83,14 +99,14 @@ async function updateRow(id: string, patch: RowPatch): Promise<void> {
     },
   );
   if (!response.ok) {
-    console.error("outbox update failed", id, response.status);
+    await restFailure("update", response);
   }
 }
 
 /** Rows stuck in "sending" after a crash are returned to the queue. */
 async function reclaimStale(): Promise<void> {
   const cutoff = new Date(Date.now() - STALE_SENDING_MS).toISOString();
-  await fetch(
+  const response = await fetch(
     `${SUPABASE_URL}/rest/v1/email_outbox?status=eq.sending&scheduled_at=lt.${cutoff}`,
     {
       method: "PATCH",
@@ -101,6 +117,7 @@ async function reclaimStale(): Promise<void> {
       }),
     },
   );
+  if (!response.ok) await restFailure("reclaim", response);
 }
 
 async function dueRows(): Promise<OutboxRow[]> {
@@ -109,7 +126,10 @@ async function dueRows(): Promise<OutboxRow[]> {
     `${SUPABASE_URL}/rest/v1/email_outbox?status=eq.pending&scheduled_at=lte.${now}&order=scheduled_at.asc&limit=${BATCH_LIMIT}&select=*`,
     { headers: restHeaders() },
   );
-  if (!response.ok) return [];
+  if (!response.ok) {
+    await restFailure("due", response);
+    return [];
+  }
   return (await response.json()) as OutboxRow[];
 }
 
