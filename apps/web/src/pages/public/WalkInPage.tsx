@@ -21,6 +21,7 @@ import {
 } from "../../components/ui";
 import {
   CheckIcon,
+  PlusIcon,
   ScissorsIcon,
   UsersIcon,
 } from "../../components/icons";
@@ -221,6 +222,10 @@ export default function WalkInPage() {
             isError={statusQuery.isError && !(statusQuery.error instanceof ApiError && statusQuery.error.status === 404)}
             onRefresh={() => void statusQuery.refetch()}
             refreshing={statusQuery.isFetching}
+            onNewTicket={() => {
+              writeToken(slug, null);
+              setToken(null);
+            }}
           />
         ) : walkInsOff ? (
           <Card className="mt-4 p-5">
@@ -335,6 +340,7 @@ function TicketCard({
   isError,
   onRefresh,
   refreshing,
+  onNewTicket,
 }: {
   shopSlug: string;
   status:
@@ -354,6 +360,7 @@ function TicketCard({
   isError: boolean;
   onRefresh: () => void;
   refreshing: boolean;
+  onNewTicket: () => void;
 }) {
   const { t } = useI18n();
   if (loading) {
@@ -461,6 +468,15 @@ function TicketCard({
           {t("Refresh")}
         </Button>
       </div>
+
+      <Button
+        variant="secondary"
+        size="sm"
+        className="mt-4 w-full active:scale-[0.98] motion-reduce:active:scale-100"
+        onClick={onNewTicket}
+      >
+        <PlusIcon size={16} /> {t("Add another token")}
+      </Button>
 
       {!active ? (
         <Link
