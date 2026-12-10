@@ -223,9 +223,37 @@ body {
   animation: bb-page-in 0.3s cubic-bezier(0.22, 0.8, 0.3, 1);
 }
 
+/* ---------------------------------------------------------------------------
+ * Press feedback.
+ *
+ * Every control compresses slightly while held and eases back on release.
+ * Unlayered on purpose: most buttons are written outside the Button
+ * component, and anchor CTAs are plain links, so a single rule keeps the
+ * motion identical everywhere instead of drifting per screen.
+ * ------------------------------------------------------------------------ */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+a[class*="rounded"] {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 160ms cubic-bezier(0.22, 0.8, 0.32, 1),
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    color 150ms ease-out,
+    box-shadow 150ms ease-out,
+    opacity 150ms ease-out,
+    filter 150ms ease-out;
+}
+
+button:not(:disabled):active,
+[role="button"]:not([aria-disabled="true"]):active,
+a[class*="rounded"]:active {
+  transform: scale(0.97);
+}
+
 /* One global switch for users who ask for less motion: transitions and
  * animations collapse to instant instead of being removed, so state changes
- * still show their final styles. */
+ * still show their final styles. Press scaling is switched off entirely. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -234,6 +262,11 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  button:active,
+  [role="button"]:active,
+  a[class*="rounded"]:active {
+    transform: none !important;
   }
 }
 
