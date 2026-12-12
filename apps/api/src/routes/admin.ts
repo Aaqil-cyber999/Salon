@@ -8,7 +8,7 @@ import {
   adminBookingsQuerySchema,
   bookingStatusUpdateSchema,
   shopSettingsUpdateSchema,
-} from "@barberbook/shared";
+} from "@barberbook/shared/schemas";
 import type { AppContext } from "../context";
 import { notFound, validationError } from "../errors";
 import { parseJson, parseParams, parseQuery } from "../lib/validate";

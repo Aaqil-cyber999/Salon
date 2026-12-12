@@ -9,7 +9,7 @@ import {
 import type {
   ShopProfileUpdateInput,
   ShopSettingsUpdateInput,
-} from "@barberbook/shared";
+} from "@barberbook/shared/schemas";
 import { notFound } from "../errors";
 
 export type ShopWithSettings = {

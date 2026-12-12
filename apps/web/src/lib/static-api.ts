@@ -303,7 +303,7 @@ function currentUserId(): Promise<string> {
   return userIdPromise;
 }
 
-async function loadMembership(shopId: string): Promise<Membership> {
+async function loadMembershipRow(shopId: string): Promise<Membership> {
   const userId = await currentUserId();
   const { data: member, error } = await client()
     .from("shop_members")
@@ -331,7 +331,14 @@ async function loadMembership(shopId: string): Promise<Membership> {
   };
 }
 
-async function loadContext(shopId: string) {
+type ShopContext = {
+  shopRow: AnyRow;
+  settings: AnyRow;
+  staffRows: AnyRow[];
+  staffNames: Map<string, string>;
+};
+
+async function loadContextRow(shopId: string): Promise<ShopContext> {
   const [shopRes, settingsRes, staffRes] = await Promise.all([
     client().from("shops").select("*").eq("id", shopId).maybeSingle(),
     client()
@@ -351,6 +358,83 @@ async function loadContext(shopId: string) {
   const staffNames = new Map(staffRows.map((row) => [row.id, row.display_name]));
   return { shopRow, settings, staffRows, staffNames };
 }
+
+type ShopBundle = ShopContext & { membership: Membership };
+
+/* Membership, shop, settings and staff in one round trip. The cached promise
+ * is scoped to the signed-in user and shop, and is dropped after any write
+ * that can change those rows. */
+const bundleCache = new Map<
+  string,
+  { at: number; promise: Promise<ShopBundle> }
+>();
+const BUNDLE_TTL_MS = 30_000;
+
+function isMissingRpc(error: { message?: string; code?: string }): boolean {
+  return (
+    error.code === "PGRST202" ||
+    /could not find the function|does not exist|schema cache/i.test(
+      error.message ?? "",
+    )
+  );
+}
+
+async function loadShopBundle(shopId: string): Promise<ShopBundle> {
+  const userId = await currentUserId();
+  const key = `${userId}:${shopId}`;
+  const hit = bundleCache.get(key);
+  if (hit && Date.now() - hit.at < BUNDLE_TTL_MS) return hit.promise;
+
+  const promise = fetchShopBundle(shopId);
+  bundleCache.set(key, { at: Date.now(), promise });
+  promise.catch(() => {
+    if (bundleCache.get(key)?.promise === promise) bundleCache.delete(key);
+  });
+  return promise;
+}
+
+async function fetchShopBundle(shopId: string): Promise<ShopBundle> {
+  const { data, error } = await client().rpc("shop_bootstrap", {
+    p_shop_id: shopId,
+  });
+  if (!error) {
+    const payload = data as {
+      membership?: Membership;
+      shop?: AnyRow;
+      settings?: AnyRow;
+      staff?: AnyRow[];
+    } | null;
+    if (!payload?.membership || !payload.shop || !payload.settings) notFound();
+    const staffRows = payload.staff ?? [];
+    return {
+      membership: payload.membership,
+      shopRow: payload.shop,
+      settings: payload.settings,
+      staffRows,
+      staffNames: new Map(staffRows.map((row) => [row.id, row.display_name])),
+    };
+  }
+  if (!isMissingRpc(error)) raise(error);
+
+  /* Older database without the RPC: keep the previous RLS-scoped queries. */
+  const [membership, context] = await Promise.all([
+    loadMembershipRow(shopId),
+    loadContextRow(shopId),
+  ]);
+  return { membership, ...context };
+}
+
+function invalidateShopBundle(shopId: string) {
+  for (const key of [...bundleCache.keys()]) {
+    if (key.endsWith(`:${shopId}`)) bundleCache.delete(key);
+  }
+}
+
+const loadMembership = (shopId: string): Promise<Membership> =>
+  loadShopBundle(shopId).then((bundle) => bundle.membership);
+
+const loadContext = (shopId: string): Promise<ShopContext> =>
+  loadShopBundle(shopId);
 
 async function listBookingRows(
   shopId: string,
@@ -587,21 +671,10 @@ async function staffWithServices(
 /* ------------------------------------------------------------------ */
 
 async function shopHome(shopId: string): Promise<ShopDashboardResponse> {
-  const [membership, shopRes, settingsRes] = await Promise.all([
-    loadMembership(shopId),
-    client().from("shops").select("*").eq("id", shopId).maybeSingle(),
-    client()
-      .from("shop_settings")
-      .select("*")
-      .eq("shop_id", shopId)
-      .maybeSingle(),
-  ]);
-  const error = shopRes.error ?? settingsRes.error;
-  if (error) raise(error);
-  if (!shopRes.data || !settingsRes.data) notFound();
+  const { membership, shopRow, settings } = await loadShopBundle(shopId);
   return {
-    shop: mapShop(shopRes.data as AnyRow),
-    settings: mapSettings(settingsRes.data as AnyRow),
+    shop: mapShop(shopRow),
+    settings: mapSettings(settings),
     membership,
   };
 }
@@ -789,18 +862,11 @@ async function shopAccounts(
   from: string,
   to: string,
 ): Promise<AccountsResponse> {
-  const membership = await loadMembership(shopId);
+  const { membership, shopRow } = await loadShopBundle(shopId);
   if (membership.role !== "owner") {
     throw new ApiError(403, "forbidden", "Only the owner can view accounts.");
   }
-  const { data: shopRow, error: shopError } = await client()
-    .from("shops")
-    .select("timezone,currency")
-    .eq("id", shopId)
-    .maybeSingle();
-  if (shopError) raise(shopError);
-  if (!shopRow) notFound();
-  const timeZone = (shopRow as AnyRow).timezone as string;
+  const timeZone = shopRow.timezone as string;
 
   const { data, error } = await client()
     .from("bookings")
@@ -918,8 +984,35 @@ async function shopStats(
   };
 }
 
+async function loadCustomerBookingCounts(
+  shopId: string,
+): Promise<Map<string, number>> {
+  const { data, error } = await client().rpc("shop_customer_booking_counts", {
+    p_shop_id: shopId,
+  });
+  if (!error) {
+    const counts = new Map<string, number>();
+    for (const row of (data ?? []) as AnyRow[]) {
+      counts.set(row.customer_id, Number(row.booking_count));
+    }
+    return counts;
+  }
+  if (!isMissingRpc(error)) raise(error);
+
+  const fallback = await client()
+    .from("bookings")
+    .select("customer_id")
+    .eq("shop_id", shopId);
+  if (fallback.error) raise(fallback.error);
+  const counts = new Map<string, number>();
+  for (const row of (fallback.data ?? []) as AnyRow[]) {
+    counts.set(row.customer_id, (counts.get(row.customer_id) ?? 0) + 1);
+  }
+  return counts;
+}
+
 async function listCustomers(shopId: string, q: string): Promise<CustomersResponse> {
-  const [customersRes, bookingsRes] = await Promise.all([
+  const [customersRes, counts] = await Promise.all([
     client()
       .from("customers")
       .select("*")
@@ -927,15 +1020,9 @@ async function listCustomers(shopId: string, q: string): Promise<CustomersRespon
       .not("phone_e164", "like", "walkin:%")
       .order("last_booking_at", { ascending: false, nullsFirst: false })
       .limit(500),
-    client().from("bookings").select("customer_id").eq("shop_id", shopId),
+    loadCustomerBookingCounts(shopId),
   ]);
-  const error = customersRes.error ?? bookingsRes.error;
-  if (error) raise(error);
-
-  const counts = new Map<string, number>();
-  for (const row of (bookingsRes.data ?? []) as AnyRow[]) {
-    counts.set(row.customer_id, (counts.get(row.customer_id) ?? 0) + 1);
-  }
+  if (customersRes.error) raise(customersRes.error);
 
   const search = q.trim().toLowerCase();
   const customers = ((customersRes.data ?? []) as AnyRow[])
@@ -1212,6 +1299,7 @@ async function shopRequest<T>(
         .maybeSingle();
       if (error) raise(error);
       if (!data) notFound();
+      invalidateShopBundle(shopId);
       return { shop: mapShop(data as AnyRow) } as T;
     }
   }
@@ -1313,11 +1401,13 @@ async function shopRequest<T>(
         if (error) raise(error);
         const staffId = (data as AnyRow).id;
         await replaceStaffServices(shopId, staffId, body?.serviceIds ?? []);
+        invalidateShopBundle(shopId);
         return { staff: await staffWithServices(shopId, staffId) } as T;
       }
       const staffId = rest[1];
       if (staffId && rest[2] === "services" && method === "PUT") {
         await replaceStaffServices(shopId, staffId, body?.serviceIds ?? []);
+        invalidateShopBundle(shopId);
         return { staff: await staffWithServices(shopId, staffId) } as T;
       }
       if (staffId && method === "PATCH") {
@@ -1340,6 +1430,7 @@ async function shopRequest<T>(
         if (body?.serviceIds !== undefined) {
           await replaceStaffServices(shopId, staffId, body.serviceIds);
         }
+        invalidateShopBundle(shopId);
         return { staff: await staffWithServices(shopId, staffId) } as T;
       }
       break;
@@ -1396,13 +1487,8 @@ async function shopRequest<T>(
 
     case "time-blocks": {
       if (rest.length === 1 && method === "GET") {
-        const membership = await loadMembership(shopId);
-        const { data: shopRow } = await client()
-          .from("shops")
-          .select("timezone")
-          .eq("id", shopId)
-          .maybeSingle();
-        const timeZone = (shopRow as AnyRow | null)?.timezone ?? "Asia/Colombo";
+        const { membership, shopRow } = await loadShopBundle(shopId);
+        const timeZone = (shopRow.timezone as string) ?? "Asia/Colombo";
         const from = query.get("from")
           ? startOfLocalDayUtc(query.get("from") as string, timeZone)
           : new Date();
@@ -1560,6 +1646,7 @@ async function shopRequest<T>(
           .maybeSingle();
         if (error) raise(error);
         if (!data) notFound();
+        invalidateShopBundle(shopId);
         return { settings: mapSettings(data as AnyRow) } as T;
       }
       break;
@@ -1641,6 +1728,7 @@ async function adminRequest<T>(
         .maybeSingle();
       if (error) raise(error);
       if (!data) notFound();
+      invalidateShopBundle(shopId);
       return { shop: mapShop(data as AnyRow) } as T;
     }
     if (shopId && parts[3] === "settings" && method === "PATCH") {
@@ -1652,6 +1740,7 @@ async function adminRequest<T>(
         .maybeSingle();
       if (error) raise(error);
       if (!data) notFound();
+      invalidateShopBundle(shopId);
       return { settings: mapSettings(data as AnyRow) } as T;
     }
     if (shopId && parts[3] === "photo" && method === "PATCH") {
@@ -1666,6 +1755,7 @@ async function adminRequest<T>(
         .maybeSingle();
       if (error) raise(error);
       if (!data) notFound();
+      invalidateShopBundle(shopId);
       return { shop: mapShop(data as AnyRow) } as T;
     }
   }

@@ -88,8 +88,9 @@ export default function TodayPage() {
         new Date(booking.startsAt).getTime() <= now,
     )
     .sort(byStart);
+  const dueIds = new Set(dueAppointments.map((booking) => booking.id));
   const laterAppointments = appointments
-    .filter((booking) => !dueAppointments.includes(booking))
+    .filter((booking) => !dueIds.has(booking.id))
     .sort(byStart);
 
   const finished = bookings

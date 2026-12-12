@@ -20,8 +20,8 @@ export default defineConfig({
         if (base === "/") return html;
         const prefix = base.replace(/\/+$/, "");
         return html
-          .replaceAll('href="/logo.png"', `href="${prefix}/logo.png"`)
-          .replaceAll('src="/logo.png"', `src="${prefix}/logo.png"`)
+          .replaceAll('href="/logo-128.png"', `href="${prefix}/logo-128.png"`)
+          .replaceAll('src="/logo-128.png"', `src="${prefix}/logo-128.png"`)
           .replaceAll(
             'href="/pwa-192x192.png"',
             `href="${prefix}/pwa-192x192.png"`,
@@ -36,7 +36,7 @@ export default defineConfig({
       // A new deploy installs and waits. lib/pwa-update.ts activates it and
       // reloads only when no form input or write request would be lost.
       registerType: "prompt",
-      includeAssets: ["logo.png", "apple-touch-icon.png"],
+      includeAssets: ["logo-128.png", "apple-touch-icon.png"],
       manifest: {
         // The name is shown under the launcher icon and on the splash screen:
         // keep it to the brand alone instead of a tagline.

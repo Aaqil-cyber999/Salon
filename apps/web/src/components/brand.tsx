@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 
-const logoSrc = `${import.meta.env.BASE_URL}logo.png`;
+const logoSrc = `${import.meta.env.BASE_URL}logo-128.png`;
 
 /** Illustrated tools mark on a paper tile. Mirrors public/logo.png. */
 export function BrandMark({

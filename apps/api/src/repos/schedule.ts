@@ -13,7 +13,7 @@ import type {
   ClosureInput,
   TimeBlockInput,
   WorkingHoursReplaceInput,
-} from "@barberbook/shared";
+} from "@barberbook/shared/schemas";
 import { notFound } from "../errors";
 
 export async function listWorkingHours(

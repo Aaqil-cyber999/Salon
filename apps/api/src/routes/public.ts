@@ -7,11 +7,11 @@ import {
   createBookingSchema,
   lookupBookingSchema,
   lookupBookingsByPhoneSchema,
-  normalizeSriLankanPhone,
   rescheduleBookingSchema,
   shopSlugParamSchema,
   tokenParamSchema,
-} from "@barberbook/shared";
+} from "@barberbook/shared/schemas";
+import { normalizeSriLankanPhone } from "@barberbook/shared";
 import { and, eq, ilike, or } from "drizzle-orm";
 import { bookings, shops, type DbClient } from "@barberbook/db";
 import type { AppContext } from "../context";

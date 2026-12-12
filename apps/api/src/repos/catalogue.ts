@@ -13,7 +13,7 @@ import type {
   ServiceUpdateInput,
   StaffInput,
   StaffUpdateInput,
-} from "@barberbook/shared";
+} from "@barberbook/shared/schemas";
 import { notFound, validationError } from "../errors";
 
 export type StaffWithServices = StaffRow & { serviceIds: string[] };

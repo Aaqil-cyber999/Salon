@@ -8,7 +8,7 @@ import {
   staff,
   type ProfileRow,
 } from "@barberbook/db";
-import { selfSignupShopSchema } from "@barberbook/shared";
+import { selfSignupShopSchema } from "@barberbook/shared/schemas";
 import type { MeResponse } from "@barberbook/shared";
 import type { AppContext } from "../context";
 import { isSelfSignupEnabled } from "../env";

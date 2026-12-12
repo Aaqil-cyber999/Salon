@@ -17,7 +17,7 @@ import {
   localDateOf,
   startOfLocalDayUtc,
 } from "@barberbook/shared";
-import type { AdminShopCreateInput } from "@barberbook/shared";
+import type { AdminShopCreateInput } from "@barberbook/shared/schemas";
 import { conflict, notFound } from "../errors";
 
 export type AdminShopSummary = {

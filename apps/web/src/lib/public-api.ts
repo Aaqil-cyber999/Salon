@@ -155,60 +155,35 @@ async function sha256Hex(value: string): Promise<string> {
     .join("");
 }
 
-async function loadShop(slug: string) {
-  const { data: shop } = await client()
-    .from("shops")
-    .select("*")
-    .eq("slug", slug)
-    .neq("status", "pending")
-    .maybeSingle<ShopRow>();
-  if (!shop) throw new ApiError(404, "not_found", "Shop not found.");
+type ShopLinkRow = { staff_id: string; service_id: string };
 
-  const [settingsRes, servicesRes, staffRes, linksRes, hoursRes] =
-    await Promise.all([
-      client()
-        .from("shop_settings")
-        .select("*")
-        .eq("shop_id", shop.id)
-        .maybeSingle<SettingsRow>(),
-      client()
-        .from("services")
-        .select("*")
-        .eq("shop_id", shop.id)
-        .eq("is_active", true)
-        .order("sort_order")
-        .order("name")
-        .returns<ServiceRow[]>(),
-      client()
-        .from("staff")
-        .select("*")
-        .eq("shop_id", shop.id)
-        .eq("is_active", true)
-        .order("sort_order")
-        .order("display_name")
-        .returns<StaffRow[]>(),
-      client()
-        .from("staff_services")
-        .select("staff_id, service_id")
-        .eq("shop_id", shop.id)
-        .returns<Array<{ staff_id: string; service_id: string }>>(),
-      client()
-        .from("working_hours")
-        .select("staff_id, weekday, start_minute, end_minute")
-        .eq("shop_id", shop.id)
-        .is("staff_id", null)
-        .order("weekday")
-        .order("start_minute")
-        .returns<HoursRow[]>(),
-    ]);
+type LoadedShop = {
+  shop: PublicShopResponse["shop"];
+  settings: {
+    slotIntervalMinutes: number;
+    minNoticeMinutes: number;
+    maxAdvanceDays: number;
+    bufferMinutes: number;
+  };
+};
 
-  const settings = settingsRes.data;
-  if (!settings) throw new ApiError(404, "not_found", "Shop not found.");
-  const services = servicesRes.data ?? [];
-  const staff = staffRes.data ?? [];
-  const links = linksRes.data ?? [];
-  const hours = hoursRes.data ?? [];
+type ShopBundlePayload = {
+  shop?: ShopRow | null;
+  settings?: SettingsRow | null;
+  services?: ServiceRow[] | null;
+  staff?: StaffRow[] | null;
+  staff_services?: ShopLinkRow[] | null;
+  working_hours?: HoursRow[] | null;
+};
 
+function assembleShop(
+  shop: ShopRow,
+  settings: SettingsRow,
+  services: ServiceRow[],
+  staff: StaffRow[],
+  links: ShopLinkRow[],
+  hours: HoursRow[],
+): LoadedShop {
   const activeStaffIds = new Set(staff.map((row) => row.id));
   const serviceStaff = new Map<string, string[]>();
   for (const link of links) {
@@ -287,6 +262,86 @@ async function loadShop(slug: string) {
       bufferMinutes: settings.buffer_minutes,
     },
   };
+}
+
+async function loadShop(slug: string): Promise<LoadedShop> {
+  /* One SECURITY DEFINER round trip instead of the six RLS queries below.
+   * Falls back to the query path when the RPC has not been deployed. */
+  const { data: bundle } = await client().rpc("public_shop", {
+    p_slug: slug,
+  });
+  if (bundle) {
+    const payload = bundle as ShopBundlePayload;
+    if (!payload.shop || !payload.settings) {
+      throw new ApiError(404, "not_found", "Shop not found.");
+    }
+    return assembleShop(
+      payload.shop,
+      payload.settings,
+      payload.services ?? [],
+      payload.staff ?? [],
+      payload.staff_services ?? [],
+      payload.working_hours ?? [],
+    );
+  }
+
+  const { data: shop } = await client()
+    .from("shops")
+    .select("*")
+    .eq("slug", slug)
+    .neq("status", "pending")
+    .maybeSingle<ShopRow>();
+  if (!shop) throw new ApiError(404, "not_found", "Shop not found.");
+
+  const [settingsRes, servicesRes, staffRes, linksRes, hoursRes] =
+    await Promise.all([
+      client()
+        .from("shop_settings")
+        .select("*")
+        .eq("shop_id", shop.id)
+        .maybeSingle<SettingsRow>(),
+      client()
+        .from("services")
+        .select("*")
+        .eq("shop_id", shop.id)
+        .eq("is_active", true)
+        .order("sort_order")
+        .order("name")
+        .returns<ServiceRow[]>(),
+      client()
+        .from("staff")
+        .select("*")
+        .eq("shop_id", shop.id)
+        .eq("is_active", true)
+        .order("sort_order")
+        .order("display_name")
+        .returns<StaffRow[]>(),
+      client()
+        .from("staff_services")
+        .select("staff_id, service_id")
+        .eq("shop_id", shop.id)
+        .returns<ShopLinkRow[]>(),
+      client()
+        .from("working_hours")
+        .select("staff_id, weekday, start_minute, end_minute")
+        .eq("shop_id", shop.id)
+        .is("staff_id", null)
+        .order("weekday")
+        .order("start_minute")
+        .returns<HoursRow[]>(),
+    ]);
+
+  const settings = settingsRes.data;
+  if (!settings) throw new ApiError(404, "not_found", "Shop not found.");
+
+  return assembleShop(
+    shop,
+    settings,
+    servicesRes.data ?? [],
+    staffRes.data ?? [],
+    linksRes.data ?? [],
+    hoursRes.data ?? [],
+  );
 }
 
 /**

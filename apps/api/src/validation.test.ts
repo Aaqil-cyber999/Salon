@@ -4,11 +4,11 @@ import {
   createBookingSchema,
   lookupBookingSchema,
   lookupBookingsByPhoneSchema,
-  normalizeSriLankanPhone,
   rescheduleBookingSchema,
   shopSlugParamSchema,
   tokenParamSchema,
-} from "@barberbook/shared";
+} from "@barberbook/shared/schemas";
+import { normalizeSriLankanPhone } from "@barberbook/shared";
 
 const SERVICE_ID = "0b8a2a1e-6c1d-4f1e-9a8f-2d3c4b5a6e7f";
 const STAFF_ID = "9d7c6b5a-4e3f-2a1b-8c9d-0e1f2a3b4c5d";

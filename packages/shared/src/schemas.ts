@@ -5,7 +5,7 @@ import {
   SLOT_INTERVAL_OPTIONS,
   SLUG_PATTERN,
 } from "./constants";
-import { phoneSchema } from "./phone";
+import { normalizeSriLankanPhone } from "./phone";
 import {
   bookingModes,
   bookingSources,
@@ -15,6 +15,15 @@ import {
   shopStatuses,
 } from "./status";
 import { isValidLocalDate } from "./time";
+
+export const phoneSchema = z
+  .string()
+  .trim()
+  .min(9, "Enter a phone number.")
+  .max(20, "That phone number is too long.")
+  .refine((value) => normalizeSriLankanPhone(value) !== null, {
+    message: "Enter a valid Sri Lankan mobile number, for example 077 123 4567.",
+  });
 
 const uuidSchema = z.string().uuid();
 const localDateSchema = z

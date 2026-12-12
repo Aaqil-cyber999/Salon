@@ -313,7 +313,6 @@ export async function prefetchShopDashboard(
     queries.push(
       queryClient.prefetchQuery(closuresQueryOptions(shopId)),
       queryClient.prefetchQuery(statsQueryOptions(shopId, "today")),
-      queryClient.prefetchQuery(customersQueryOptions(shopId, "")),
     );
   }
 

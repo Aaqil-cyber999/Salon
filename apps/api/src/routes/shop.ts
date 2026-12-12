@@ -8,7 +8,6 @@ import {
   bookingsQuerySchema,
   closureInputSchema,
   customersQuerySchema,
-  normalizeSriLankanPhone,
   serviceInputSchema,
   serviceUpdateSchema,
   shopProfileUpdateSchema,
@@ -19,6 +18,9 @@ import {
   timeBlockInputSchema,
   walkInBookingSchema,
   workingHoursReplaceSchema,
+} from "@barberbook/shared/schemas";
+import {
+  normalizeSriLankanPhone,
   endOfLocalDayUtc,
   startOfLocalDayUtc,
 } from "@barberbook/shared";

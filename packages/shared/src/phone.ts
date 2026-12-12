@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 /**
  * Normalises a Sri Lankan mobile number to E.164 (+947XXXXXXXX).
  *
@@ -20,15 +18,6 @@ export function normalizeSriLankanPhone(input: string): string | null {
   }
   return null;
 }
-
-export const phoneSchema = z
-  .string()
-  .trim()
-  .min(9, "Enter a phone number.")
-  .max(20, "That phone number is too long.")
-  .refine((value) => normalizeSriLankanPhone(value) !== null, {
-    message: "Enter a valid Sri Lankan mobile number, for example 077 123 4567.",
-  });
 
 /** Display helper: +94771234567 -> 077 123 4567 */
 export function formatSriLankanPhone(e164: string): string {
