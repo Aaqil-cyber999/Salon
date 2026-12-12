@@ -446,6 +446,11 @@ export const bookings = pgTable(
     servicePriceCents: integer("service_price_cents").notNull(),
     appointmentFeeCents: integer("appointment_fee_cents").notNull(),
     totalCents: integer("total_cents").notNull(),
+    /** What was actually collected on completion (may differ from the quote). */
+    chargeCents: integer("charge_cents"),
+    tipCents: integer("tip_cents").notNull().default(0),
+    paymentMethod: text("payment_method"),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
     customerNote: text("customer_note"),
     internalNote: text("internal_note"),
     manageTokenHash: text("manage_token_hash"),

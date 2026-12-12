@@ -691,6 +691,10 @@ export async function changeBookingStatus(
     actorKind: "customer" | "shop_user" | "system";
     note?: string | null;
     reason?: string | null;
+    /** Completion only: what was actually collected, plus how. */
+    chargeCents?: number;
+    tipCents?: number;
+    paymentMethod?: string;
   },
 ): Promise<BookingRow> {
   if (!canTransition(booking.status, to)) {
@@ -710,6 +714,14 @@ export async function changeBookingStatus(
           ? {
               cancelledBy: options.actorKind === "customer" ? "customer" : "shop",
               cancelReason: options.reason ?? null,
+            }
+          : {}),
+        ...(to === "completed"
+          ? {
+              chargeCents: options.chargeCents ?? booking.totalCents,
+              tipCents: options.tipCents ?? 0,
+              paymentMethod: options.paymentMethod ?? null,
+              completedAt: new Date(),
             }
           : {}),
       })

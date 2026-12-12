@@ -11,6 +11,7 @@ import { useBookingStatus } from "../../lib/booking-actions";
 import { addDays, localDateOf, relativeDay } from "../../lib/format";
 import { cn } from "../../lib/cn";
 import { BookingCard, BookingSheet } from "../../components/booking-sheet";
+import { CompleteBookingDialog } from "../../components/complete-booking-dialog";
 import { useAddChooser } from "../../components/add-booking-chooser";
 import {
   Button,
@@ -53,6 +54,7 @@ export default function UpcomingPage() {
     "upcoming",
   );
   const [selected, setSelected] = useState<BookingView | null>(null);
+  const [chargeTarget, setChargeTarget] = useState<BookingView | null>(null);
 
   const timeZone = home.data?.shop.timezone ?? "Asia/Colombo";
   const isOwner = home.data?.membership.role === "owner";
@@ -269,7 +271,9 @@ export default function UpcomingPage() {
                     timeZone={timeZone}
                     onOpen={() => setSelected(booking)}
                     onQuickAction={(to) =>
-                      statusMutation.mutate({ id: booking.id, to })
+                      to === "completed"
+                        ? setChargeTarget(booking)
+                        : statusMutation.mutate({ id: booking.id, to })
                     }
                     busy={
                       statusMutation.isPending &&
@@ -290,6 +294,32 @@ export default function UpcomingPage() {
         onClose={() => setSelected(null)}
         canReassign={isOwner}
       />
+
+      {chargeTarget ? (
+        <CompleteBookingDialog
+          customerName={chargeTarget.customerName}
+          serviceName={chargeTarget.serviceName}
+          currency={chargeTarget.shop.currency}
+          totalCents={chargeTarget.totalCents}
+          pending={
+            statusMutation.isPending &&
+            statusMutation.variables?.id === chargeTarget.id
+          }
+          onClose={() => setChargeTarget(null)}
+          onConfirm={({ chargeCents, tipCents, paymentMethod }) =>
+            statusMutation.mutate(
+              {
+                id: chargeTarget.id,
+                to: "completed",
+                chargeCents,
+                tipCents,
+                paymentMethod,
+              },
+              { onSuccess: () => setChargeTarget(null) },
+            )
+          }
+        />
+      ) : null}
     </div>
   );
 }

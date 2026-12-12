@@ -15,6 +15,7 @@ import {
   ShareIcon,
   UserIcon,
   UsersIcon,
+  WalletIcon,
 } from "../../components/icons";
 
 type Entry = {
@@ -78,6 +79,16 @@ export default function MorePage() {
     {
       title: "Grow",
       entries: [
+        ...(isOwner
+          ? [
+              {
+                to: "/dashboard/accounts",
+                label: "Accounts",
+                description: "Income, tips and daily reports",
+                icon: <WalletIcon size={18} />,
+              },
+            ]
+          : []),
         {
           to: "/dashboard/stats",
           label: "Stats",

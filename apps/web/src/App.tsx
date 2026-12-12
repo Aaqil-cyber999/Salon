@@ -44,6 +44,7 @@ const ServicesPage = lazy(() => import("./pages/dashboard/ServicesPage"));
 const StaffPage = lazy(() => import("./pages/dashboard/StaffPage"));
 const CustomersPage = lazy(() => import("./pages/dashboard/CustomersPage"));
 const StatsPage = lazy(() => import("./pages/dashboard/StatsPage"));
+const AccountsPage = lazy(() => import("./pages/dashboard/AccountsPage"));
 const HoursPage = lazy(() => import("./pages/dashboard/HoursPage"));
 const TimeOffPage = lazy(() => import("./pages/dashboard/TimeOffPage"));
 const ProfilePage = lazy(() => import("./pages/dashboard/ProfilePage"));
@@ -150,6 +151,7 @@ export default function App() {
                   <Route path="staff" element={<StaffPage />} />
                   <Route path="customers" element={<CustomersPage />} />
                   <Route path="stats" element={<StatsPage />} />
+                  <Route path="accounts" element={<AccountsPage />} />
                   <Route path="hours" element={<HoursPage />} />
                   <Route path="time-off" element={<TimeOffPage />} />
                   <Route path="profile" element={<ProfilePage />} />

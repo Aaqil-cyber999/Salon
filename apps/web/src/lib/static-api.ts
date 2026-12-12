@@ -5,6 +5,7 @@ import {
   localDateOf,
   normalizeSriLankanPhone,
   startOfLocalDayUtc,
+  type AccountsResponse,
   type BookingStatus,
 } from "@barberbook/shared";
 import type {
@@ -236,6 +237,13 @@ function mapBooking(
     servicePriceCents: num(row.service_price_cents),
     appointmentFeeCents: num(row.appointment_fee_cents),
     totalCents: num(row.total_cents),
+    chargeCents:
+      row.charge_cents === null || row.charge_cents === undefined
+        ? null
+        : num(row.charge_cents),
+    tipCents: num(row.tip_cents ?? 0),
+    paymentMethod: row.payment_method ?? null,
+    completedAt: isoOrNull(row.completed_at),
     customerName: row.customer_name,
     customerPhone: row.customer_phone_e164,
     customerNote: row.customer_note,
@@ -773,6 +781,76 @@ async function todayBookings(shopId: string): Promise<TodayResponse> {
         context.staffNames.get(row.staff_id) ?? null,
       ),
     ),
+  };
+}
+
+async function shopAccounts(
+  shopId: string,
+  from: string,
+  to: string,
+): Promise<AccountsResponse> {
+  const membership = await loadMembership(shopId);
+  if (membership.role !== "owner") {
+    throw new ApiError(403, "forbidden", "Only the owner can view accounts.");
+  }
+  const { data: shopRow, error: shopError } = await client()
+    .from("shops")
+    .select("timezone,currency")
+    .eq("id", shopId)
+    .maybeSingle();
+  if (shopError) raise(shopError);
+  if (!shopRow) notFound();
+  const timeZone = (shopRow as AnyRow).timezone as string;
+
+  const { data, error } = await client()
+    .from("bookings")
+    .select(
+      "id,reference,completed_at,service_name,staff_id,customer_name,charge_cents,tip_cents,payment_method",
+    )
+    .eq("shop_id", shopId)
+    .eq("status", "completed")
+    .gte("completed_at", startOfLocalDayUtc(from, timeZone).toISOString())
+    .lt("completed_at", endOfLocalDayUtc(to, timeZone).toISOString())
+    .order("completed_at", { ascending: false })
+    .limit(1000);
+  if (error) raise(error);
+  const rows = (data ?? []) as AnyRow[];
+
+  const staffIds = [
+    ...new Set(rows.map((row) => row.staff_id).filter(Boolean)),
+  ] as string[];
+  const names = new Map<string, string>();
+  if (staffIds.length > 0) {
+    const { data: staffRows } = await client()
+      .from("staff")
+      .select("id,display_name")
+      .in("id", staffIds);
+    for (const person of (staffRows ?? []) as AnyRow[]) {
+      names.set(person.id, person.display_name);
+    }
+  }
+
+  return {
+    from,
+    to,
+    currency: ((shopRow as AnyRow).currency as string) ?? "LKR",
+    entries: rows.map((row) => {
+      const charge = num(row.charge_cents);
+      const tip = num(row.tip_cents ?? 0);
+      return {
+        id: row.id,
+        reference: row.reference,
+        completedAt: mustIso(row.completed_at),
+        serviceName: row.service_name,
+        staffId: row.staff_id ?? null,
+        staffName: row.staff_id ? (names.get(row.staff_id) ?? null) : null,
+        customerName: row.customer_name,
+        chargeCents: charge,
+        tipCents: tip,
+        totalCents: charge + tip,
+        paymentMethod: row.payment_method ?? null,
+      };
+    }),
   };
 }
 
@@ -1379,6 +1457,18 @@ async function shopRequest<T>(
       break;
     }
 
+    case "accounts": {
+      if (rest.length === 1 && method === "GET") {
+        const from = query.get("from");
+        const to = query.get("to");
+        if (!from || !to) {
+          throw new ApiError(422, "validation_error", "Choose a date range.");
+        }
+        return (await shopAccounts(shopId, from, to)) as T;
+      }
+      break;
+    }
+
     case "bookings": {
       if (rest[1] === "today" && method === "GET") {
         return (await todayBookings(shopId)) as T;
@@ -1425,6 +1515,9 @@ async function shopRequest<T>(
           p_booking_id: rest[1],
           p_to: body?.to,
           p_reason: body?.reason ?? null,
+          p_charge_cents: body?.chargeCents ?? null,
+          p_tip_cents: body?.tipCents ?? 0,
+          p_payment_method: body?.paymentMethod ?? null,
         })) as T;
       }
       break;
@@ -1496,6 +1589,9 @@ async function adminRequest<T>(
         p_booking_id: bookingId,
         p_to: body?.to,
         p_reason: body?.reason ?? null,
+        p_charge_cents: body?.chargeCents ?? null,
+        p_tip_cents: body?.tipCents ?? 0,
+        p_payment_method: body?.paymentMethod ?? null,
       })) as T;
     }
     if (bookingId && parts[3] === "reschedule" && method === "POST") {

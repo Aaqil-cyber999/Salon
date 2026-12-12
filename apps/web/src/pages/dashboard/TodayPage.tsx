@@ -10,6 +10,7 @@ import { useBookingStatus } from "../../lib/booking-actions";
 import { localDateOf } from "../../lib/format";
 import { cn } from "../../lib/cn";
 import { BookingCard, BookingSheet } from "../../components/booking-sheet";
+import { CompleteBookingDialog } from "../../components/complete-booking-dialog";
 import { useAddChooser } from "../../components/add-booking-chooser";
 import {
   Button,
@@ -40,6 +41,7 @@ export default function TodayPage() {
   const statusMutation = useBookingStatus(shopId);
   const { open: openAddChooser } = useAddChooser();
   const [selected, setSelected] = useState<BookingView | null>(null);
+  const [chargeTarget, setChargeTarget] = useState<BookingView | null>(null);
   const [staffFilter, setStaffFilter] = useState<string | null>(null);
 
   const timeZone = home.data?.shop.timezone ?? "Asia/Colombo";
@@ -101,7 +103,14 @@ export default function TodayPage() {
     .sort(byStart);
   const revenue = bookings
     .filter((booking) => booking.status === "completed")
-    .reduce((total, booking) => total + booking.totalCents, 0);
+    .reduce(
+      (total, booking) =>
+        total +
+        (booking.chargeCents != null
+          ? booking.chargeCents + (booking.tipCents ?? 0)
+          : booking.totalCents),
+      0,
+    );
 
   const renderCard = (booking: BookingView, options?: { position?: number; highlight?: boolean }) => (
     <BookingCard
@@ -112,7 +121,10 @@ export default function TodayPage() {
       onQuickAction={
         booking.status === "completed"
           ? undefined
-          : (to) => statusMutation.mutate({ id: booking.id, to })
+          : (to) =>
+              to === "completed"
+                ? setChargeTarget(booking)
+                : statusMutation.mutate({ id: booking.id, to })
       }
       busy={
         statusMutation.isPending && statusMutation.variables?.id === booking.id
@@ -288,6 +300,32 @@ export default function TodayPage() {
         onClose={() => setSelected(null)}
         canReassign={isOwner}
       />
+
+      {chargeTarget ? (
+        <CompleteBookingDialog
+          customerName={chargeTarget.customerName}
+          serviceName={chargeTarget.serviceName}
+          currency={chargeTarget.shop.currency}
+          totalCents={chargeTarget.totalCents}
+          pending={
+            statusMutation.isPending &&
+            statusMutation.variables?.id === chargeTarget.id
+          }
+          onClose={() => setChargeTarget(null)}
+          onConfirm={({ chargeCents, tipCents, paymentMethod }) =>
+            statusMutation.mutate(
+              {
+                id: chargeTarget.id,
+                to: "completed",
+                chargeCents,
+                tipCents,
+                paymentMethod,
+              },
+              { onSuccess: () => setChargeTarget(null) },
+            )
+          }
+        />
+      ) : null}
     </div>
   );
 }

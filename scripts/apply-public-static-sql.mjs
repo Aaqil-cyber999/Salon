@@ -19,6 +19,36 @@ const statements = [
   /* ---------------------------------------------------------------- */
   `ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS queue_token text;
    ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS customer_email text;
+   ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS charge_cents integer;
+   ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS tip_cents integer NOT NULL DEFAULT 0;
+   ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS payment_method text;
+   ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS completed_at timestamptz;
+   UPDATE public.bookings SET completed_at = updated_at
+    WHERE status = 'completed' AND completed_at IS NULL;
+   UPDATE public.bookings SET charge_cents = total_cents
+    WHERE status = 'completed' AND charge_cents IS NULL;
+   DO $$
+   BEGIN
+     IF NOT EXISTS (
+       SELECT 1 FROM pg_constraint WHERE conname = 'bookings_charge_nonnegative'
+     ) THEN
+       ALTER TABLE public.bookings ADD CONSTRAINT bookings_charge_nonnegative
+         CHECK (charge_cents IS NULL OR charge_cents >= 0);
+     END IF;
+     IF NOT EXISTS (
+       SELECT 1 FROM pg_constraint WHERE conname = 'bookings_tip_nonnegative'
+     ) THEN
+       ALTER TABLE public.bookings ADD CONSTRAINT bookings_tip_nonnegative
+         CHECK (tip_cents >= 0);
+     END IF;
+     IF NOT EXISTS (
+       SELECT 1 FROM pg_constraint WHERE conname = 'bookings_payment_method_check'
+     ) THEN
+       ALTER TABLE public.bookings ADD CONSTRAINT bookings_payment_method_check
+         CHECK (payment_method IS NULL OR payment_method IN ('cash', 'card', 'transfer'));
+     END IF;
+   END
+   $$;
    ALTER TABLE public.shop_settings ADD COLUMN IF NOT EXISTS allow_walk_ins boolean NOT NULL DEFAULT true;
    CREATE TABLE IF NOT EXISTS public.shop_queue_counters (
      shop_id uuid NOT NULL REFERENCES public.shops(id) ON DELETE CASCADE,
@@ -179,6 +209,11 @@ const statements = [
        'servicePriceCents', b.service_price_cents,
        'appointmentFeeCents', b.appointment_fee_cents,
        'totalCents', b.total_cents,
+       'chargeCents', b.charge_cents,
+       'tipCents', b.tip_cents,
+       'paymentMethod', b.payment_method,
+       'completedAt', CASE WHEN b.completed_at IS NULL THEN NULL
+                           ELSE to_char(b.completed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END,
        'customerName', b.customer_name,
        'customerPhone', b.customer_phone_e164,
        'customerNote', b.customer_note,
@@ -1765,8 +1800,14 @@ const statements = [
    END;
    $$`,
 
-  `CREATE OR REPLACE FUNCTION public.shop_update_booking_status(
-     p_booking_id uuid, p_to public.booking_status, p_reason text
+  `DROP FUNCTION IF EXISTS public.shop_update_booking_status(uuid, public.booking_status, text);
+   CREATE OR REPLACE FUNCTION public.shop_update_booking_status(
+     p_booking_id uuid,
+     p_to public.booking_status,
+     p_reason text,
+     p_charge_cents integer DEFAULT NULL,
+     p_tip_cents integer DEFAULT 0,
+     p_payment_method text DEFAULT NULL
    )
    RETURNS jsonb
    LANGUAGE plpgsql SECURITY DEFINER
@@ -1813,9 +1854,37 @@ const statements = [
            replace(p_to::text, '_', ' '))));
      END IF;
 
+     /* Completion is the money moment: record what the customer actually
+      * paid (it may differ from the quote) so reports have real income. */
+     IF p_to = 'completed' THEN
+       IF p_charge_cents IS NOT NULL AND p_charge_cents < 0 THEN
+         RETURN jsonb_build_object('error', jsonb_build_object(
+           'code', 'validation_error', 'message', 'The charge cannot be negative.'));
+       END IF;
+       IF COALESCE(p_tip_cents, 0) < 0 THEN
+         RETURN jsonb_build_object('error', jsonb_build_object(
+           'code', 'validation_error', 'message', 'The tip cannot be negative.'));
+       END IF;
+       IF p_payment_method IS NOT NULL
+          AND p_payment_method NOT IN ('cash', 'card', 'transfer') THEN
+         RETURN jsonb_build_object('error', jsonb_build_object(
+           'code', 'validation_error', 'message', 'Pick a valid payment method.'));
+       END IF;
+     END IF;
+
      UPDATE public.bookings
        SET status = p_to,
            updated_at = now(),
+           charge_cents = CASE WHEN p_to = 'completed'
+                               THEN COALESCE(p_charge_cents, v_booking.total_cents)
+                               ELSE charge_cents END,
+           tip_cents = CASE WHEN p_to = 'completed'
+                            THEN COALESCE(p_tip_cents, 0)
+                            ELSE tip_cents END,
+           payment_method = CASE WHEN p_to = 'completed'
+                                 THEN NULLIF(btrim(COALESCE(p_payment_method, '')), '')
+                                 ELSE payment_method END,
+           completed_at = CASE WHEN p_to = 'completed' THEN now() ELSE completed_at END,
            cancelled_by = CASE WHEN p_to = 'cancelled' THEN 'shop' ELSE cancelled_by END,
            cancel_reason = CASE WHEN p_to = 'cancelled'
                                 THEN NULLIF(btrim(COALESCE(p_reason, '')), '')
@@ -2069,12 +2138,12 @@ const statements = [
    REVOKE ALL ON FUNCTION public.admin_create_shop(text, text, text, text, text, text, text, text, integer) FROM PUBLIC, anon;
    REVOKE ALL ON FUNCTION public.self_create_shop(text, text, text) FROM PUBLIC, anon;
    REVOKE ALL ON FUNCTION public.shop_create_booking(uuid, uuid, uuid, timestamptz, text, text, text, boolean) FROM PUBLIC, anon;
-   REVOKE ALL ON FUNCTION public.shop_update_booking_status(uuid, public.booking_status, text) FROM PUBLIC, anon;
+   REVOKE ALL ON FUNCTION public.shop_update_booking_status(uuid, public.booking_status, text, integer, integer, text) FROM PUBLIC, anon;
    REVOKE ALL ON FUNCTION public.shop_reschedule_booking(uuid, timestamptz, uuid) FROM PUBLIC, anon;
    GRANT EXECUTE ON FUNCTION public.admin_create_shop(text, text, text, text, text, text, text, text, integer) TO authenticated;
    GRANT EXECUTE ON FUNCTION public.self_create_shop(text, text, text) TO authenticated;
    GRANT EXECUTE ON FUNCTION public.shop_create_booking(uuid, uuid, uuid, timestamptz, text, text, text, boolean) TO authenticated;
-   GRANT EXECUTE ON FUNCTION public.shop_update_booking_status(uuid, public.booking_status, text) TO authenticated;
+   GRANT EXECUTE ON FUNCTION public.shop_update_booking_status(uuid, public.booking_status, text, integer, integer, text) TO authenticated;
    GRANT EXECUTE ON FUNCTION public.shop_reschedule_booking(uuid, timestamptz, uuid) TO authenticated`,
 
   /* ---------------------------------------------------------------- */

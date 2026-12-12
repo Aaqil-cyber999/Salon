@@ -188,6 +188,10 @@ export function toBookingView(
     servicePriceCents: booking.servicePriceCents,
     appointmentFeeCents: booking.appointmentFeeCents,
     totalCents: booking.totalCents,
+    completedAt: booking.completedAt ? booking.completedAt.toISOString() : null,
+    chargeCents: booking.chargeCents ?? null,
+    tipCents: booking.tipCents ?? 0,
+    paymentMethod: (booking.paymentMethod as BookingView["paymentMethod"]) ?? null,
     customerName: booking.customerName,
     customerPhone: booking.customerPhoneE164,
     customerNote: booking.customerNote,
@@ -466,4 +470,68 @@ export async function findServiceRow(
     .where(and(eq(services.shopId, shopId), eq(services.id, serviceId)))
     .limit(1);
   return row ?? null;
+}
+
+export type AccountRow = {
+  id: string;
+  reference: string;
+  completedAt: string;
+  serviceName: string;
+  staffId: string | null;
+  staffName: string | null;
+  customerName: string;
+  chargeCents: number;
+  tipCents: number;
+  totalCents: number;
+  paymentMethod: string | null;
+};
+
+/** Completed bookings between two local days, for the income ledger. */
+export async function listShopAccounts(
+  db: DbClient,
+  shopId: string,
+  from: string,
+  to: string,
+  timeZone: string,
+): Promise<AccountRow[]> {
+  const rows = await db
+    .select({
+      booking: bookings,
+      staffName: staff.displayName,
+    })
+    .from(bookings)
+    .leftJoin(
+      staff,
+      and(eq(staff.shopId, bookings.shopId), eq(staff.id, bookings.staffId)),
+    )
+    .where(
+      and(
+        eq(bookings.shopId, shopId),
+        eq(bookings.status, "completed"),
+        gte(bookings.completedAt, startOfLocalDayUtc(from, timeZone)),
+        lt(bookings.completedAt, endOfLocalDayUtc(to, timeZone)),
+      ),
+    )
+    .orderBy(desc(bookings.completedAt))
+    .limit(1000);
+
+  return rows
+    .filter((row) => row.booking.completedAt !== null)
+    .map((row) => {
+      const chargeCents = row.booking.chargeCents ?? row.booking.totalCents;
+      const tipCents = row.booking.tipCents ?? 0;
+      return {
+        id: row.booking.id,
+        reference: row.booking.reference,
+        completedAt: (row.booking.completedAt as Date).toISOString(),
+        serviceName: row.booking.serviceName,
+        staffId: row.booking.staffId,
+        staffName: row.staffName ?? null,
+        customerName: row.booking.customerName,
+        chargeCents,
+        tipCents,
+        totalCents: chargeCents + tipCents,
+        paymentMethod: row.booking.paymentMethod ?? null,
+      };
+    });
 }

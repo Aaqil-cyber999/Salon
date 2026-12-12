@@ -260,12 +260,29 @@ export const walkInBookingSchema = z
     path: ["startsAt"],
   });
 
+export const paymentMethods = ["cash", "card", "transfer"] as const;
+
 export const bookingStatusUpdateSchema = z
   .object({
     to: z.enum(bookingStatuses),
     reason: z.string().trim().max(200).optional(),
+    /** Completion only: what was collected, in cents. */
+    chargeCents: z.number().int().min(0).max(100_000_000).optional(),
+    tipCents: z.number().int().min(0).max(10_000_000).optional(),
+    paymentMethod: z.enum(paymentMethods).optional(),
   })
   .strict();
+
+export const accountsQuerySchema = z
+  .object({
+    from: localDateSchema,
+    to: localDateSchema,
+  })
+  .strict()
+  .refine((value) => value.to >= value.from, {
+    message: "The end date cannot be before the start date.",
+    path: ["to"],
+  });
 
 export const bookingRescheduleSchema = z
   .object({
@@ -382,6 +399,7 @@ export type BookingStatusUpdateInput = z.infer<
   typeof bookingStatusUpdateSchema
 >;
 export type BookingRescheduleInput = z.infer<typeof bookingRescheduleSchema>;
+export type AccountsQueryInput = z.infer<typeof accountsQuerySchema>;
 export type AdminShopCreateInput = z.infer<typeof adminShopCreateSchema>;
 export type AdminShopStatusInput = z.infer<typeof adminShopStatusSchema>;
 export type AdminShopPhotoInput = z.infer<typeof adminShopPhotoSchema>;

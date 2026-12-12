@@ -106,6 +106,8 @@ export type AvailabilitySlot = {
   staffIds: string[];
 };
 
+export type PaymentMethod = "cash" | "card" | "transfer";
+
 export type BookingView = {
   id: string;
   reference: string;
@@ -115,6 +117,11 @@ export type BookingView = {
   startsAt: string;
   endsAt: string;
   createdAt: string;
+  /** Set when the booking was completed; what was actually collected. */
+  completedAt?: string | null;
+  chargeCents?: number | null;
+  tipCents?: number;
+  paymentMethod?: PaymentMethod | null;
   serviceId: string | null;
   serviceName: string;
   staffId: string | null;
@@ -150,6 +157,28 @@ export type BookingView = {
     allowCustomerReschedule: boolean;
     rescheduleCutoffMinutes: number;
   };
+};
+
+export type AccountEntry = {
+  id: string;
+  reference: string;
+  completedAt: string;
+  serviceName: string;
+  staffId: string | null;
+  staffName: string | null;
+  customerName: string;
+  chargeCents: number;
+  tipCents: number;
+  /** charge + tip: what the shop took in for this job. */
+  totalCents: number;
+  paymentMethod: PaymentMethod | null;
+};
+
+export type AccountsResponse = {
+  from: string;
+  to: string;
+  currency: string;
+  entries: AccountEntry[];
 };
 
 export type MeResponse = {

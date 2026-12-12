@@ -399,3 +399,25 @@ html.bb-dragging * {
   }
 }
 
+
+/* Printable income report: only the report block reaches paper or PDF. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-report,
+  .print-report * {
+    visibility: visible;
+  }
+  .print-report {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .print-hide {
+    display: none !important;
+  }
+}

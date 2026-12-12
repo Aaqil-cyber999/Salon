@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { BookingStatus } from "@barberbook/shared";
+import type { BookingStatus, PaymentMethod } from "@barberbook/shared";
 import { api, ApiError } from "./api";
 import type { BookingResponse } from "../types";
 import { useToast } from "../components/ui";
@@ -14,14 +14,26 @@ export function useBookingStatus(shopId: string) {
       id,
       to,
       reason,
+      chargeCents,
+      tipCents,
+      paymentMethod,
     }: {
       id: string;
       to: BookingStatus;
       reason?: string;
+      chargeCents?: number;
+      tipCents?: number;
+      paymentMethod?: PaymentMethod;
     }) =>
       api.patch<BookingResponse>(
         `/shops/${shopId}/bookings/${id}/status`,
-        { to, reason: reason || undefined },
+        {
+          to,
+          reason: reason || undefined,
+          chargeCents,
+          tipCents,
+          paymentMethod,
+        },
         { auth: true },
       ),
     onSuccess: () => {
@@ -32,6 +44,9 @@ export function useBookingStatus(shopId: string) {
       });
       void queryClient.invalidateQueries({
         queryKey: ["shop", shopId, "stats"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["shop", shopId, "accounts"],
       });
     },
     onError: (error) => {
@@ -96,14 +111,26 @@ export function useAdminBookingStatus() {
       id,
       to,
       reason,
+      chargeCents,
+      tipCents,
+      paymentMethod,
     }: {
       id: string;
       to: BookingStatus;
       reason?: string;
+      chargeCents?: number;
+      tipCents?: number;
+      paymentMethod?: PaymentMethod;
     }) =>
       api.patch<BookingResponse>(
         `/admin/bookings/${id}/status`,
-        { to, reason: reason || undefined },
+        {
+          to,
+          reason: reason || undefined,
+          chargeCents,
+          tipCents,
+          paymentMethod,
+        },
         { auth: true },
       ),
     onSuccess: () => {

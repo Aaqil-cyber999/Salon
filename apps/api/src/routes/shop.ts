@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import {
+  accountsQuerySchema,
   bookingRescheduleSchema,
   bookingStatusUpdateSchema,
   bookingsQuerySchema,
@@ -57,6 +58,7 @@ import {
   findCustomer,
   listCustomerBookings,
   listCustomers,
+  listShopAccounts,
   listShopBookings,
   getTodayBookings,
   toBookingView,
@@ -438,6 +440,9 @@ shopRoutes.patch("/bookings/:id/status", requireStaffScope, async (c) => {
     actorUserId: c.get("userId"),
     actorKind: "shop_user",
     reason: input.reason ?? null,
+    chargeCents: input.chargeCents,
+    tipCents: input.tipCents,
+    paymentMethod: input.paymentMethod,
   });
   const fresh = await findBookingById(c.get("db").db, c.get("shop").id, id);
   if (!fresh) throw notFound("Booking not found.");
@@ -499,6 +504,24 @@ shopRoutes.get("/stats", requireOwner, async (c) => {
     c.get("shop").timezone,
   );
   return c.json({ stats });
+});
+
+/** Income ledger: completed jobs with what was actually collected. */
+shopRoutes.get("/accounts", requireOwner, async (c) => {
+  const query = parseQuery(c, accountsQuerySchema);
+  const entries = await listShopAccounts(
+    c.get("db").db,
+    c.get("shop").id,
+    query.from,
+    query.to,
+    c.get("shop").timezone,
+  );
+  return c.json({
+    from: query.from,
+    to: query.to,
+    currency: c.get("shop").currency,
+    entries,
+  });
 });
 
 export default shopRoutes;

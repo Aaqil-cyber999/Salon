@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { BookingView } from "@barberbook/shared";
 import { actionLabel, dashboardActions } from "@barberbook/shared";
@@ -22,6 +22,7 @@ import { useI18n } from "../lib/i18n";
 import { cn } from "../lib/cn";
 import { DateStrip, TimeSlotGrid } from "./booking-controls";
 import { Button, Select, Sheet, StatusBadge } from "./ui";
+import { CompleteBookingDialog } from "./complete-booking-dialog";
 import {
   CalendarIcon,
   ClockIcon,
@@ -161,6 +162,10 @@ export function BookingSheet({
   const shopStatus = useBookingStatus(shopId);
   const adminStatus = useAdminBookingStatus();
   const status = admin ? adminStatus : shopStatus;
+  const [completing, setCompleting] = useState(false);
+  useEffect(() => {
+    setCompleting(false);
+  }, [booking?.id]);
 
   if (!booking) return null;
 
@@ -171,6 +176,7 @@ export function BookingSheet({
     .join(", ");
 
   return (
+    <>
     <Sheet
       open
       onClose={onClose}
@@ -198,7 +204,12 @@ export function BookingSheet({
                   }
                   loading={status.isPending && status.variables?.to === to}
                   onClick={() =>
-                    status.mutate({ id: booking.id, to }, { onSuccess: onClose })
+                    to === "completed"
+                      ? setCompleting(true)
+                      : status.mutate(
+                          { id: booking.id, to },
+                          { onSuccess: onClose },
+                        )
                   }
                 >
                   {t(actionLabel(to))}
@@ -262,6 +273,14 @@ export function BookingSheet({
             icon={<CalendarIcon size={15} />}
             label={booking.staffName ?? "Any barber"}
           />
+          {booking.status === "completed" && booking.chargeCents != null ? (
+            <Detail
+              icon={<ScissorsIcon size={15} />}
+              label={`${t("Collected")} ${formatMoney(booking.chargeCents, booking.shop.currency)}${
+                booking.tipCents ? ` + ${t("tip")} ${formatMoney(booking.tipCents, booking.shop.currency)}` : ""
+              }${booking.paymentMethod ? ` · ${t(paymentLabel(booking.paymentMethod))}` : ""}`}
+            />
+          ) : null}
         </div>
 
         <div className="rounded-xl border border-ink-100 p-3.5">
@@ -345,6 +364,29 @@ export function BookingSheet({
         ) : null}
       </div>
     </Sheet>
+    {completing ? (
+      <CompleteBookingDialog
+        customerName={booking.customerName}
+        serviceName={booking.serviceName}
+        currency={booking.shop.currency}
+        totalCents={booking.totalCents}
+        pending={status.isPending && status.variables?.to === "completed"}
+        onClose={() => setCompleting(false)}
+        onConfirm={({ chargeCents, tipCents, paymentMethod }) =>
+          status.mutate(
+            {
+              id: booking.id,
+              to: "completed",
+              chargeCents,
+              tipCents,
+              paymentMethod,
+            },
+            { onSuccess: onClose },
+          )
+        }
+      />
+    ) : null}
+    </>
   );
 }
 
@@ -517,6 +559,13 @@ function Detail({
       <span>{label}</span>
     </div>
   );
+}
+
+function paymentLabel(method: string): string {
+  if (method === "cash") return "Cash";
+  if (method === "card") return "Card";
+  if (method === "transfer") return "Transfer";
+  return method;
 }
 
 /** W-001 walk-in / A-001 appointment ticket, optionally with queue position. */

@@ -28,6 +28,7 @@ import {
   ScissorsIcon,
   SettingsIcon,
   UsersIcon,
+  WalletIcon,
 } from "../../components/icons";
 
 const primaryNav = [
@@ -41,6 +42,14 @@ const primaryNav = [
 const sideNav = [
   ...primaryNav.slice(0, 2),
   ...primaryNav.slice(3),
+];
+
+/* Owners get Stats in the bottom bar; barbers cannot open Stats, so their slot
+ * stays Services. */
+const ownerBottomNav = [
+  ...primaryNav.slice(0, 3),
+  { to: "/dashboard/stats", label: "Stats", icon: ChartIcon },
+  primaryNav[4],
 ];
 
 export default function DashboardLayout() {
@@ -196,6 +205,9 @@ function DashboardShell() {
                 <SideLink to="/dashboard/customers" label={t("Customers")}>
                   <UsersIcon size={18} />
                 </SideLink>
+                <SideLink to="/dashboard/accounts" label={t("Accounts")}>
+                  <WalletIcon size={18} />
+                </SideLink>
                 <SideLink to="/dashboard/stats" label={t("Stats")}>
                   <ChartIcon size={18} />
                 </SideLink>
@@ -278,7 +290,7 @@ function DashboardShell() {
       {/* Mobile bottom nav */}
       <nav className="safe-bar-x-tight safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-ink-100 bg-paper/95 pt-1.5 backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-lg items-center justify-around">
-          {primaryNav.map((item) =>
+          {(role === "owner" ? ownerBottomNav : primaryNav).map((item) =>
             item.to === "/dashboard/add" ? (
               <button
                 key={item.to}

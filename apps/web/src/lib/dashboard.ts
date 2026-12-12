@@ -5,7 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { api } from "./api";
 import { addDays, localDateOf } from "./format";
-import type { BookingStatus } from "@barberbook/shared";
+import type { BookingStatus, AccountsResponse } from "@barberbook/shared";
 import type {
   AdminShopResponse,
   AdminShopsResponse,
@@ -42,6 +42,8 @@ export const shopKeys = {
     ["shop", shopId, "customers", q] as const,
   customer: (shopId: string, customerId: string) =>
     ["shop", shopId, "customer", customerId] as const,
+  accounts: (shopId: string, from: string, to: string) =>
+    ["shop", shopId, "accounts", from, to] as const,
 };
 
 /* ------------------------------------------------------------------ */
@@ -164,6 +166,23 @@ export function statsQueryOptions(
   };
 }
 
+export function accountsQueryOptions(
+  shopId: string,
+  from: string,
+  to: string,
+) {
+  return {
+    queryKey: shopKeys.accounts(shopId, from, to),
+    queryFn: () =>
+      api.get<AccountsResponse>(
+        `/shops/${shopId}/accounts?from=${from}&to=${to}`,
+        { auth: true },
+      ),
+    enabled: Boolean(shopId && from && to),
+    placeholderData: keepPreviousData,
+  };
+}
+
 export function customersQueryOptions(shopId: string, q: string) {
   const params = new URLSearchParams();
   if (q.trim()) params.set("q", q.trim());
@@ -235,6 +254,10 @@ export function useBookings(shopId: string, filters: BookingFilters) {
 
 export function useShopStats(shopId: string, range: ShopStatsRecord["range"]) {
   return useQuery(statsQueryOptions(shopId, range));
+}
+
+export function useAccounts(shopId: string, from: string, to: string) {
+  return useQuery(accountsQueryOptions(shopId, from, to));
 }
 
 export function useCustomers(shopId: string, q: string) {

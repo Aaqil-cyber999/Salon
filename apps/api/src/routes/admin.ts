@@ -150,6 +150,9 @@ adminRoutes.patch("/bookings/:id/status", async (c) => {
       actorUserId: c.get("userId"),
       actorKind: "shop_user",
       reason: input.reason ?? null,
+      chargeCents: input.chargeCents,
+      tipCents: input.tipCents,
+      paymentMethod: input.paymentMethod,
     },
   );
   const fresh = await findBookingById(c.get("db").db, record.shop.id, id);
