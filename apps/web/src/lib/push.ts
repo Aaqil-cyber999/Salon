@@ -154,3 +154,108 @@ export async function disableReminders(tokens: string[]): Promise<void> {
 export function storedBookingTokens(): string[] {
   return readAllManageTokens().map((entry) => entry.token);
 }
+
+/* ------------------------------------------------------------------------- */
+/* Broadcast notification inbox                                             */
+/* ------------------------------------------------------------------------- */
+
+export type InboxNotification = {
+  id: string;
+  title: string;
+  body: string;
+  url: string;
+  createdAt: string;
+};
+
+const SEEN_KEY = "bookbarber:notifications:seen";
+
+type NotificationRow = {
+  id: string;
+  title: string;
+  body: string;
+  url: string | null;
+  created_at: string;
+};
+
+function restHeaders(token: string): Record<string, string> {
+  return { apikey: token, Authorization: `Bearer ${token}` };
+}
+
+/** Broadcasts are public to read so the bell works on anonymous pages. */
+export async function fetchNotifications(limit = 20): Promise<InboxNotification[]> {
+  if (!supabaseUrl || !supabaseAnonKey) return [];
+  const url = supabaseUrl.replace(/\/+$/, "");
+  const response = await fetch(
+    `${url}/rest/v1/notifications?select=id,title,body,url,created_at&order=created_at.desc&limit=${Math.max(1, Math.min(50, limit))}`,
+    { headers: restHeaders(supabaseAnonKey) },
+  );
+  if (!response.ok) return [];
+  const rows = (await response.json().catch(() => [])) as NotificationRow[];
+  if (!Array.isArray(rows)) return [];
+  return rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    url: row.url || "/",
+    createdAt: row.created_at,
+  }));
+}
+
+export function lastSeenNotificationAt(): string | null {
+  try {
+    return window.localStorage.getItem(SEEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function markNotificationsSeen(createdAt: string | null): void {
+  if (!createdAt) return;
+  try {
+    window.localStorage.setItem(SEEN_KEY, createdAt);
+  } catch {
+    /* private mode — the dot simply stays until the next visit */
+  }
+}
+
+export type BroadcastResult = {
+  notificationId: string;
+  sent: number;
+  failed: number;
+  removed: number;
+  devices: number;
+};
+
+/** Admin-only: store the notice and push it to every subscribed device. */
+export async function sendBroadcastNotification(
+  input: { title: string; body: string; url: string },
+  accessToken: string,
+): Promise<BroadcastResult> {
+  const url = supabaseUrl?.replace(/\/+$/, "");
+  const key = supabaseAnonKey;
+  if (!url || !key) {
+    throw new Error("Notifications are not set up for this app yet.");
+  }
+  if (!accessToken) {
+    throw new Error("Sign in again to send a notification.");
+  }
+
+  const response = await fetch(`${url}/functions/v1/booking-push`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      apikey: key,
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ action: "broadcast", ...input }),
+  });
+  const data = (await response.json().catch(() => null)) as
+    | { error?: { message?: string }; notificationId?: string }
+    | null;
+  if (!response.ok) {
+    throw new Error(
+      data?.error?.message ?? "Could not send the notification. Please try again.",
+    );
+  }
+  return data as BroadcastResult;
+}

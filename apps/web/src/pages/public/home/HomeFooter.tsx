@@ -15,7 +15,7 @@ const customerLinks: Array<{ label: string; href?: string; to?: string }> = [
 ];
 
 const shopLinks: Array<{ label: string; to: string }> = [
-  { label: "List your shop", to: "/signup" },
+  { label: "List your shop", to: "/list-your-shop" },
   { label: "Shop sign in", to: "/login" },
   { label: "Try the demo shop", to: "/shop/ceylon-fade" },
 ];

@@ -27,6 +27,7 @@ const ShopPage = lazy(() => import("./pages/public/ShopPage"));
 const WalkInPage = lazy(() => import("./pages/public/WalkInPage"));
 const BookingPage = lazy(() => import("./pages/public/BookingPage"));
 const FindBookingPage = lazy(() => import("./pages/public/FindBookingPage"));
+const ListYourShopPage = lazy(() => import("./pages/public/ListYourShopPage"));
 const NotFoundPage = lazy(() => import("./pages/public/NotFoundPage"));
 
 const LoginPage = lazy(() => import("./pages/auth/LoginPage"));
@@ -59,6 +60,9 @@ const AdminBookingsPage = lazy(
   () => import("./pages/admin/AdminBookingsPage"),
 );
 const AdminNewShopPage = lazy(() => import("./pages/admin/AdminNewShopPage"));
+const AdminNotificationsPage = lazy(
+  () => import("./pages/admin/AdminNotificationsPage"),
+);
 const AdminShopDetailPage = lazy(
   () => import("./pages/admin/AdminShopDetailPage"),
 );
@@ -106,6 +110,7 @@ export default function App() {
                 <Route path="/s/:slug" element={<LegacyShopRedirect />} />
                 <Route path="/b/:token" element={<BookingPage />} />
                 <Route path="/find-booking" element={<FindBookingPage />} />
+                <Route path="/list-your-shop" element={<ListYourShopPage />} />
 
                 {/* Auth */}
                 <Route path="/login" element={<LoginPage />} />
@@ -168,6 +173,7 @@ export default function App() {
                   <Route index element={<AdminOverviewPage />} />
                   <Route path="shops" element={<AdminShopsPage />} />
                   <Route path="bookings" element={<AdminBookingsPage />} />
+                  <Route path="notifications" element={<AdminNotificationsPage />} />
                   <Route path="shops/new" element={<AdminNewShopPage />} />
                   <Route path="shops/:id" element={<AdminShopDetailPage />} />
                 </Route>

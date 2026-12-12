@@ -11,6 +11,12 @@
  *   POST { drain: true }
  *        -> sends the day-before (~24 h) and hour-before (~1 h) reminders for
  *           pending/confirmed appointments, one row per subscription+kind.
+ *           Also flushes admin broadcast notifications that were not sent yet.
+ *
+ * Platform admin (requires the admin's Supabase access token):
+ *   POST { action: "broadcast", title, body, url }
+ *        -> stores an inbox notification and pushes it to every subscribed
+ *           device immediately. Only platform_admins may call it.
  *
  * No manage token is stored: the client's token is hashed and matched against
  * bookings.manage_token_hash. VAPID keys live only in function secrets.
@@ -34,7 +40,7 @@ const DISPATCH_SECRET = Deno.env.get("EMAIL_DISPATCH_SECRET") ?? "";
 
 const CORS = {
   "access-control-allow-origin": "*",
-  "access-control-allow-headers": "content-type, apikey, x-dispatch-secret",
+  "access-control-allow-headers": "content-type, apikey, authorization, x-dispatch-secret",
   "access-control-allow-methods": "POST, OPTIONS",
 };
 
@@ -46,11 +52,26 @@ function json(body: unknown, status = 200): Response {
 }
 
 function restHeaders(extra: Record<string, string> = {}): Record<string, string> {
-  return {
+  const headers: Record<string, string> = {
     apikey: SERVICE_KEY,
-    Authorization: `Bearer ${SERVICE_KEY}`,
     "Content-Type": "application/json",
     ...extra,
+  };
+  /* Legacy service_role keys are JWTs and need the bearer header. New
+   * sb_secret_… keys grant service_role through apikey alone; sending them as
+   * a bearer token makes PostgREST reject the request. */
+  if (SERVICE_KEY.startsWith("eyJ")) {
+    headers.Authorization = `Bearer ${SERVICE_KEY}`;
+  }
+  return headers;
+}
+
+/** Runs a PostgREST request as the signed-in user (used for admin RPCs). */
+function userHeaders(userToken: string): Record<string, string> {
+  return {
+    apikey: SERVICE_KEY,
+    Authorization: `Bearer ${userToken}`,
+    "Content-Type": "application/json",
   };
 }
 
@@ -250,17 +271,299 @@ async function removeSubscription(id: string) {
   });
 }
 
+/* ------------------------------------------------------------------------- */
+/* Admin broadcast notifications                                             */
+/* ------------------------------------------------------------------------- */
+
+type BroadcastNotification = {
+  id: string;
+  title: string;
+  body: string;
+  url: string;
+};
+
+type BroadcastSummary = {
+  sent: number;
+  failed: number;
+  removed: number;
+  devices: number;
+};
+
+function configureWebPush(): boolean {
+  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return false;
+  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  return true;
+}
+
+function bearerToken(
+  request: Request,
+  body: Record<string, unknown>,
+): string {
+  const header = request.headers.get("authorization") ?? "";
+  if (/^bearer\s+/i.test(header)) return header.replace(/^bearer\s+/i, "").trim();
+  return typeof body.accessToken === "string" ? body.accessToken.trim() : "";
+}
+
+/**
+ * Inserts the notice through the database RPC. The function runs as the caller,
+ * so `admin_create_notification` enforces platform-admin membership with the
+ * same rule as RLS — no service-role trust required.
+ */
+async function createNotificationAsAdmin(
+  userToken: string,
+  notification: { title: string; body: string; url: string },
+): Promise<{ id: string } | Response> {
+  const response = await fetch(
+    `${SUPABASE_URL}/rest/v1/rpc/admin_create_notification`,
+    {
+      method: "POST",
+      headers: userHeaders(userToken),
+      body: JSON.stringify({
+        p_title: notification.title,
+        p_body: notification.body,
+        p_url: notification.url,
+      }),
+    },
+  );
+  const payload = (await response.json().catch(() => null)) as unknown;
+
+  if (response.status === 401 || response.status === 403) {
+    return json(
+      {
+        error: {
+          code: "forbidden",
+          message: "Only platform admins can send notifications.",
+        },
+      },
+      403,
+    );
+  }
+  if (!response.ok || typeof payload !== "string") {
+    console.error("notification insert failed", response.status);
+    return json(
+      {
+        error: { code: "store_failed", message: "Could not save the notification." },
+      },
+      500,
+    );
+  }
+  return { id: payload };
+}
+
+function readBroadcast(
+  body: Record<string, unknown>,
+): { title: string; body: string; url: string } | Response {
+  const title = typeof body.title === "string" ? body.title.trim() : "";
+  const message = typeof body.body === "string" ? body.body.trim() : "";
+  let url = typeof body.url === "string" ? body.url.trim() : "/";
+  if (!url) url = "/";
+
+  if (title.length < 1 || title.length > 120) {
+    return json(
+      {
+        error: {
+          code: "validation_error",
+          message: "Notification title must be 1-120 characters.",
+        },
+      },
+      400,
+    );
+  }
+  if (message.length < 1 || message.length > 500) {
+    return json(
+      {
+        error: {
+          code: "validation_error",
+          message: "Notification message must be 1-500 characters.",
+        },
+      },
+      400,
+    );
+  }
+  if (url.length > 300 || !/^(\/|https:\/\/)/.test(url)) {
+    return json(
+      {
+        error: {
+          code: "validation_error",
+          message: "Notification link must start with / or https://.",
+        },
+      },
+      400,
+    );
+  }
+
+  return { title, body: message, url };
+}
+
+/** Newest subscription row per endpoint; the same device may hold several bookings. */
+async function allEndpoints(): Promise<Subscription[]> {
+  const response = await fetch(
+    `${SUPABASE_URL}/rest/v1/push_subscriptions?select=endpoint,p256dh,auth,created_at&order=created_at.desc`,
+    { headers: restHeaders() },
+  );
+  if (!response.ok) {
+    console.error("subscription list failed", response.status);
+    return [];
+  }
+  const rows = (await response.json()) as (Subscription & { created_at: string })[];
+  const seen = new Set<string>();
+  const endpoints: Subscription[] = [];
+  for (const row of rows) {
+    if (seen.has(row.endpoint)) continue;
+    seen.add(row.endpoint);
+    endpoints.push({
+      endpoint: row.endpoint,
+      p256dh: row.p256dh,
+      auth: row.auth,
+    });
+  }
+  return endpoints;
+}
+
+async function deliveredEndpoints(notificationId: string): Promise<Set<string>> {
+  const response = await fetch(
+    `${SUPABASE_URL}/rest/v1/notification_deliveries?notification_id=eq.${notificationId}&select=endpoint`,
+    { headers: restHeaders() },
+  );
+  if (!response.ok) return new Set();
+  const rows = (await response.json()) as { endpoint: string }[];
+  return new Set(rows.map((row) => row.endpoint));
+}
+
+async function markNotificationDelivered(
+  notificationId: string,
+  endpoint: string,
+): Promise<void> {
+  const response = await fetch(
+    `${SUPABASE_URL}/rest/v1/notification_deliveries?on_conflict=notification_id,endpoint`,
+    {
+      method: "POST",
+      headers: restHeaders({
+        Prefer: "resolution=ignore-duplicates,return=minimal",
+      }),
+      body: JSON.stringify({ notification_id: notificationId, endpoint }),
+    },
+  );
+  if (!response.ok) {
+    console.error("notification delivery record failed", response.status);
+  }
+}
+
+/** Drops every subscription row for a dead endpoint (410/404). */
+async function removeEndpoint(endpoint: string): Promise<void> {
+  await fetch(
+    `${SUPABASE_URL}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(endpoint)}`,
+    { method: "DELETE", headers: restHeaders() },
+  );
+}
+
+async function pushNotificationToAll(
+  notification: BroadcastNotification,
+): Promise<BroadcastSummary> {
+  const summary: BroadcastSummary = { sent: 0, failed: 0, removed: 0, devices: 0 };
+  const endpoints = await allEndpoints();
+  summary.devices = endpoints.length;
+  if (endpoints.length === 0) {
+    await markNotificationPushed(notification.id);
+    return summary;
+  }
+
+  const delivered = await deliveredEndpoints(notification.id);
+  const payload = JSON.stringify({
+    title: notification.title,
+    body: notification.body,
+    tag: `broadcast-${notification.id}`,
+    url: notification.url,
+  });
+
+  for (const endpoint of endpoints) {
+    if (delivered.has(endpoint.endpoint)) continue;
+    try {
+      await webpush.sendNotification(
+        {
+          endpoint: endpoint.endpoint,
+          keys: { p256dh: endpoint.p256dh, auth: endpoint.auth },
+        },
+        payload,
+        { TTL: 24 * 60 * 60 },
+      );
+      await markNotificationDelivered(notification.id, endpoint.endpoint);
+      summary.sent += 1;
+    } catch (error) {
+      summary.failed += 1;
+      const status = (error as { statusCode?: number }).statusCode;
+      if (status === 404 || status === 410) {
+        await removeEndpoint(endpoint.endpoint);
+        summary.removed += 1;
+      } else {
+        console.error("broadcast push failed", status ?? error);
+      }
+    }
+  }
+
+  await markNotificationPushed(notification.id);
+  return summary;
+}
+
+async function markNotificationPushed(notificationId: string): Promise<void> {
+  await fetch(`${SUPABASE_URL}/rest/v1/notifications?id=eq.${notificationId}`, {
+    method: "PATCH",
+    headers: restHeaders({ Prefer: "return=minimal" }),
+    body: JSON.stringify({ pushed_at: new Date().toISOString() }),
+  });
+}
+
+async function pendingNotifications(): Promise<BroadcastNotification[]> {
+  const response = await fetch(
+    `${SUPABASE_URL}/rest/v1/notifications?pushed_at=is.null&select=id,title,body,url&order=created_at.asc&limit=20`,
+    { headers: restHeaders() },
+  );
+  if (!response.ok) return [];
+  return (await response.json()) as BroadcastNotification[];
+}
+
+async function broadcast(
+  request: Request,
+  body: Record<string, unknown>,
+): Promise<Response> {
+  if (!configureWebPush()) {
+    return json(
+      { error: { code: "not_configured", message: "Push is not configured." } },
+      500,
+    );
+  }
+
+  const token = bearerToken(request, body);
+  if (!token) {
+    return json(
+      { error: { code: "unauthorized", message: "Sign in as an admin first." } },
+      401,
+    );
+  }
+
+  const input = readBroadcast(body);
+  if (input instanceof Response) return input;
+
+  const notification = await createNotificationAsAdmin(token, input);
+  if (notification instanceof Response) return notification;
+
+  const summary = await pushNotificationToAll({
+    id: notification.id,
+    ...input,
+  });
+  return json({ ok: true, notificationId: notification.id, ...summary });
+}
+
 async function drain(): Promise<Response> {
-  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
+  if (!configureWebPush()) {
     return json(
       { error: { code: "not_configured", message: "VAPID keys are missing." } },
       500,
     );
   }
-  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 
   const now = Date.now();
-  const summary = { sent: 0, failed: 0, removed: 0, bookings: 0 };
+  const summary = { sent: 0, failed: 0, removed: 0, bookings: 0, notifications: 0 };
 
   for (const kind of ["day_before", "hour_before"] as ReminderKind[]) {
     const bookings = await fetchDueBookings(kind, now);
@@ -313,6 +616,16 @@ async function drain(): Promise<Response> {
     }
   }
 
+  /* Safety net: flush broadcasts whose immediate send failed or that were
+   * inserted directly through the database RPC. */
+  for (const notification of await pendingNotifications()) {
+    const result = await pushNotificationToAll(notification);
+    summary.sent += result.sent;
+    summary.failed += result.failed;
+    summary.removed += result.removed;
+    summary.notifications += 1;
+  }
+
   return json({ ok: true, ...summary });
 }
 
@@ -344,6 +657,7 @@ Deno.serve(async (request) => {
     return drain();
   }
 
+  if (body.action === "broadcast") return broadcast(request, body);
   if (body.action === "subscribe") return subscribe(body);
   if (body.action === "unsubscribe") return unsubscribe(body);
 

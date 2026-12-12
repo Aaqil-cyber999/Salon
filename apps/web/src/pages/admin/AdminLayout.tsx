@@ -16,6 +16,7 @@ import {
 } from "../../components/auth-states";
 import { AdminForbidden } from "./AdminForbidden";
 import {
+  BellIcon,
   CalendarIcon,
   ChartIcon,
   ChevronLeftIcon,
@@ -29,6 +30,7 @@ const adminNav = [
   { to: "/admin", label: "Overview", icon: ChartIcon, end: true },
   { to: "/admin/shops", label: "Shops", icon: GlobeIcon, end: false },
   { to: "/admin/bookings", label: "Appointments", icon: CalendarIcon, end: false },
+  { to: "/admin/notifications", label: "Notifications", icon: BellIcon, end: false },
   { to: "/admin/shops/new", label: "Create shop", icon: PlusIcon, end: true },
 ];
 

@@ -1,22 +1,36 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   disableReminders,
   enableReminders,
+  fetchNotifications,
   hasPushSubscription,
+  lastSeenNotificationAt,
+  markNotificationsSeen,
   pushConfigured,
   pushPermission,
   pushSupported,
   storedBookingTokens,
+  type InboxNotification,
   type PushPermission,
 } from "../lib/push";
 import { useI18n } from "../lib/i18n";
 import { BellIcon } from "./icons";
-import { Button, useToast } from "./ui";
+import { Button, Spinner, useToast } from "./ui";
+
+function formatWhen(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
 
 export function NotificationBell() {
   const { t } = useI18n();
   const toast = useToast();
+  const navigate = useNavigate();
   const wrapRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [permission, setPermission] = useState<PushPermission>(() =>
@@ -24,10 +38,30 @@ export function NotificationBell() {
   );
   const [subscribed, setSubscribed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [inbox, setInbox] = useState<InboxNotification[]>([]);
+  const [inboxLoading, setInboxLoading] = useState(true);
+  const [seenAt, setSeenAt] = useState<string | null>(() =>
+    lastSeenNotificationAt(),
+  );
 
   const supported = pushSupported();
   const configured = pushConfigured();
   const tokens = useMemo(() => storedBookingTokens(), [open]);
+  const latest = inbox[0]?.createdAt ?? null;
+  const hasUnread = Boolean(latest && (!seenAt || latest > seenAt));
+
+  const loadInbox = useCallback(async () => {
+    setInboxLoading(true);
+    try {
+      setInbox(await fetchNotifications(20));
+    } finally {
+      setInboxLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadInbox();
+  }, [loadInbox]);
 
   useEffect(() => {
     if (!open) return;
@@ -40,6 +74,13 @@ export function NotificationBell() {
       active = false;
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    void loadInbox();
+    markNotificationsSeen(latest);
+    setSeenAt(latest);
+  }, [open, latest, loadInbox]);
 
   useEffect(() => {
     if (!open) return;
@@ -57,6 +98,16 @@ export function NotificationBell() {
     };
   }, [open]);
 
+  function openNotification(item: InboxNotification) {
+    setOpen(false);
+    const target = item.url || "/";
+    if (/^https?:\/\//i.test(target)) {
+      window.open(target, "_blank", "noopener,noreferrer");
+      return;
+    }
+    navigate(target);
+  }
+
   async function turnOn() {
     const list = tokens.length > 0 ? tokens : storedBookingTokens();
     if (list.length === 0) {
@@ -64,7 +115,7 @@ export function NotificationBell() {
         tone: "info",
         title: t("No saved bookings on this device"),
         description: t(
-          "Open your booking link, or find your booking by phone number, then turn reminders on.",
+          "Open your booking link or find your booking by phone number, then turn reminders on.",
         ),
       });
       return;
@@ -130,14 +181,51 @@ export function NotificationBell() {
         className="relative inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-600 transition hover:bg-ink-50 hover:text-ink-950 active:scale-95"
       >
         <BellIcon size={18} />
-        {subscribed ? (
+        {hasUnread ? (
           <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-brand-600 ring-2 ring-paper" />
         ) : null}
       </button>
 
       {open ? (
-        <div className="absolute right-0 top-10 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-ink-100 bg-paper p-4 text-sm shadow-xl">
+        <div className="absolute right-0 top-10 z-40 max-h-[calc(100vh-6rem)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-ink-100 bg-paper p-4 text-sm shadow-xl">
           <p className="font-semibold text-ink-950">{t("Notifications")}</p>
+
+          <div className="mt-3 space-y-2">
+            {inboxLoading ? (
+              <div className="flex items-center gap-2 py-3 text-xs text-ink-500">
+                <Spinner className="h-4 w-4" /> {t("Loading notifications…")}
+              </div>
+            ) : inbox.length === 0 ? (
+              <p className="rounded-xl bg-ink-50 px-3 py-2.5 text-xs leading-relaxed text-ink-500">
+                {t("No notifications yet. Shop news and reminders will appear here.")}
+              </p>
+            ) : (
+              inbox.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => openNotification(item)}
+                  className="block w-full rounded-xl border border-ink-100 bg-paper px-3 py-2.5 text-left transition hover:border-ink-200 hover:bg-ink-50"
+                >
+                  <span className="block text-xs font-semibold text-ink-950">
+                    {item.title}
+                  </span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-ink-600">
+                    {item.body}
+                  </span>
+                  <span className="mt-1 block text-[10px] uppercase tracking-wide text-ink-400">
+                    {formatWhen(item.createdAt)}
+                  </span>
+                </button>
+              ))
+            )}
+          </div>
+
+          <div className="my-3 border-t border-ink-100" />
+
+          <p className="text-xs font-semibold text-ink-900">
+            {t("Appointment reminders")}
+          </p>
 
           {!configured ? (
             <p className="mt-2 text-xs leading-relaxed text-ink-500">
@@ -193,15 +281,7 @@ export function NotificationBell() {
                 >
                   {t("Turn on reminders")}
                 </Button>
-              ) : (
-                <Link
-                  to="/find-booking"
-                  onClick={() => setOpen(false)}
-                  className="mt-3 inline-flex h-9 w-full items-center justify-center rounded-xl bg-ink-950 px-3 text-xs font-medium text-paper transition hover:bg-ink-800 active:scale-[0.98]"
-                >
-                  {t("Find my booking")}
-                </Link>
-              )}
+              ) : null}
             </>
           )}
         </div>

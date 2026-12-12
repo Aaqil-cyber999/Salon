@@ -144,6 +144,46 @@ clock, so the browser offered early-morning slots the server correctly refused
 as past. The suite now derives a server-safe slot from the database before
 booking. This is clock skew in the test machine, not an app defect.
 
+## 10. Notification center, admin broadcasts and push reminders — PASS
+
+The header bell is a notification center, not a shortcut to Find-my-booking.
+
+- **Bell**: lists the newest broadcast messages (title, body, time), shows an
+  unread dot until the panel is opened, and keeps the device-level reminder
+  opt-in/opt-out control. There is no Find-my-booking link inside it.
+- **Admin broadcast**: `/admin/notifications` (platform-admin only) composes a
+  title, message and optional `/path` or `https://` link. Sending stores the
+  notice in `public.notifications` and pushes it immediately to every distinct
+  push endpoint; the 5-minute drain retries anything the immediate send missed.
+  "All users" means every device that enabled reminders — customers have no
+  accounts, so device subscriptions are the reachable audience.
+- **Reminders**: the pre-existing day-before (~24 h) and hour-before (~1 h) push
+  windows are live under the `booking-push-reminders` pg_cron job (every
+  5 minutes), which also flushes pending broadcasts as a safety net.
+
+Database (`0009_broadcast_notifications.sql`, applied to the hosted project):
+`notifications` is publicly readable, writable only through the SECURITY
+DEFINER `admin_create_notification` RPC (anon execute revoked,
+`authenticated` execute gated by `static_is_admin()`); `notification_deliveries`
+is deny-by-default and service-role only, with a unique
+`(notification_id, endpoint)` key so retries cannot double-send.
+
+Verification:
+
+| Check | Result |
+| --- | --- |
+| `scripts/_notify-test.mjs` — RPC + edge authorization | **7 passed, 0 failed** |
+| `scripts/_notify-ui-check.mjs` — bell + admin form in Chrome | **10 passed, 0 failed** |
+| `npm run test:email` — reminder window/message unit tests | **44 passed, 0 failed** |
+| `scripts/_cron-check.mjs` — cron job state | active, every 5 min, recent runs `succeeded` |
+
+Proven in the browser: the bell opens with a clean empty state and no Find link;
+a platform admin can send from the UI; the broadcast then appears in the public
+bell; no console errors. Authorization proven transactionally: anon and a
+non-admin shop owner are rejected by both the RPC (401/403) and the edge
+function (403), while the platform admin succeeds. Real device delivery still
+needs a physical push-enabled device (open item 3).
+
 ## Open items
 
 1. Resend: verify sending domain, set `EMAIL_FROM`, rotate the chat-pasted key,

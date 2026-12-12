@@ -91,6 +91,48 @@ const si: Dict = {
   "How booking works": "වෙන් කිරීම කරන ආකාරය",
   "List your shop": "ඔබේ සාප්පුව ලැයිස්තුගත කරන්න",
   "Shop sign in": "සාප්පු පිවිසුම",
+  "Put your barbershop online — without the paperwork.":
+    "ඔබේ බාබර් සාප්පුව අන්තර්ජාලයට ගන්න — කොළ පත්‍ර පිරවීමකින් තොරව.",
+  "bookbarber.lk is a booking app made for Sri Lankan barbershops. Your customers book from any phone, your chair stays full, and you run the day from one simple dashboard.":
+    "bookbarber.lk ශ්‍රී ලංකාවේ බාබර් සාප්පු සඳහා සාදන ලද වෙන් කිරීමේ යෙදුමකි. ඔබේ පාරිභෝගිකයින් ඕනෑම දුරකථනයකින් වෙන් කරයි, ඔබේ පුටුව පිරී තිබේ, ඔබ දවස පාලනය කරන්නේ එක් සරල උපකරණ පුවරුවකිනි.",
+  "Register your shop": "ඔබේ සාප්පුව ලියාපදිංචි කරන්න",
+  "Chat on WhatsApp": "WhatsApp හි කතා කරන්න",
+  "Prefer to talk first? Call us — we can set it up with you.":
+    "මුලින් කතා කිරීමට කැමතිද? අපට කතා කරන්න — අපි ඔබ සමඟ එය සකසන්නෙමු.",
+  "What you get": "ඔබට ලැබෙන දේ",
+  "Online bookings, 24/7": "අන්තර්ජාල වෙන් කිරීම්, 24/7",
+  "Customers see your real free times and book in under a minute. No calls while you are cutting.":
+    "පාරිභෝගිකයින්ට ඔබේ සැබෑ නිදහස් වේලාවන් පෙනේ, විනාඩියකින් වෙන් කරයි. ඔබ කපන අතරතුර දුරකථන ඇමතුම් නැත.",
+  "Give walk-ins a live token and an honest wait time, so nobody crowds the door.":
+    "පැමිණෙන අමුත්තන්ට සජීවී ටෝකනයක් සහ සැබෑ රැඳී සිටීමේ වේලාවක් දෙන්න, දොර ළඟ කිසිවෙක් රැස් නොවේ.",
+  "Automatic reminders": "ස්වයංක්‍රීය මතක් කිරීම්",
+  "A day before and an hour before, customers get a reminder with your shop name and time.":
+    "දිනකට පෙර සහ පැයකට පෙර, පාරිභෝගිකයින්ට ඔබේ සාප්පු නම සහ වේලාව සමඟ මතක් කිරීමක් ලැබේ.",
+  "No card fees, no payout delays. Customers pay you directly, the way you already work.":
+    "කාඩ් ගාස්තු නැත, ගෙවීම් ප්‍රමාද නැත. පාරිභෝගිකයින් ඔබට සෘජුවම ගෙවයි, ඔබ දැනටමත් වැඩ කරන ආකාරයටම.",
+  "One link for everything": "සියල්ලට එක් සබැඳියක්",
+  "Share your shop link on WhatsApp, Instagram or Google. It works without customers installing an app.":
+    "ඔබේ සාප්පු සබැඳිය WhatsApp, Instagram හෝ Google හි බෙදාගන්න. පාරිභෝගිකයින් යෙදුමක් ස්ථාපනය නොකර වැඩ කරයි.",
+  "Your own dashboard": "ඔබේම උපකරණ පුවරුව",
+  "See today's chair, upcoming bookings, your barbers, services and hours from your phone.":
+    "අදේ පුටුව, ඉදිරි වෙන් කිරීම්, ඔබේ කොණ්ඩා කපන්නන්, සේවා සහ වේලාවන් ඔබේ දුරකථනයෙන් බලන්න.",
+  "How it works": "එය ක්‍රියා කරන ආකාරය",
+  "Create the shop, add your services, barbers and opening hours. It takes a few minutes.":
+    "සාප්පුව සාදන්න, ඔබේ සේවා, කොණ්ඩා කපන්නන් සහ විවෘත වේලාවන් එකතු කරන්න. විනාඩි කිහිපයක් ගතවේ.",
+  "Share your booking link": "ඔබේ වෙන් කිරීමේ සබැඳිය බෙදාගන්න",
+  "Put it on WhatsApp, social media or a QR code at the counter. Customers book from any phone.":
+    "එය WhatsApp, සමාජ මාධ්‍ය හෝ කවුන්ටරයේ QR කේතයක තබන්න. පාරිභෝගිකයින් ඕනෑම දුරකථනයකින් වෙන් කරයි.",
+  "Run your day": "ඔබේ දවස පවත්වන්න",
+  "Bookings, walk-ins and reminders land in one place. You keep serving; the app keeps the schedule.":
+    "වෙන් කිරීම්, පැමිණෙන අමුත්තන් සහ මතක් කිරීම් එක තැනකට එයි. ඔබ සේවය කරන්න; යෙදුම කාලසටහන තබා ගනී.",
+  "Register or ask anything": "ලියාපදිංචි වන්න හෝ ඕනෑම දෙයක් අසන්න",
+  "WhatsApp or call": "WhatsApp හෝ ඇමතුම",
+  WhatsApp: "WhatsApp",
+  "Another number": "වෙනත් අංකයක්",
+  "Send email": "විද්‍යුත් තැපෑල යවන්න",
+  "Already set up your shop?": "ඔබේ සාප්පුව දැනටමත් සකසා තිබේද?",
+  "Open your dashboard from the sign-in page.":
+    "පිවිසුම් පිටුවෙන් ඔබේ උපකරණ පුවරුව විවෘත කරන්න.",
   "Your next cut is one tap away. Real availability from local barbershops — grab a slot, walk in, and pay at the shop.":
     "ඔබේ ඊළඟ කොණ්ඩා කැපීම එක් ස්පර්ශයකින්. ඔබ අසල බාබර් සාප්පුවල සැබෑ ලබා ගැනීමේ හැකියාව — වේලාවක් ගන්න, පැමිණෙන්න, සාප්පුවේදී ගෙවන්න.",
   Customers: "පාරිභෝගිකයින්",
@@ -163,8 +205,8 @@ const si: Dict = {
   "Your place in the queue follows the barber you pick.":
     "ඔබ තෝරන කොණ්ඩා කපන්නා අනුව ඔබේ පෝලිම් ස්ථානය තීරණය වේ.",
   Other: "වෙනත්",
-  "Not listed? Join the walk-in queue.":
-    "ලැයිස්තුවේ නැද්ද? පෝලිමට එකතු වන්න.",
+  "Preferred cut? Add it in the note when you book.":
+    "කැමති කැපුමක්ද? වෙන් කිරීමේදී සටහනේ සඳහන් කරන්න.",
   "Choose a time": "වේලාවක් තෝරන්න",
   "Pick a day": "දවසක් තෝරන්න",
   "Next 14 days · {service}": "ඉදිරි දින 14 · {service}",
@@ -515,6 +557,48 @@ const ta: Dict = {
   "How booking works": "முன்பதிவு எப்படி வேலை செய்கிறது",
   "List your shop": "உங்கள் கடையைப் பட்டியலிடுங்கள்",
   "Shop sign in": "கடை உள்நுழைவு",
+  "Put your barbershop online — without the paperwork.":
+    "உங்கள் முடிதிருத்தும் கடையை ஆன்லைனில் கொண்டு வாருங்கள் — காகித வேலைகள் இல்லாமல்.",
+  "bookbarber.lk is a booking app made for Sri Lankan barbershops. Your customers book from any phone, your chair stays full, and you run the day from one simple dashboard.":
+    "bookbarber.lk இலங்கை முடிதிருத்தும் கடைகளுக்காக உருவாக்கப்பட்ட முன்பதிவு ஆப். உங்கள் வாடிக்கையாளர்கள் எந்த ஃபோனிலிருந்தும் முன்பதிவு செய்வார்கள், உங்கள் நாற்காலி நிரம்பியிருக்கும், ஒரு எளிய டாஷ்போர்டில் உங்கள் நாளை நடத்துங்கள்.",
+  "Register your shop": "உங்கள் கடையைப் பதிவு செய்யுங்கள்",
+  "Chat on WhatsApp": "WhatsApp-இல் பேசுங்கள்",
+  "Prefer to talk first? Call us — we can set it up with you.":
+    "முதலில் பேச விரும்புகிறீர்களா? எங்களை அழையுங்கள் — நாங்கள் உங்களுடன் அமைத்துத் தருகிறோம்.",
+  "What you get": "உங்களுக்குக் கிடைப்பவை",
+  "Online bookings, 24/7": "ஆன்லைன் முன்பதிவுகள், 24/7",
+  "Customers see your real free times and book in under a minute. No calls while you are cutting.":
+    "வாடிக்கையாளர்கள் உங்கள் உண்மையான காலி நேரங்களைப் பார்த்து ஒரு நிமிடத்தில் முன்பதிவு செய்வார்கள். நீங்கள் வெட்டும்போது ஃபோன் அழைப்புகள் இல்லை.",
+  "Give walk-ins a live token and an honest wait time, so nobody crowds the door.":
+    "நேரடியாக வருபவர்களுக்கு நேரடி டோக்கனும் உண்மையான காத்திருப்பு நேரமும் கொடுங்கள், கதவருகே யாரும் கூடுவதில்லை.",
+  "Automatic reminders": "தானியங்கி நினைவூட்டல்கள்",
+  "A day before and an hour before, customers get a reminder with your shop name and time.":
+    "ஒரு நாள் முன்பும் ஒரு மணி நேரம் முன்பும், உங்கள் கடை பெயர் மற்றும் நேரத்துடன் வாடிக்கையாளர்களுக்கு நினைவூட்டல் வரும்.",
+  "No card fees, no payout delays. Customers pay you directly, the way you already work.":
+    "கார்டு கட்டணங்கள் இல்லை, பணம் தாமதமில்லை. வாடிக்கையாளர்கள் நேரடியாக உங்களுக்குப் பணம் செலுத்துவார்கள், நீங்கள் இப்போது வேலை செய்வது போலவே.",
+  "One link for everything": "எல்லாவற்றுக்கும் ஒரு இணைப்பு",
+  "Share your shop link on WhatsApp, Instagram or Google. It works without customers installing an app.":
+    "உங்கள் கடை இணைப்பை WhatsApp, Instagram அல்லது Google-இல் பகிருங்கள். வாடிக்கையாளர்கள் ஆப் நிறுவாமல் வேலை செய்யும்.",
+  "Your own dashboard": "உங்கள் சொந்த டாஷ்போர்டு",
+  "See today's chair, upcoming bookings, your barbers, services and hours from your phone.":
+    "இன்றைய நாற்காலி, வரவிருக்கும் முன்பதிவுகள், உங்கள் முடிதிருத்துபவர்கள், சேவைகள் மற்றும் நேரங்களை உங்கள் ஃபோனில் பாருங்கள்.",
+  "How it works": "இது எப்படி வேலை செய்கிறது",
+  "Create the shop, add your services, barbers and opening hours. It takes a few minutes.":
+    "கடையை உருவாக்கி, உங்கள் சேவைகள், முடிதிருத்துபவர்கள் மற்றும் திறந்த நேரங்களைச் சேர்க்கவும். சில நிமிடங்கள் மட்டுமே.",
+  "Share your booking link": "உங்கள் முன்பதிவு இணைப்பைப் பகிருங்கள்",
+  "Put it on WhatsApp, social media or a QR code at the counter. Customers book from any phone.":
+    "அதை WhatsApp, சமூக வலைத்தளம் அல்லது கவுண்டரில் உள்ள QR குறியீட்டில் வைக்கவும். வாடிக்கையாளர்கள் எந்த ஃபோனிலிருந்தும் முன்பதிவு செய்வார்கள்.",
+  "Run your day": "உங்கள் நாளை நடத்துங்கள்",
+  "Bookings, walk-ins and reminders land in one place. You keep serving; the app keeps the schedule.":
+    "முன்பதிவுகள், நேரடி வருகைகள் மற்றும் நினைவூட்டல்கள் ஒரே இடத்தில். நீங்கள் சேவை செய்யுங்கள்; ஆப் அட்டவணையைப் பராமரிக்கும்.",
+  "Register or ask anything": "பதிவு செய்யுங்கள் அல்லது எதையும் கேளுங்கள்",
+  "WhatsApp or call": "WhatsApp அல்லது அழைப்பு",
+  WhatsApp: "WhatsApp",
+  "Another number": "மற்றொரு எண்",
+  "Send email": "மின்னஞ்சல் அனுப்பு",
+  "Already set up your shop?": "உங்கள் கடையை ஏற்கனவே அமைத்துவிட்டீர்களா?",
+  "Open your dashboard from the sign-in page.":
+    "உள்நுழைவுப் பக்கத்திலிருந்து உங்கள் டாஷ்போர்டைத் திறக்கவும்.",
   "Your next cut is one tap away. Real availability from local barbershops — grab a slot, walk in, and pay at the shop.":
     "உங்கள் அடுத்த வெட்டு ஒரு தட்டலில். உள்ளூர் முடிதிருத்தும் கடைகளின் உண்மையான நேரங்கள் — நேரத்தைப் பிடியுங்கள், நேரடியாக வாருங்கள், கடையில் பணம் செலுத்துங்கள்.",
   Customers: "வாடிக்கையாளர்கள்",
@@ -587,8 +671,8 @@ const ta: Dict = {
   "Your place in the queue follows the barber you pick.":
     "நீங்கள் தேர்ந்தெடுக்கும் முடிதிருத்துபவருக்கு ஏற்ப உங்கள் வரிசை இடம் மாறும்.",
   Other: "மற்றவை",
-  "Not listed? Join the walk-in queue.":
-    "பட்டியலில் இல்லையா? வரிசையில் சேருங்கள்.",
+  "Preferred cut? Add it in the note when you book.":
+    "விருப்பமான வெட்டா? முன்பதிவு செய்யும் போது குறிப்பில் எழுதுங்கள்.",
   "Choose a time": "நேரத்தைத் தேர்ந்தெடுங்கள்",
   "Pick a day": "நாளைத் தேர்ந்தெடுங்கள்",
   "Next 14 days · {service}": "அடுத்த 14 நாட்கள் · {service}",
