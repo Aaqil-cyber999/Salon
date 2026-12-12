@@ -731,6 +731,8 @@ const statements = [
      v_token text;
      v_booking public.bookings;
      v_attempt int := 0;
+     v_next timestamptz;
+     v_i int;
      v_alphabet constant text := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
    BEGIN
      SELECT * INTO v_shop FROM public.shops
@@ -823,7 +825,22 @@ const statements = [
          'code', 'slot_unavailable', 'message', 'That barber does not offer this service.'));
      END IF;
 
+     /* Join the tail of that barber's active work so a second walk-in (or a
+      * second QR scan) queues instead of failing the overlap constraint. */
      v_start := now();
+     FOR v_i IN 1..50 LOOP
+       SELECT max(b.occupies_until) INTO v_next
+         FROM public.bookings b
+        WHERE b.shop_id = v_shop.id
+          AND b.staff_id = v_staff
+          AND b.status IN ('pending', 'confirmed', 'arrived', 'in_progress')
+          AND b.starts_at < v_start
+              + make_interval(mins => v_service.duration_minutes + COALESCE(v_settings.buffer_minutes, 0))
+          AND b.occupies_until > v_start;
+       EXIT WHEN v_next IS NULL;
+       v_start := v_next;
+     END LOOP;
+
      v_ends := v_start + make_interval(mins => v_service.duration_minutes);
      v_occ := v_ends + make_interval(mins => v_settings.buffer_minutes);
 
@@ -1605,6 +1622,8 @@ const statements = [
      v_token text;
      v_booking public.bookings;
      v_attempt int := 0;
+     v_next timestamptz;
+     v_i int;
      v_alphabet constant text := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
    BEGIN
      IF NOT public.static_is_member(p_shop_id) THEN
@@ -1654,7 +1673,25 @@ const statements = [
          'code', 'walk_ins_disabled',
          'message', 'Walk-ins are turned off for this shop. Book an appointment instead.'));
      END IF;
-     v_start := CASE WHEN p_now THEN now() ELSE p_starts_at END;
+     /* A walk-in queues behind that barber's active work; it must never
+      * overlap, otherwise a busy barber rejects every new arrival. */
+     IF p_now THEN
+       v_start := now();
+       FOR v_i IN 1..50 LOOP
+         SELECT max(b.occupies_until) INTO v_next
+           FROM public.bookings b
+          WHERE b.shop_id = p_shop_id
+            AND b.staff_id = p_staff_id
+            AND b.status IN ('pending', 'confirmed', 'arrived', 'in_progress')
+            AND b.starts_at < v_start
+                + make_interval(mins => v_service.duration_minutes + COALESCE(v_settings.buffer_minutes, 0))
+            AND b.occupies_until > v_start;
+         EXIT WHEN v_next IS NULL;
+         v_start := v_next;
+       END LOOP;
+     ELSE
+       v_start := p_starts_at;
+     END IF;
 
      v_ends := v_start + make_interval(mins => v_service.duration_minutes);
      v_occ := v_ends + make_interval(mins => v_settings.buffer_minutes);

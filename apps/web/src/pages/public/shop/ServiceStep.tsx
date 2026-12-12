@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Button } from "../../../components/ui";
 import { CheckIcon, ScissorsIcon } from "../../../components/icons";
 import { formatDuration, formatMoney } from "../../../lib/format";
@@ -49,16 +50,19 @@ export function ServiceStep({
               ) : null}
             </button>
           ))}
-          <div className="flex items-center justify-between rounded-xl border border-dashed border-ink-300 bg-paper px-3.5 py-3 text-left">
+          <Link
+            to={`/walkin/${shop.slug}`}
+            className="flex items-center justify-between rounded-xl border border-ink-200 bg-paper px-3.5 py-3 text-left transition hover:border-ink-300 active:scale-[0.99] motion-reduce:active:scale-100"
+          >
             <span className="min-w-0">
               <span className="block text-sm font-medium text-ink-900">
                 {t("Other")}
               </span>
               <span className="mt-0.5 block text-xs text-ink-500">
-                {t("Preferred cut? Add it in the note when you book.")}
+                {t("Not listed? Join the walk-in queue.")}
               </span>
             </span>
-          </div>
+          </Link>
         </div>
       </div>
 
