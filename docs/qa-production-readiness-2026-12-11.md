@@ -1,9 +1,9 @@
 # Production readiness — 2026-12-11
 
 Environment: hosted Supabase project `otsjwmovabacjwvmhalb`, live GitHub Pages
-build `index-D6ntgO97.js` (https://aaqil-cyber999.github.io/Salon/), plus a
-disposable local Postgres 16 + API stack for load testing. No deploy, DNS or
-production configuration changes were made during this run.
+build `index-sQTPmAG0.js` (https://aaqil-cyber999.github.io/Salon/, deployed
+from `593fc19`), plus a disposable local Postgres 16 + API stack for load
+testing. No DNS or production configuration changes were made during this run.
 
 Reproduce the backend half with:
 
@@ -44,8 +44,7 @@ refusals reuse the generic "That time was just taken" copy from `slot_check`.
 - anon `PATCH bookings` and `INSERT email_outbox` → 401
 - anon RPC `static_is_admin` and `shop_update_booking_status` → 401
 - owner dashboard (Ceylon Fade) loads with staff/service/settings pages
-- Limitation: no barber-role login was exercised end-to-end; the staff scoping
-  guard in `shop_update_booking_status` was reviewed, not executed.
+- barber scoping is now exercised end-to-end through the real UI (see §9)
 
 ## 4. Appointments and walk-in queue conflicts — PASS
 
@@ -101,12 +100,60 @@ never targeted:
   behaviour on device, and update prompts across OS versions. Needs a manual
   device pass.
 
+## 9. End-to-end role and CRUD suite — PASS (2026-12-12)
+
+A production-mode web build (`VITE_BASE=/Salon/`,
+`VITE_PUBLIC_DATA_MODE=supabase`) was served locally and driven with headless
+Chrome against the hosted Supabase project. Every fixture was prefixed `QA UI`
+and removed in `finally`; the teardown reports zero leftover rows.
+
+| Suite | Result |
+| --- | --- |
+| `scripts/_role-ui-check.mjs` — real UI per role | **83 passed, 0 failed** |
+| `scripts/_role-security-test.mjs` — scoping/IDOR/write guards | **47 passed, 0 failed** |
+| `scripts/_role-crud-test.mjs` — live CRUD + admin lifecycle | **27 passed, 0 failed** |
+| `scripts/_live-smoke.mjs` — deployed Pages site | **9 passed, 0 failed** |
+
+What the UI suite proves:
+
+- **Owner**: signs in through the form, sees Today/Customers/Stats/Settings and
+  no admin nav, opens a booking and gets the Reassign panel, switches
+  Upcoming/Completed/Cancelled, adds→edits→removes a service, adds a barber then
+  deactivates it (the product's "delete"), adds→deletes blocked time and a shop
+  closure.
+- **Public customer**: home lists the live shop, the bell and "Find my booking"
+  link render, picks service/barber/time, submits details, lands on the manage
+  link, shows a `BK-` reference, and the row persists in the database.
+- **Phone lookup**: `/find-booking` with a phone opens the matching booking and
+  shows its reference.
+- **Platform admin**: signs in, loads cross-shop appointments, opens one, and
+  does not see owner-only reassignment.
+- **Barber**: signs in with a temporary auth user, sees only their own chair,
+  cannot see Customers/Settings/services edit or the admin area, opens their
+  booking and marks the customer arrived; the dashboard has no horizontal
+  overflow at 390 px.
+- No uncaught exceptions or unexpected console errors during the run.
+
+Deployment: `593fc19` pushed to `main`; "Deploy web to GitHub Pages" finished
+**success** (build + deploy). Live asset `index-sQTPmAG0.js` returns 200 and the
+deployed home, `/find-booking`, `/shop/ceylon-fade` and `/login` render with a
+clean console.
+
+Caveat (test harness only): the QA host clock ran ~5.5 h behind the database
+clock, so the browser offered early-morning slots the server correctly refused
+as past. The suite now derives a server-safe slot from the database before
+booking. This is clock skew in the test machine, not an app defect.
+
 ## Open items
 
 1. Resend: verify sending domain, set `EMAIL_FROM`, rotate the chat-pasted key,
    add the Database Webhook in the Supabase Dashboard. Barber/owner copies
    stay blocked to third-party addresses until then.
-2. Manual PWA install/offline pass on Android, iOS and desktop.
-3. Demo-shop leftovers from earlier QA sessions (`QA queue-test…`, `W-001–W-008`,
+2. Turnstile: create the Cloudflare widget and set `TURNSTILE_SECRET_KEY` /
+   `VITE_TURNSTILE_SITE_KEY` before applying migration `0006`; booking currently
+   uses the direct RPC (`cf7d740`) and works without it.
+3. Manual PWA install/offline/push pass on real Android, iOS and desktop
+   devices; in-app browsers deny notification permission.
+4. Demo-shop leftovers from earlier QA sessions (`QA queue-test…`, `W-001–W-008`,
    all cancelled) remain on Ceylon Fade's finished list; safe to delete if the
    clean look matters.
