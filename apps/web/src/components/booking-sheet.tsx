@@ -197,7 +197,9 @@ export function BookingSheet({
                       : undefined
                   }
                   loading={status.isPending && status.variables?.to === to}
-                  onClick={() => status.mutate({ id: booking.id, to })}
+                  onClick={() =>
+                    status.mutate({ id: booking.id, to }, { onSuccess: onClose })
+                  }
                 >
                   {t(actionLabel(to))}
                 </Button>
@@ -216,7 +218,10 @@ export function BookingSheet({
                   const target = actions.includes("rejected")
                     ? "rejected"
                     : "cancelled";
-                  status.mutate({ id: booking.id, to: target, reason });
+                  status.mutate(
+                    { id: booking.id, to: target, reason },
+                    { onSuccess: onClose },
+                  );
                 }}
               >
                 <XIcon size={13} /> {t("Cancel with a reason")}
