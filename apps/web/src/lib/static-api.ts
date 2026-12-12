@@ -1138,7 +1138,7 @@ async function adminShop(shopId: string): Promise<AdminShopResponse> {
       .eq("shop_id", shopId)
       .maybeSingle(),
     ownersForShops([shopId]),
-    (await client()).from("bookings").select("status,starts_at").eq("shop_id", shopId),
+    (await client()).from("bookings").select("status,starts_at,source").eq("shop_id", shopId),
     (await client()).from("staff").select("id").eq("shop_id", shopId),
   ]);
   const error =
@@ -1153,6 +1153,24 @@ async function adminShop(shopId: string): Promise<AdminShopResponse> {
       (row.status === "pending" || row.status === "confirmed"),
   ).length;
 
+  let appointmentCount = 0;
+  let appointmentCompleted = 0;
+  let walkInCount = 0;
+  let walkInCompleted = 0;
+  for (const row of bookings) {
+    const isAppointment = row.source === "online";
+    const isWalkIn = row.source === "walk_in" || row.source === "manual";
+    const isCompleted = row.status === "completed";
+    if (isAppointment) {
+      appointmentCount++;
+      if (isCompleted) appointmentCompleted++;
+    }
+    if (isWalkIn) {
+      walkInCount++;
+      if (isCompleted) walkInCompleted++;
+    }
+  }
+
   return {
     shop: mapShop(shopRes.data as AnyRow),
     settings: mapSettings(settingsRes.data as AnyRow),
@@ -1161,6 +1179,10 @@ async function adminShop(shopId: string): Promise<AdminShopResponse> {
     bookingCount: bookings.length,
     upcomingCount: upcoming,
     staffCount: (staffRes.data ?? []).length,
+    appointmentCount,
+    appointmentCompleted,
+    walkInCount,
+    walkInCompleted,
   };
 }
 
