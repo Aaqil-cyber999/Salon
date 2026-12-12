@@ -25,6 +25,7 @@
 import webpush from "npm:web-push@3.6.7";
 import {
   classifyReminder,
+  isCustomReminderDue,
   reminderMessage,
   REMINDER_WINDOWS,
   type ReminderKind,
@@ -148,6 +149,10 @@ async function subscribe(body: Record<string, unknown>): Promise<Response> {
     return json({ ok: true, enabled: 0, skipped: 0 });
   }
 
+  const reminderMinutes = typeof body.reminderMinutes === "number"
+    ? Math.max(5, Math.min(180, Math.round(body.reminderMinutes)))
+    : 60;
+
   let enabled = 0;
   let skipped = 0;
   for (const token of tokens) {
@@ -172,6 +177,7 @@ async function subscribe(body: Record<string, unknown>): Promise<Response> {
           endpoint: subscription.endpoint,
           p256dh: subscription.p256dh,
           auth: subscription.auth,
+          reminder_minutes: reminderMinutes,
         }),
       },
     );
@@ -204,6 +210,32 @@ async function unsubscribe(body: Record<string, unknown>): Promise<Response> {
   return json({ ok: true, removed });
 }
 
+async function updateReminder(body: Record<string, unknown>): Promise<Response> {
+  const tokens = readTokens(body.bookingTokens);
+  const reminderMinutes = typeof body.reminderMinutes === "number"
+    ? Math.max(5, Math.min(180, Math.round(body.reminderMinutes)))
+    : 60;
+  if (tokens.length === 0) {
+    return json({ ok: true, updated: 0 });
+  }
+
+  let updated = 0;
+  for (const token of tokens) {
+    const booking = await bookingByToken(token, "id");
+    if (!booking) continue;
+    const response = await fetch(
+      `${SUPABASE_URL}/rest/v1/push_subscriptions?booking_id=eq.${booking.id}`,
+      {
+        method: "PATCH",
+        headers: restHeaders({ Prefer: "return=minimal" }),
+        body: JSON.stringify({ reminder_minutes: reminderMinutes }),
+      },
+    );
+    if (response.ok) updated += 1;
+  }
+  return json({ ok: true, updated });
+}
+
 async function fetchDueBookings(
   kind: ReminderKind,
   now: number,
@@ -223,11 +255,27 @@ async function fetchDueBookings(
   return (await response.json()) as BookingRow[];
 }
 
-type StoredSubscription = Subscription & { id: string };
+/** Fetches bookings within the widest custom reminder window (up to 3 hours). */
+async function fetchCustomDueBookings(now: number): Promise<BookingRow[]> {
+  const from = new Date(now).toISOString();
+  const to = new Date(now + 190 * 60_000).toISOString();
+  const url = new URL(`${SUPABASE_URL}/rest/v1/bookings`);
+  url.searchParams.set("select", "id,starts_at,status,shop:shops(name,timezone)");
+  url.searchParams.set("status", "in.(pending,confirmed)");
+  url.searchParams.set("and", `(starts_at.gte.${from},starts_at.lte.${to})`);
+  const response = await fetch(url, { headers: restHeaders() });
+  if (!response.ok) {
+    console.error("custom due bookings query failed", response.status);
+    return [];
+  }
+  return (await response.json()) as BookingRow[];
+}
+
+type StoredSubscription = Subscription & { id: string; reminder_minutes: number };
 
 async function subscriptionsFor(bookingId: string): Promise<StoredSubscription[]> {
   const response = await fetch(
-    `${SUPABASE_URL}/rest/v1/push_subscriptions?booking_id=eq.${bookingId}&select=id,endpoint,p256dh,auth`,
+    `${SUPABASE_URL}/rest/v1/push_subscriptions?booking_id=eq.${bookingId}&select=id,endpoint,p256dh,auth,reminder_minutes`,
     { headers: restHeaders() },
   );
   if (!response.ok) return [];
@@ -616,6 +664,56 @@ async function drain(): Promise<Response> {
     }
   }
 
+  /* Custom per-subscription reminders: each subscription has its own
+   * reminder_minutes. Fetch upcoming bookings and check each subscription. */
+  const customBookings = await fetchCustomDueBookings(now);
+  for (const booking of customBookings) {
+    const subscriptions = await subscriptionsFor(booking.id);
+    if (subscriptions.length === 0) continue;
+    summary.bookings += 1;
+
+    for (const subscription of subscriptions) {
+      if (!isCustomReminderDue(booking.starts_at, subscription.reminder_minutes, now)) continue;
+      const delivered = await deliveredSubscriptionIds("custom", [subscription.id]);
+      if (delivered.has(subscription.id)) continue;
+
+      const message = reminderMessage(
+        "custom",
+        booking.starts_at,
+        booking.shop?.timezone || "Asia/Colombo",
+        booking.shop?.name || "your barbershop",
+        subscription.reminder_minutes,
+      );
+      const payload = JSON.stringify({
+        ...message,
+        tag: `custom-${booking.id}`,
+        url: APP_URL ? `${APP_URL}/find-booking` : "/find-booking",
+      });
+
+      try {
+        await webpush.sendNotification(
+          {
+            endpoint: subscription.endpoint,
+            keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+          },
+          payload,
+          { TTL: 15 * 60 },
+        );
+        await markDelivered(subscription.id, "custom");
+        summary.sent += 1;
+      } catch (error) {
+        summary.failed += 1;
+        const status = (error as { statusCode?: number }).statusCode;
+        if (status === 404 || status === 410) {
+          await removeSubscription(subscription.id);
+          summary.removed += 1;
+        } else {
+          console.error("custom push send failed", status ?? error);
+        }
+      }
+    }
+  }
+
   /* Safety net: flush broadcasts whose immediate send failed or that were
    * inserted directly through the database RPC. */
   for (const notification of await pendingNotifications()) {
@@ -660,6 +758,7 @@ Deno.serve(async (request) => {
   if (body.action === "broadcast") return broadcast(request, body);
   if (body.action === "subscribe") return subscribe(body);
   if (body.action === "unsubscribe") return unsubscribe(body);
+  if (body.action === "update_reminder") return updateReminder(body);
 
   return json(
     { error: { code: "validation_error", message: "Unknown action." } },

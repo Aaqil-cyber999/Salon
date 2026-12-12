@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  disableReminders,
   enableReminders,
   fetchNotifications,
   hasPushSubscription,
@@ -11,12 +10,21 @@ import {
   pushPermission,
   pushSupported,
   storedBookingTokens,
+  updateReminderTime,
   type InboxNotification,
   type PushPermission,
 } from "../lib/push";
 import { useI18n } from "../lib/i18n";
 import { BellIcon } from "./icons";
-import { Button, Spinner, useToast } from "./ui";
+import { Select, Spinner, useToast } from "./ui";
+
+const REMINDER_OPTIONS = [
+  { value: 15, label: "15 minutes before" },
+  { value: 30, label: "30 minutes before" },
+  { value: 60, label: "1 hour before" },
+  { value: 120, label: "2 hours before" },
+  { value: 180, label: "3 hours before" },
+];
 
 function formatWhen(value: string): string {
   const date = new Date(value);
@@ -37,7 +45,7 @@ export function NotificationBell() {
     pushPermission(),
   );
   const [subscribed, setSubscribed] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [reminderMinutes, setReminderMinutes] = useState(60);
   const [inbox, setInbox] = useState<InboxNotification[]>([]);
   const [inboxLoading, setInboxLoading] = useState(true);
   const [seenAt, setSeenAt] = useState<string | null>(() =>
@@ -108,68 +116,38 @@ export function NotificationBell() {
     navigate(target);
   }
 
-  async function turnOn() {
+  async function handleReminderChange(value: number) {
+    setReminderMinutes(value);
     const list = tokens.length > 0 ? tokens : storedBookingTokens();
-    if (list.length === 0) {
-      toast.push({
-        tone: "info",
-        title: t("No saved bookings on this device"),
-        description: t(
-          "Open your booking link or find your booking by phone number, then turn reminders on.",
-        ),
-      });
-      return;
-    }
-    setBusy(true);
+    if (list.length === 0) return;
     try {
-      const result = await enableReminders(list);
-      setSubscribed(true);
-      setPermission(pushPermission());
+      if (!subscribed) {
+        const result = await enableReminders(list, value);
+        setSubscribed(result.enabled > 0);
+        setPermission(pushPermission());
+      } else {
+        await updateReminderTime(list, value);
+      }
       toast.push({
         tone: "success",
-        title: t("Reminders are on"),
-        description:
-          result.enabled > 0
-            ? t(
-                "We will remind you the day before and 1 hour before your appointment.",
-              )
-            : t(
-                "Open a current booking link to enable reminders for that appointment.",
-              ),
+        title: t("Reminder updated"),
+        description: t(
+          "We will notify you {time} before your appointment.",
+          { time: t(REMINDER_OPTIONS.find((o) => o.value === value)?.label ?? "") },
+        ),
       });
     } catch (error) {
       toast.push({
         tone: "error",
-        title: t("Could not turn on reminders"),
+        title: t("Could not update reminder"),
         description:
           error instanceof Error ? error.message : t("Please try again."),
       });
-    } finally {
-      setBusy(false);
     }
   }
 
-  async function turnOff() {
-    setBusy(true);
-    try {
-      await disableReminders(storedBookingTokens());
-      setSubscribed(false);
-      toast.push({
-        tone: "success",
-        title: t("Reminders turned off"),
-        description: t("This device will not receive appointment notifications."),
-      });
-    } catch (error) {
-      toast.push({
-        tone: "error",
-        title: t("Could not turn off reminders"),
-        description:
-          error instanceof Error ? error.message : t("Please try again."),
-      });
-    } finally {
-      setBusy(false);
-    }
-  }
+  const showReminderPicker =
+    configured && supported && permission !== "denied" && tokens.length > 0;
 
   return (
     <div ref={wrapRef}>
@@ -221,69 +199,35 @@ export function NotificationBell() {
             )}
           </div>
 
-          <div className="my-3 border-t border-ink-100" />
-
-          <p className="text-xs font-semibold text-ink-900">
-            {t("Appointment reminders")}
-          </p>
-
-          {!configured ? (
-            <p className="mt-2 text-xs leading-relaxed text-ink-500">
-              {t("Appointment reminders are not switched on for this website yet.")}
-            </p>
-          ) : !supported ? (
-            <p className="mt-2 text-xs leading-relaxed text-ink-500">
-              {t(
-                "This browser cannot show notifications. On iPhone, add this website to your Home Screen first, then open it from there.",
-              )}
-            </p>
-          ) : permission === "denied" ? (
-            <p className="mt-2 text-xs leading-relaxed text-ink-500">
-              {t(
-                "Notifications are blocked for this site. Allow them in your browser settings, then try again.",
-              )}
-            </p>
-          ) : subscribed ? (
+          {showReminderPicker ? (
             <>
-              <p className="mt-2 text-xs leading-relaxed text-ink-500">
-                {t(
-                  "Reminders are on for the bookings saved on this device: the day before at the same time, and 1 hour before.",
-                )}
+              <div className="my-3 border-t border-ink-100" />
+              <p className="text-xs font-semibold text-ink-900">
+                {t("Appointment reminders")}
               </p>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="mt-3 w-full"
-                loading={busy}
-                onClick={() => void turnOff()}
-              >
-                {t("Turn off reminders")}
-              </Button>
-            </>
-          ) : (
-            <>
-              <p className="mt-2 text-xs leading-relaxed text-ink-500">
-                {tokens.length > 0
-                  ? t(
-                      "Get a reminder the day before and 1 hour before your appointment. The salon name and time are included.",
-                    )
-                  : t(
-                      "Open your booking link (or find it by phone number) so we know which appointment to remind you about.",
-                    )}
+              <p className="mt-1 text-xs leading-relaxed text-ink-500">
+                {subscribed
+                  ? t("You will get a push notification before your appointment.")
+                  : t("Get a push notification before your appointment.")}
               </p>
-              {tokens.length > 0 ? (
-                <Button
-                  variant="accent"
-                  size="sm"
-                  className="mt-3 w-full"
-                  loading={busy}
-                  onClick={() => void turnOn()}
+              <div className="mt-2 flex items-center gap-2">
+                <label className="text-xs text-ink-600">{t("Remind me")}</label>
+                <Select
+                  value={reminderMinutes}
+                  onChange={(event) =>
+                    void handleReminderChange(Number(event.target.value))
+                  }
+                  className="h-9 text-xs"
                 >
-                  {t("Turn on reminders")}
-                </Button>
-              ) : null}
+                  {REMINDER_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {t(option.label)}
+                    </option>
+                  ))}
+                </Select>
+              </div>
             </>
-          )}
+          ) : null}
         </div>
       ) : null}
     </div>

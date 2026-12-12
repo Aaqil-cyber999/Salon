@@ -103,6 +103,7 @@ export async function hasPushSubscription(): Promise<boolean> {
 
 export async function enableReminders(
   tokens: string[],
+  reminderMinutes = 60,
 ): Promise<{ enabled: number; skipped: number }> {
   if (!pushConfigured()) {
     throw new Error("Notifications are not set up for this app yet.");
@@ -132,12 +133,25 @@ export async function enableReminders(
     action: "subscribe",
     bookingTokens: tokens,
     subscription: subscription.toJSON(),
+    reminderMinutes,
   });
 
   return {
     enabled: Number(result.enabled ?? 0),
     skipped: Number(result.skipped ?? 0),
   };
+}
+
+export async function updateReminderTime(
+  tokens: string[],
+  reminderMinutes: number,
+): Promise<{ updated: number }> {
+  const result = await callPushFunction({
+    action: "update_reminder",
+    bookingTokens: tokens,
+    reminderMinutes,
+  });
+  return { updated: Number(result.updated ?? 0) };
 }
 
 export async function disableReminders(tokens: string[]): Promise<void> {

@@ -2,7 +2,7 @@
  * tests. Appointment start times are UTC instants; the message clock time is
  * rendered in the shop's own timezone. */
 
-export type ReminderKind = "day_before" | "hour_before";
+export type ReminderKind = "day_before" | "hour_before" | "custom";
 
 const MINUTE_MS = 60_000;
 
@@ -14,6 +14,7 @@ export const REMINDER_WINDOWS: Record<
 > = {
   hour_before: { fromMinutes: 45, toMinutes: 75 },
   day_before: { fromMinutes: 23 * 60 + 45, toMinutes: 24 * 60 + 15 },
+  custom: { fromMinutes: 0, toMinutes: 0 },
 };
 
 export function classifyReminder(
@@ -44,6 +45,27 @@ export function classifyReminder(
   return null;
 }
 
+/** Checks whether a booking is within the custom reminder window. */
+export function isCustomReminderDue(
+  startsAt: string | Date,
+  reminderMinutes: number,
+  now: Date | number = new Date(),
+): boolean {
+  const startMs =
+    typeof startsAt === "string"
+      ? Date.parse(startsAt)
+      : startsAt.getTime();
+  if (!Number.isFinite(startMs)) return false;
+
+  const nowMs = typeof now === "number" ? now : now.getTime();
+  const minutesUntil = (startMs - nowMs) / MINUTE_MS;
+
+  const windowBefore = reminderMinutes - 5;
+  const windowAfter = reminderMinutes + 10;
+
+  return minutesUntil >= windowBefore && minutesUntil <= windowAfter;
+}
+
 function clockLabel(startsAt: string | Date, timeZone: string): string {
   const date = typeof startsAt === "string" ? new Date(startsAt) : startsAt;
   try {
@@ -68,6 +90,7 @@ export function reminderMessage(
   startsAt: string | Date,
   timeZone: string,
   shopName: string,
+  reminderMinutes?: number,
 ): { title: string; body: string; tag: string } {
   const time = clockLabel(startsAt, timeZone);
   if (kind === "day_before") {
@@ -75,6 +98,17 @@ export function reminderMessage(
       title: "Appointment tomorrow",
       body: `Tomorrow at ${time} · ${shopName}`,
       tag: `day-before-${time}`,
+    };
+  }
+  if (kind === "custom" && reminderMinutes) {
+    const label =
+      reminderMinutes >= 60
+        ? `${reminderMinutes / 60} hour${reminderMinutes > 60 ? "s" : ""}`
+        : `${reminderMinutes} minutes`;
+    return {
+      title: `Appointment in ${label}`,
+      body: `At ${time} · ${shopName}`,
+      tag: `custom-${reminderMinutes}-${time}`,
     };
   }
   return {
