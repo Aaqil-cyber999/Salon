@@ -46,7 +46,10 @@ export function Sheet({
      * backdrop-filter layer above the panel, so the dialog appears to never
      * open even though it is in the DOM. */
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6"
+      className={cn(
+        "fixed inset-0 z-50 flex justify-center sm:items-center sm:p-6",
+        variant === "dialog" ? "items-center p-4" : "items-end",
+      )}
       style={{ isolation: "isolate" }}
     >
       <div
@@ -59,7 +62,7 @@ export function Sheet({
         aria-modal="true"
         aria-label={title}
         className={cn(
-          "max-h-sheet relative z-10 flex w-full flex-col overflow-hidden bg-paper shadow-lift",
+          "max-h-screen sm:max-h-sheet relative z-10 flex w-full flex-col overflow-hidden bg-paper shadow-lift",
           variant === "sheet"
             ? "rounded-t-3xl animate-sheet-up sm:rounded-3xl sm:animate-fade-up"
             : "rounded-3xl animate-fade-up",
