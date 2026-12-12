@@ -15,7 +15,16 @@ import { useI18n } from "../../lib/i18n";
 import { Turnstile } from "../../components/Turnstile";
 import { Button, Card, ErrorState, Field, Input } from "../../components/ui";
 import { ClockIcon, LockIcon } from "../../components/icons";
-import type { LookupManyItem } from "../../types";
+import type { PhoneLookupItem } from "../../types";
+
+/* Phone-only lookup is read-only. Opening a booking needs the reference from
+ * the confirmation, so anyone who only knows the number cannot manage it. */
+function normalizeReference(value: string | undefined): string | null {
+  if (!value) return null;
+  let reference = value.trim().toUpperCase().replace(/\s+/g, "");
+  if (/^[A-Z0-9]{6}$/.test(reference)) reference = `BK-${reference}`;
+  return /^BK-[A-Z0-9]{6}$/.test(reference) ? reference : null;
+}
 
 const schema = z.object({
   phone: z
@@ -24,6 +33,13 @@ const schema = z.object({
     .refine(
       (value) => normalizeSriLankanPhone(value) !== null,
       "Enter the phone number used for the booking.",
+    ),
+  reference: z
+    .string()
+    .optional()
+    .refine(
+      (value) => !value?.trim() || normalizeReference(value) !== null,
+      "Enter a booking reference like BK-7F3K9Q.",
     ),
 });
 
@@ -35,7 +51,7 @@ export default function FindBookingPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [formError, setFormError] = useState<string | null>(null);
-  const [results, setResults] = useState<LookupManyItem[] | null>(null);
+  const [results, setResults] = useState<PhoneLookupItem[] | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | undefined>();
   const [turnstileKey, setTurnstileKey] = useState(0);
 
@@ -43,30 +59,36 @@ export default function FindBookingPage() {
     resolver: zodResolver(schema),
     defaultValues: {
       phone: params.get("phone") ?? "",
+      reference: "",
     },
   });
-
-  function openBooking(item: LookupManyItem) {
-    saveManageToken(item.shopSlug, item.manageToken);
-    navigate(`/b/${item.manageToken}`, { replace: true });
-  }
 
   async function onSubmit(values: z.output<typeof schema>) {
     setFormError(null);
     setResults(null);
     try {
+      const reference = normalizeReference(values.reference);
+      if (reference) {
+        const response = await publicApi.lookupBookingByPhone(
+          values.phone,
+          reference,
+          turnstileToken,
+        );
+        saveManageToken(response.booking.shop.slug, response.manageToken);
+        navigate(`/b/${response.manageToken}`, { replace: true });
+        return;
+      }
+
       const response = await publicApi.lookupBookingsByPhone(
         values.phone,
         turnstileToken,
       );
       if (response.bookings.length === 0) {
         setFormError(
-          t("We could not find a booking with that phone number. Check the number and try again."),
+          t(
+            "We could not find a booking with that phone number. Check the number and try again.",
+          ),
         );
-        return;
-      }
-      if (response.bookings.length === 1) {
-        openBooking(response.bookings[0]!);
         return;
       }
       setResults(response.bookings);
@@ -129,6 +151,19 @@ export default function FindBookingPage() {
               />
             </Field>
 
+            <Field
+              label={t("Booking reference")}
+              hint={t("From your confirmation. Needed to open and change a booking.")}
+              error={maybeT(form.formState.errors.reference?.message)}
+            >
+              <Input
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="BK-7F3K9Q"
+                {...form.register("reference")}
+              />
+            </Field>
+
             {/* Lookup on the static build is rate-limited in the database but
               * has no captcha yet, so the widget would mislead. */}
             {staticSupabaseMode ? null : (
@@ -152,39 +187,30 @@ export default function FindBookingPage() {
               {t("Bookings found")}
             </h2>
             <Card className="mt-2 divide-y divide-ink-100 p-0">
-              {results.map((item) => (
-                <button
-                  key={item.booking.id}
-                  type="button"
-                  onClick={() => openBooking(item)}
-                  className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition hover:bg-ink-50 active:scale-[0.995]"
+              {results.map((item, index) => (
+                <div
+                  key={`${item.shopSlug}-${item.startsAt}-${index}`}
+                  className="px-5 py-4"
                 >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-ink-900">
-                      {item.booking.shop.name}
-                    </p>
-                    <p className="mt-0.5 truncate text-xs text-ink-500">
-                      {item.booking.serviceName} ·{" "}
-                      {formatLongDate(
-                        item.booking.startsAt,
-                        item.booking.shop.timezone,
-                      )}{" "}
-                      ·{" "}
-                      {formatTime(
-                        item.booking.startsAt,
-                        item.booking.shop.timezone,
-                      )}
-                    </p>
-                    <p className="mt-1 text-[11px] uppercase tracking-wide text-ink-400">
-                      {item.booking.reference} · {t(item.booking.status)}
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-xs font-semibold text-brand-700">
-                    {t("Open")}
-                  </span>
-                </button>
+                  <p className="truncate text-sm font-semibold text-ink-900">
+                    {item.shopName}
+                  </p>
+                  <p className="mt-0.5 truncate text-xs text-ink-500">
+                    {item.serviceName} ·{" "}
+                    {formatLongDate(item.startsAt, item.timezone)} ·{" "}
+                    {formatTime(item.startsAt, item.timezone)}
+                  </p>
+                  <p className="mt-1 text-[11px] uppercase tracking-wide text-ink-400">
+                    {t(item.status)}
+                  </p>
+                </div>
               ))}
             </Card>
+            <p className="mt-3 px-1 text-xs leading-relaxed text-ink-500">
+              {t(
+                "To open and change a booking, enter its reference from the confirmation and search again.",
+              )}
+            </p>
           </section>
         ) : null}
 
@@ -201,7 +227,7 @@ export default function FindBookingPage() {
           <LockIcon size={16} className="mt-0.5 shrink-0 text-ink-400" />
           <p>
             {t(
-              "Anyone who knows this phone number can open these bookings, so keep your phone number and booking link private.",
+              "Anyone who knows this phone number can see these appointment times. Opening or changing a booking also needs its reference.",
             )}
           </p>
         </div>

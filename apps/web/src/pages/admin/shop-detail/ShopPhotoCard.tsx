@@ -9,7 +9,7 @@ import {
   UploadIcon,
 } from "../../../components/icons";
 import { api, ApiError } from "../../../lib/api";
-import { supabase, supabaseConfigured } from "../../../lib/supabase";
+import { getSupabase, supabaseConfigured } from "../../../lib/supabase";
 
 const BUCKET = "shop-photos";
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -54,6 +54,7 @@ export function ShopPhotoCard({ shop }: { shop: ShopRecord }) {
   });
 
   async function upload(file: File) {
+    const supabase = await getSupabase();
     if (!supabase) {
       toast.push({
         tone: "error",
@@ -107,7 +108,8 @@ export function ShopPhotoCard({ shop }: { shop: ShopRecord }) {
 
   function remove() {
     const previous = storagePathOf(shop.logoUrl);
-    void save.mutateAsync(null).then(() => {
+    void save.mutateAsync(null).then(async () => {
+      const supabase = await getSupabase();
       if (previous && supabase) {
         void supabase.storage.from(BUCKET).remove([previous]);
       }

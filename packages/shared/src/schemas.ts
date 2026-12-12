@@ -131,6 +131,19 @@ export const lookupBookingsByPhoneSchema = z
   })
   .strict();
 
+export const lookupBookingByPhoneSchema = z
+  .object({
+    phone: phoneSchema,
+    reference: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .min(4)
+      .max(20),
+    turnstileToken: z.string().max(4096).optional(),
+  })
+  .strict();
+
 /* ------------------------------------------------------------------ */
 /* Dashboard                                                          */
 /* ------------------------------------------------------------------ */
@@ -391,6 +404,9 @@ export type RescheduleBookingInput = z.infer<typeof rescheduleBookingSchema>;
 export type LookupBookingInput = z.infer<typeof lookupBookingSchema>;
 export type LookupBookingsByPhoneInput = z.infer<
   typeof lookupBookingsByPhoneSchema
+>;
+export type LookupBookingByPhoneInput = z.infer<
+  typeof lookupBookingByPhoneSchema
 >;
 export type ShopProfileUpdateInput = z.infer<typeof shopProfileUpdateSchema>;
 export type ShopSettingsUpdateInput = z.infer<typeof shopSettingsUpdateSchema>;

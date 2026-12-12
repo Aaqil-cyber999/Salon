@@ -1,7 +1,10 @@
 import type { MeResponse } from "@barberbook/shared";
-import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { api, ApiError } from "./api";
-import { staticSupabaseMode, supabase } from "./supabase";
+import { getSupabase, staticSupabaseMode } from "./supabase";
+
+function isRetryableAuthError(error: { name?: string } | null | undefined): boolean {
+  return error?.name === "AuthRetryableFetchError";
+}
 
 type ShopStatus = "active" | "suspended" | "pending";
 
@@ -25,6 +28,7 @@ export async function fetchMe(): Promise<MeResponse> {
   if (!staticSupabaseMode) {
     return api.get<MeResponse>("/me", { auth: true });
   }
+  const supabase = await getSupabase();
   if (!supabase) throw new ApiError(500, "not_configured", "Sign-in is not configured.");
 
   const { data: auth, error: authError } = await supabase.auth.getUser();
@@ -32,7 +36,7 @@ export async function fetchMe(): Promise<MeResponse> {
     /* Offline or Supabase unreachable: the session is intact, so report a
      * transport error instead of pretending it was revoked. */
     const networkDown =
-      isAuthRetryableFetchError(authError) ||
+      isRetryableAuthError(authError) ||
       (typeof navigator !== "undefined" && !navigator.onLine);
     if (networkDown) {
       throw new ApiError(0, "network_error", "We could not reach the server.");

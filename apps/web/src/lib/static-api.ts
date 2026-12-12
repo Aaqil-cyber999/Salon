@@ -33,8 +33,9 @@ import type {
   WorkingHourRecord,
   WorkingHoursResponse,
 } from "../types";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "./api-error";
-import { supabase } from "./supabase";
+import { getSupabase } from "./supabase";
 
 /**
  * The hosted build has no API server. This module services the same REST
@@ -45,7 +46,8 @@ import { supabase } from "./supabase";
 type AnyRow = Record<string, any>;
 type QueryResult = { data: unknown; error: { message: string; code?: string } | null };
 
-function client() {
+async function client(): Promise<SupabaseClient> {
+  const supabase = await getSupabase();
   if (!supabase) {
     throw new ApiError(
       500,
@@ -290,22 +292,26 @@ let userIdPromise: Promise<string> | null = null;
  * scope membership lookups to the signed-in user themselves. */
 function currentUserId(): Promise<string> {
   if (!userIdPromise) {
-    userIdPromise = client()
-      .auth.getUser()
-      .then(({ data, error }) => {
-        if (error || !data.user) {
-          userIdPromise = null;
-          throw new ApiError(401, "unauthorized", "Please sign in again.");
-        }
-        return data.user.id;
-      });
+    const pending = (async () => {
+      const supabase = await client();
+      const { data, error } = await supabase.auth.getUser();
+      if (error || !data.user) {
+        userIdPromise = null;
+        throw new ApiError(401, "unauthorized", "Please sign in again.");
+      }
+      return data.user.id;
+    })();
+    userIdPromise = pending;
+    pending.catch(() => {
+      if (userIdPromise === pending) userIdPromise = null;
+    });
   }
   return userIdPromise;
 }
 
 async function loadMembershipRow(shopId: string): Promise<Membership> {
   const userId = await currentUserId();
-  const { data: member, error } = await client()
+  const { data: member, error } = await (await client())
     .from("shop_members")
     .select("id,role")
     .eq("shop_id", shopId)
@@ -315,7 +321,7 @@ async function loadMembershipRow(shopId: string): Promise<Membership> {
   if (error) raise(error);
   if (!member) notFound();
 
-  const { data: staffRow, error: staffError } = await client()
+  const { data: staffRow, error: staffError } = await (await client())
     .from("staff")
     .select("id")
     .eq("shop_id", shopId)
@@ -340,13 +346,13 @@ type ShopContext = {
 
 async function loadContextRow(shopId: string): Promise<ShopContext> {
   const [shopRes, settingsRes, staffRes] = await Promise.all([
-    client().from("shops").select("*").eq("id", shopId).maybeSingle(),
-    client()
+    (await client()).from("shops").select("*").eq("id", shopId).maybeSingle(),
+    (await client())
       .from("shop_settings")
       .select("*")
       .eq("shop_id", shopId)
       .maybeSingle(),
-    client().from("staff").select("*").eq("shop_id", shopId),
+    (await client()).from("staff").select("*").eq("shop_id", shopId),
   ]);
   const firstError = shopRes.error ?? settingsRes.error ?? staffRes.error;
   if (firstError) raise(firstError);
@@ -394,7 +400,7 @@ async function loadShopBundle(shopId: string): Promise<ShopBundle> {
 }
 
 async function fetchShopBundle(shopId: string): Promise<ShopBundle> {
-  const { data, error } = await client().rpc("shop_bootstrap", {
+  const { data, error } = await (await client()).rpc("shop_bootstrap", {
     p_shop_id: shopId,
   });
   if (!error) {
@@ -450,7 +456,7 @@ async function listBookingRows(
   },
 ): Promise<{ rows: AnyRow[]; nextCursor: string | null }> {
   const limit = Math.min(options.limit ?? 50, 200);
-  let query = client()
+  let query = (await client())
     .from("bookings")
     .select("*")
     .eq("shop_id", shopId);
@@ -500,7 +506,7 @@ async function ownersForShops(
   const result = new Map<string, { email: string; name: string | null }>();
   if (shopIds.length === 0) return result;
 
-  const { data: links, error } = await client()
+  const { data: links, error } = await (await client())
     .from("shop_members")
     .select("shop_id,user_id")
     .in("shop_id", shopIds)
@@ -510,7 +516,7 @@ async function ownersForShops(
   const userIds = [...new Set((links ?? []).map((row: AnyRow) => row.user_id))];
   if (userIds.length === 0) return result;
 
-  const { data: profiles, error: profileError } = await client()
+  const { data: profiles, error: profileError } = await (await client())
     .from("profiles")
     .select("id,email,full_name")
     .in("id", userIds);
@@ -533,7 +539,7 @@ async function ownersForShops(
 }
 
 async function rpc(name: string, args: Record<string, unknown>): Promise<unknown> {
-  const { data, error } = await client().rpc(name, args);
+  const { data, error } = await (await client()).rpc(name, args);
   if (error) {
     /* The transport message is kept for the connection monitor, which must
      * tell a dropped network apart from an ordinary rejected request. */
@@ -624,7 +630,7 @@ async function replaceStaffServices(
   staffId: string,
   serviceIds: string[],
 ): Promise<void> {
-  const removed = await client()
+  const removed = await (await client())
     .from("staff_services")
     .delete()
     .eq("shop_id", shopId)
@@ -633,7 +639,7 @@ async function replaceStaffServices(
 
   const unique = [...new Set(serviceIds)];
   if (unique.length === 0) return;
-  const inserted = await client()
+  const inserted = await (await client())
     .from("staff_services")
     .insert(
       unique.map((serviceId) => ({
@@ -650,8 +656,8 @@ async function staffWithServices(
   staffId: string,
 ): Promise<StaffRecord> {
   const [rowRes, linkRes] = await Promise.all([
-    client().from("staff").select("*").eq("shop_id", shopId).eq("id", staffId).maybeSingle(),
-    client()
+    (await client()).from("staff").select("*").eq("shop_id", shopId).eq("id", staffId).maybeSingle(),
+    (await client())
       .from("staff_services")
       .select("service_id")
       .eq("shop_id", shopId)
@@ -680,7 +686,7 @@ async function shopHome(shopId: string): Promise<ShopDashboardResponse> {
 }
 
 async function listServices(shopId: string): Promise<ServicesResponse> {
-  const { data, error } = await client()
+  const { data, error } = await (await client())
     .from("services")
     .select("*")
     .eq("shop_id", shopId)
@@ -692,13 +698,13 @@ async function listServices(shopId: string): Promise<ServicesResponse> {
 
 async function listStaff(shopId: string): Promise<StaffResponse> {
   const [staffRes, linkRes] = await Promise.all([
-    client()
+    (await client())
       .from("staff")
       .select("*")
       .eq("shop_id", shopId)
       .order("sort_order")
       .order("display_name"),
-    client().from("staff_services").select("staff_id,service_id").eq("shop_id", shopId),
+    (await client()).from("staff_services").select("staff_id,service_id").eq("shop_id", shopId),
   ]);
   const error = staffRes.error ?? linkRes.error;
   if (error) raise(error);
@@ -738,7 +744,7 @@ async function workingHours(
     staffId = requestedStaffId ?? null;
   }
 
-  let query = client()
+  let query = (await client())
     .from("working_hours")
     .select("*")
     .eq("shop_id", shopId);
@@ -765,7 +771,7 @@ async function saveWorkingHours(shopId: string, input: AnyRow) {
     staffId = input.staffId ?? null;
   }
 
-  let del = client().from("working_hours").delete().eq("shop_id", shopId);
+  let del = (await client()).from("working_hours").delete().eq("shop_id", shopId);
   del = staffId === null ? del.is("staff_id", null) : del.eq("staff_id", staffId);
   const removed = await del;
   if (removed.error) raise(removed.error);
@@ -776,7 +782,7 @@ async function saveWorkingHours(shopId: string, input: AnyRow) {
     endMinute: number;
   }>;
   if (windows.length > 0) {
-    const inserted = await client()
+    const inserted = await (await client())
       .from("working_hours")
       .insert(
         windows.map((window) => ({
@@ -868,7 +874,7 @@ async function shopAccounts(
   }
   const timeZone = shopRow.timezone as string;
 
-  const { data, error } = await client()
+  const { data, error } = await (await client())
     .from("bookings")
     .select(
       "id,reference,completed_at,service_name,staff_id,customer_name,charge_cents,tip_cents,payment_method",
@@ -887,7 +893,7 @@ async function shopAccounts(
   ] as string[];
   const names = new Map<string, string>();
   if (staffIds.length > 0) {
-    const { data: staffRows } = await client()
+    const { data: staffRows } = await (await client())
       .from("staff")
       .select("id,display_name")
       .in("id", staffIds);
@@ -924,7 +930,7 @@ async function shopStats(
   shopId: string,
   range: ShopStatsRecord["range"],
 ): Promise<StatsResponse> {
-  const { data: shopRow, error } = await client()
+  const { data: shopRow, error } = await (await client())
     .from("shops")
     .select("timezone")
     .eq("id", shopId)
@@ -942,7 +948,7 @@ async function shopStats(
     from = `${today.slice(0, 8)}01`;
   }
 
-  const { data, error: bookingsError } = await client()
+  const { data, error: bookingsError } = await (await client())
     .from("bookings")
     .select("status,total_cents")
     .eq("shop_id", shopId)
@@ -987,7 +993,7 @@ async function shopStats(
 async function loadCustomerBookingCounts(
   shopId: string,
 ): Promise<Map<string, number>> {
-  const { data, error } = await client().rpc("shop_customer_booking_counts", {
+  const { data, error } = await (await client()).rpc("shop_customer_booking_counts", {
     p_shop_id: shopId,
   });
   if (!error) {
@@ -999,7 +1005,7 @@ async function loadCustomerBookingCounts(
   }
   if (!isMissingRpc(error)) raise(error);
 
-  const fallback = await client()
+  const fallback = await (await client())
     .from("bookings")
     .select("customer_id")
     .eq("shop_id", shopId);
@@ -1013,7 +1019,7 @@ async function loadCustomerBookingCounts(
 
 async function listCustomers(shopId: string, q: string): Promise<CustomersResponse> {
   const [customersRes, counts] = await Promise.all([
-    client()
+    (await client())
       .from("customers")
       .select("*")
       .eq("shop_id", shopId)
@@ -1042,13 +1048,13 @@ async function customerDetail(
   customerId: string,
 ): Promise<CustomerDetailResponse> {
   const [customerRes, bookingsRes, context] = await Promise.all([
-    client()
+    (await client())
       .from("customers")
       .select("*")
       .eq("shop_id", shopId)
       .eq("id", customerId)
       .maybeSingle(),
-    client()
+    (await client())
       .from("bookings")
       .select("*")
       .eq("shop_id", shopId)
@@ -1080,7 +1086,7 @@ async function customerDetail(
 /* ------------------------------------------------------------------ */
 
 async function adminShops(query: URLSearchParams): Promise<AdminShopsResponse> {
-  let request = client()
+  let request = (await client())
     .from("shops")
     .select("*")
     .order("created_at", { ascending: false })
@@ -1098,10 +1104,10 @@ async function adminShops(query: URLSearchParams): Promise<AdminShopsResponse> {
 
   const [settingsRes, countsRes, owners] = await Promise.all([
     ids.length
-      ? client().from("shop_settings").select("*").in("shop_id", ids)
+      ? (await client()).from("shop_settings").select("*").in("shop_id", ids)
       : Promise.resolve({ data: [], error: null } as QueryResult),
     ids.length
-      ? client().from("bookings").select("shop_id").in("shop_id", ids)
+      ? (await client()).from("bookings").select("shop_id").in("shop_id", ids)
       : Promise.resolve({ data: [], error: null } as QueryResult),
     ownersForShops(ids),
   ]);
@@ -1130,15 +1136,15 @@ async function adminShops(query: URLSearchParams): Promise<AdminShopsResponse> {
 
 async function adminShop(shopId: string): Promise<AdminShopResponse> {
   const [shopRes, settingsRes, owners, bookingsRes, staffRes] = await Promise.all([
-    client().from("shops").select("*").eq("id", shopId).maybeSingle(),
-    client()
+    (await client()).from("shops").select("*").eq("id", shopId).maybeSingle(),
+    (await client())
       .from("shop_settings")
       .select("*")
       .eq("shop_id", shopId)
       .maybeSingle(),
     ownersForShops([shopId]),
-    client().from("bookings").select("status,starts_at").eq("shop_id", shopId),
-    client().from("staff").select("id").eq("shop_id", shopId),
+    (await client()).from("bookings").select("status,starts_at").eq("shop_id", shopId),
+    (await client()).from("staff").select("id").eq("shop_id", shopId),
   ]);
   const error =
     shopRes.error ?? settingsRes.error ?? bookingsRes.error ?? staffRes.error;
@@ -1167,7 +1173,7 @@ async function adminBookings(
   query: URLSearchParams,
 ): Promise<BookingsResponse> {
   const limit = Math.min(Number(query.get("limit") ?? 100) || 100, 200);
-  let request = client()
+  let request = (await client())
     .from("bookings")
     .select("*")
     .order("starts_at", { ascending: true })
@@ -1189,9 +1195,9 @@ async function adminBookings(
 
   const shopIds = [...new Set(rows.map((row) => row.shop_id as string))];
   const [shopsRes, settingsRes, staffRes] = await Promise.all([
-    client().from("shops").select("*").in("id", shopIds),
-    client().from("shop_settings").select("*").in("shop_id", shopIds),
-    client().from("staff").select("id,display_name").in("shop_id", shopIds),
+    (await client()).from("shops").select("*").in("id", shopIds),
+    (await client()).from("shop_settings").select("*").in("shop_id", shopIds),
+    (await client()).from("staff").select("id,display_name").in("shop_id", shopIds),
   ]);
   const loadError = shopsRes.error ?? settingsRes.error ?? staffRes.error;
   if (loadError) raise(loadError);
@@ -1229,13 +1235,13 @@ async function adminStats(): Promise<AdminStatsResponse> {
   const dayEnd = endOfLocalDayUtc(today, timeZone).toISOString();
 
   const [shopsRes, todayRes, upcomingRes] = await Promise.all([
-    client().from("shops").select("status"),
-    client()
+    (await client()).from("shops").select("status"),
+    (await client())
       .from("bookings")
       .select("id", { count: "exact", head: true })
       .gte("starts_at", dayStart)
       .lt("starts_at", dayEnd),
-    client()
+    (await client())
       .from("bookings")
       .select("id", { count: "exact", head: true })
       .gte("starts_at", dayEnd)
@@ -1291,7 +1297,7 @@ async function shopRequest<T>(
   if (rest.length === 0) {
     if (method === "GET") return (await shopHome(shopId)) as T;
     if (method === "PATCH") {
-      const { data, error } = await client()
+      const { data, error } = await (await client())
         .from("shops")
         .update(shopProfileValues(body ?? {}))
         .eq("id", shopId)
@@ -1310,7 +1316,7 @@ async function shopRequest<T>(
         return (await listServices(shopId)) as T;
       }
       if (rest.length === 1 && method === "POST") {
-        const { data, error } = await client()
+        const { data, error } = await (await client())
           .from("services")
           .insert({
             shop_id: shopId,
@@ -1344,7 +1350,7 @@ async function shopRequest<T>(
             ] = body[key];
           }
         }
-        const { data, error } = await client()
+        const { data, error } = await (await client())
           .from("services")
           .update(values)
           .eq("shop_id", shopId)
@@ -1356,14 +1362,14 @@ async function shopRequest<T>(
         return { service: mapService(data as AnyRow) } as T;
       }
       if (serviceId && method === "DELETE") {
-        const usage = await client()
+        const usage = await (await client())
           .from("bookings")
           .select("id", { count: "exact", head: true })
           .eq("shop_id", shopId)
           .eq("service_id", serviceId);
         if (usage.error) raise(usage.error);
         if ((usage.count ?? 0) > 0) {
-          const updated = await client()
+          const updated = await (await client())
             .from("services")
             .update({ is_active: false, updated_at: new Date().toISOString() })
             .eq("shop_id", shopId)
@@ -1371,7 +1377,7 @@ async function shopRequest<T>(
           if (updated.error) raise(updated.error);
           return { ok: true, deactivated: true } as T;
         }
-        const removed = await client()
+        const removed = await (await client())
           .from("services")
           .delete()
           .eq("shop_id", shopId)
@@ -1387,7 +1393,7 @@ async function shopRequest<T>(
         return (await listStaff(shopId)) as T;
       }
       if (rest.length === 1 && method === "POST") {
-        const { data, error } = await client()
+        const { data, error } = await (await client())
           .from("staff")
           .insert({
             shop_id: shopId,
@@ -1418,7 +1424,7 @@ async function shopRequest<T>(
           if (body.isActive !== undefined) values.is_active = body.isActive;
           if (body.sortOrder !== undefined) values.sort_order = body.sortOrder;
         }
-        const { data, error } = await client()
+        const { data, error } = await (await client())
           .from("staff")
           .update(values)
           .eq("shop_id", shopId)
@@ -1448,7 +1454,7 @@ async function shopRequest<T>(
 
     case "closures": {
       if (rest.length === 1 && method === "GET") {
-        const { data, error } = await client()
+        const { data, error } = await (await client())
           .from("shop_closures")
           .select("*")
           .eq("shop_id", shopId)
@@ -1459,7 +1465,7 @@ async function shopRequest<T>(
         } as ClosuresResponse as T;
       }
       if (rest.length === 1 && method === "POST") {
-        const { data, error } = await client()
+        const { data, error } = await (await client())
           .from("shop_closures")
           .insert({
             shop_id: shopId,
@@ -1474,7 +1480,7 @@ async function shopRequest<T>(
         return { closure: mapClosure(data as AnyRow) } as T;
       }
       if (rest[1] && method === "DELETE") {
-        const { error } = await client()
+        const { error } = await (await client())
           .from("shop_closures")
           .delete()
           .eq("shop_id", shopId)
@@ -1501,7 +1507,7 @@ async function shopRequest<T>(
             ? membership.staffId ?? undefined
             : query.get("staffId") ?? undefined;
 
-        let request = client()
+        let request = (await client())
           .from("time_blocks")
           .select("*")
           .eq("shop_id", shopId)
@@ -1515,8 +1521,8 @@ async function shopRequest<T>(
         } as TimeBlocksResponse as T;
       }
       if (rest.length === 1 && method === "POST") {
-        const { data: auth } = await client().auth.getSession();
-        const { data, error } = await client()
+        const { data: auth } = await (await client()).auth.getSession();
+        const { data, error } = await (await client())
           .from("time_blocks")
           .insert({
             shop_id: shopId,
@@ -1532,7 +1538,7 @@ async function shopRequest<T>(
         return { timeBlock: mapTimeBlock(data as AnyRow) } as T;
       }
       if (rest[1] && method === "DELETE") {
-        const { error } = await client()
+        const { error } = await (await client())
           .from("time_blocks")
           .delete()
           .eq("shop_id", shopId)
@@ -1628,7 +1634,7 @@ async function shopRequest<T>(
 
     case "settings": {
       if (method === "GET") {
-        const { data, error } = await client()
+        const { data, error } = await (await client())
           .from("shop_settings")
           .select("*")
           .eq("shop_id", shopId)
@@ -1638,7 +1644,7 @@ async function shopRequest<T>(
         return { settings: mapSettings(data as AnyRow) } as T;
       }
       if (method === "PATCH") {
-        const { data, error } = await client()
+        const { data, error } = await (await client())
           .from("shop_settings")
           .update(settingsValues(body ?? {}))
           .eq("shop_id", shopId)
@@ -1714,7 +1720,7 @@ async function adminRequest<T>(
     }
     if (shopId && parts[3] === "status" && method === "PATCH") {
       const status = body?.status;
-      const { data, error } = await client()
+      const { data, error } = await (await client())
         .from("shops")
         .update({
           status,
@@ -1732,7 +1738,7 @@ async function adminRequest<T>(
       return { shop: mapShop(data as AnyRow) } as T;
     }
     if (shopId && parts[3] === "settings" && method === "PATCH") {
-      const { data, error } = await client()
+      const { data, error } = await (await client())
         .from("shop_settings")
         .update(settingsValues(body ?? {}))
         .eq("shop_id", shopId)
@@ -1744,7 +1750,7 @@ async function adminRequest<T>(
       return { settings: mapSettings(data as AnyRow) } as T;
     }
     if (shopId && parts[3] === "photo" && method === "PATCH") {
-      const { data, error } = await client()
+      const { data, error } = await (await client())
         .from("shops")
         .update({
           logo_url: body?.logoUrl ?? null,

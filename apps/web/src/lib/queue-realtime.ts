@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { staticSupabaseMode, supabase } from "./supabase";
+import { getSupabase, staticSupabaseMode, supabaseConfigured } from "./supabase";
 
 /**
  * Live queue notifications.
@@ -14,7 +14,7 @@ import { staticSupabaseMode, supabase } from "./supabase";
  * The subscription is only available in the hosted (static Supabase) build;
  * API mode keeps its 20-second polling.
  */
-export const queueRealtimeAvailable = staticSupabaseMode && Boolean(supabase);
+export const queueRealtimeAvailable = staticSupabaseMode && supabaseConfigured;
 
 /** Polling interval kept as a safety net (and the only refresh in API mode). */
 export const queuePollMs = queueRealtimeAvailable ? 60_000 : 20_000;
@@ -24,7 +24,7 @@ const DEBOUNCE_MS = 1_500;
 type Listener = () => void;
 
 type Entry = {
-  channel: RealtimeChannel;
+  channel: RealtimeChannel | null;
   listeners: Set<Listener>;
   timer: ReturnType<typeof setTimeout> | undefined;
   teardown: ReturnType<typeof setTimeout> | undefined;
@@ -39,42 +39,50 @@ function onScreen(): boolean {
   return typeof document === "undefined" || document.visibilityState === "visible";
 }
 
-function createEntry(shopId: string): Entry | null {
-  if (!supabase) return null;
+function createEntry(shopId: string): Entry {
   const topic = `queue:${shopId}`;
   const entry: Entry = {
-    channel: supabase.channel(topic, {
-      config: { private: true, broadcast: { self: false } },
-    }),
+    channel: null,
     listeners: new Set(),
     timer: undefined,
     teardown: undefined,
     lastUpdatedAt: "",
   };
-  entry.channel
-    .on("broadcast", { event: "queue-updated" }, (message) => {
-      const updatedAt =
-        typeof message.payload?.updatedAt === "string"
-          ? message.payload.updatedAt
-          : "";
-      /* The trigger can fire several times for one change (and a reconnect
-       * can replay); only a new timestamp deserves a refetch. */
-      if (updatedAt && updatedAt === entry.lastUpdatedAt) return;
-      entry.lastUpdatedAt = updatedAt;
-      if (entry.timer) clearTimeout(entry.timer);
-      entry.timer = setTimeout(() => {
-        entry.timer = undefined;
-        if (!onScreen()) return;
-        for (const listener of entry.listeners) listener();
-      }, DEBOUNCE_MS);
-    })
-    .subscribe((status) => {
-      /* Runs on first join and after every reconnect: catch up at once. */
-      if (status === "SUBSCRIBED" && onScreen()) {
-        for (const listener of entry.listeners) listener();
-      }
-    });
   entries.set(topic, entry);
+
+  void (async () => {
+    const supabase = await getSupabase().catch(() => null);
+    /* The page may have unmounted (and the entry been dropped) meanwhile. */
+    if (!supabase || entries.get(topic) !== entry) return;
+    const channel = supabase.channel(topic, {
+      config: { private: true, broadcast: { self: false } },
+    });
+    entry.channel = channel;
+    channel
+      .on("broadcast", { event: "queue-updated" }, (message) => {
+        const updatedAt =
+          typeof message.payload?.updatedAt === "string"
+            ? message.payload.updatedAt
+            : "";
+        /* The trigger can fire several times for one change (and a reconnect
+         * can replay); only a new timestamp deserves a refetch. */
+        if (updatedAt && updatedAt === entry.lastUpdatedAt) return;
+        entry.lastUpdatedAt = updatedAt;
+        if (entry.timer) clearTimeout(entry.timer);
+        entry.timer = setTimeout(() => {
+          entry.timer = undefined;
+          if (!onScreen()) return;
+          for (const listener of entry.listeners) listener();
+        }, DEBOUNCE_MS);
+      })
+      .subscribe((status) => {
+        /* Runs on first join and after every reconnect: catch up at once. */
+        if (status === "SUBSCRIBED" && onScreen()) {
+          for (const listener of entry.listeners) listener();
+        }
+      });
+  })();
+
   return entry;
 }
 
@@ -84,7 +92,6 @@ export function subscribeQueueUpdates(shopId: string, listener: Listener): () =>
   if (!queueRealtimeAvailable || !shopId) return () => {};
   const topic = `queue:${shopId}`;
   const entry = entries.get(topic) ?? createEntry(shopId);
-  if (!entry) return () => {};
   if (entry.teardown) {
     clearTimeout(entry.teardown);
     entry.teardown = undefined;
@@ -101,7 +108,8 @@ export function subscribeQueueUpdates(shopId: string, listener: Listener): () =>
       if (current.listeners.size > 0) return;
       entries.delete(topic);
       if (current.timer) clearTimeout(current.timer);
-      void supabase?.removeChannel(current.channel);
+      const channel = current.channel;
+      if (channel) void getSupabase().then((client) => client?.removeChannel(channel));
     }, 10_000);
   };
 }

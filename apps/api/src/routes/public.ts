@@ -5,6 +5,7 @@ import {
   availabilityQuerySchema,
   cancelBookingSchema,
   createBookingSchema,
+  lookupBookingByPhoneSchema,
   lookupBookingSchema,
   lookupBookingsByPhoneSchema,
   rescheduleBookingSchema,
@@ -405,8 +406,8 @@ publicRoutes.post(
   },
 );
 
-/* Phone-only lookup: every matching booking at an active shop gets a fresh
- * manage token so the customer can pick the one they meant. */
+/* Phone-only lookup is read-only: a short summary with no reference, customer
+ * details or manage token. Opening a booking needs its reference too. */
 publicRoutes.post(
   "/bookings/lookup-by-phone",
   rateLimit({ name: "lookup-phone", limit: 8, windowMs: 10 * 60_000 }),
@@ -420,28 +421,55 @@ publicRoutes.post(
     const since = new Date(Date.now() - 30 * 24 * 60 * 60_000);
     const records = await findBookingsByPhone(db, phone, since);
 
-    const items = [];
-    for (const record of records) {
-      const token = randomToken(32);
-      await db
-        .update(bookings)
-        .set({
-          manageTokenHash: await sha256Hex(token),
-          updatedAt: new Date(),
-        })
-        .where(
-          and(
-            eq(bookings.shopId, record.shop.id),
-            eq(bookings.id, record.booking.id),
-          ),
-        );
-      items.push({
-        manageToken: token,
+    return c.json({
+      bookings: records.map((record) => ({
         shopSlug: record.shop.slug,
-        booking: toBookingView(record),
-      });
+        shopName: record.shop.name,
+        timezone: record.shop.timezone,
+        serviceName: record.booking.serviceName,
+        staffName: record.staffName,
+        startsAt: record.booking.startsAt.toISOString(),
+        status: record.booking.status,
+      })),
+    });
+  },
+);
+
+/* Phone + reference: the pair needed to open (and therefore manage) a booking. */
+publicRoutes.post(
+  "/bookings/lookup-by-phone/claim",
+  rateLimit({ name: "lookup-phone", limit: 8, windowMs: 10 * 60_000 }),
+  async (c) => {
+    const input = await parseJson(c, lookupBookingByPhoneSchema);
+    await verifyTurnstile(input.turnstileToken, c.env, clientIp(c.req.raw.headers));
+    const phone = normalizeSriLankanPhone(input.phone);
+    if (!phone) throw notFound("We could not find a booking with those details.");
+
+    const { db } = c.get("db");
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60_000);
+    const records = await findBookingsByPhone(db, phone, since);
+    const reference = normalizeReference(input.reference);
+    const record = records.find((row) => row.booking.reference === reference);
+    if (!record) {
+      throw notFound("We could not find a booking with those details.");
     }
-    return c.json({ bookings: items });
+
+    const token = randomToken(32);
+    await db
+      .update(bookings)
+      .set({ manageTokenHash: await sha256Hex(token), updatedAt: new Date() })
+      .where(
+        and(
+          eq(bookings.shopId, record.shop.id),
+          eq(bookings.id, record.booking.id),
+        ),
+      );
+
+    return c.json({
+      manageToken: token,
+      shopSlug: record.shop.slug,
+      booking: toBookingView(record),
+    });
   },
 );
 

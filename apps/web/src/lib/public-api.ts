@@ -8,16 +8,18 @@ import {
   type BarberAvailability,
   type DailyWindow,
 } from "@barberbook/shared";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { api, ApiError } from "./api";
-import { staticSupabaseMode, supabase } from "./supabase";
+import { staticSupabaseMode, getSupabase } from "./supabase";
 import type { BookingStatus } from "@barberbook/shared";
 import type {
   AvailabilityDaysResponse,
   AvailabilityResponse,
   BookingCreateResponse,
   BookingResponse,
-  LookupManyResponse,
   LookupResponse,
+  PhoneLookupItem,
+  PhoneLookupResponse,
   PublicQueueStatus,
   PublicShopResponse,
   PublicShopSummary,
@@ -92,7 +94,8 @@ type HoursRow = {
   end_minute: number;
 };
 
-function client() {
+async function client(): Promise<SupabaseClient> {
+  const supabase = await getSupabase();
   if (!supabase) {
     throw new ApiError(
       500,
@@ -124,7 +127,7 @@ function mapRpcError(data: unknown): ApiError | null {
 }
 
 async function rpc(name: string, args: Record<string, unknown>) {
-  const { data, error } = await client().rpc(name, args);
+  const { data, error } = await (await client()).rpc(name, args);
   if (error) {
     throw new ApiError(
       0,
@@ -267,7 +270,7 @@ function assembleShop(
 async function loadShop(slug: string): Promise<LoadedShop> {
   /* One SECURITY DEFINER round trip instead of the six RLS queries below.
    * Falls back to the query path when the RPC has not been deployed. */
-  const { data: bundle } = await client().rpc("public_shop", {
+  const { data: bundle } = await (await client()).rpc("public_shop", {
     p_slug: slug,
   });
   if (bundle) {
@@ -285,7 +288,7 @@ async function loadShop(slug: string): Promise<LoadedShop> {
     );
   }
 
-  const { data: shop } = await client()
+  const { data: shop } = await (await client())
     .from("shops")
     .select("*")
     .eq("slug", slug)
@@ -295,12 +298,12 @@ async function loadShop(slug: string): Promise<LoadedShop> {
 
   const [settingsRes, servicesRes, staffRes, linksRes, hoursRes] =
     await Promise.all([
-      client()
+      (await client())
         .from("shop_settings")
         .select("*")
         .eq("shop_id", shop.id)
         .maybeSingle<SettingsRow>(),
-      client()
+      (await client())
         .from("services")
         .select("*")
         .eq("shop_id", shop.id)
@@ -308,7 +311,7 @@ async function loadShop(slug: string): Promise<LoadedShop> {
         .order("sort_order")
         .order("name")
         .returns<ServiceRow[]>(),
-      client()
+      (await client())
         .from("staff")
         .select("*")
         .eq("shop_id", shop.id)
@@ -316,12 +319,12 @@ async function loadShop(slug: string): Promise<LoadedShop> {
         .order("sort_order")
         .order("display_name")
         .returns<StaffRow[]>(),
-      client()
+      (await client())
         .from("staff_services")
         .select("staff_id, service_id")
         .eq("shop_id", shop.id)
         .returns<ShopLinkRow[]>(),
-      client()
+      (await client())
         .from("working_hours")
         .select("staff_id, weekday, start_minute, end_minute")
         .eq("shop_id", shop.id)
@@ -387,14 +390,14 @@ async function loadAvailabilityWindow(
     blockRes,
     busyRes,
   ] = await Promise.all([
-    client()
+    (await client())
       .from("services")
       .select("*")
       .eq("shop_id", shopId)
       .eq("id", serviceId)
       .eq("is_active", true)
       .maybeSingle<ServiceRow>(),
-    client()
+    (await client())
       .from("staff_services")
       .select("staff_id")
       .eq("shop_id", shopId)
@@ -402,7 +405,7 @@ async function loadAvailabilityWindow(
       .returns<Array<{ staff_id: string }>>(),
     // Fetch the shop's active barbers and all working hours up front so the
     // per-service barber list can be assembled without a second round trip.
-    client()
+    (await client())
       .from("staff")
       .select("id, sort_order, display_name")
       .eq("shop_id", shopId)
@@ -410,26 +413,26 @@ async function loadAvailabilityWindow(
       .order("sort_order")
       .order("display_name")
       .returns<Array<{ id: string; sort_order: number; display_name: string }>>(),
-    client()
+    (await client())
       .from("working_hours")
       .select("staff_id, weekday, start_minute, end_minute")
       .eq("shop_id", shopId)
       .returns<HoursRow[]>(),
-    client()
+    (await client())
       .from("shop_closures")
       .select("staff_id, starts_on, ends_on")
       .eq("shop_id", shopId)
       .lt("starts_on", toDateExclusive)
       .gte("ends_on", fromDate)
       .returns<Array<{ staff_id: string | null; starts_on: string; ends_on: string }>>(),
-    client()
+    (await client())
       .from("time_blocks")
       .select("staff_id, starts_at, ends_at")
       .eq("shop_id", shopId)
       .lt("starts_at", to.toISOString())
       .gt("ends_at", from.toISOString())
       .returns<Array<{ staff_id: string; starts_at: string; ends_at: string }>>(),
-    client().rpc("public_busy_ranges", {
+    (await client()).rpc("public_busy_ranges", {
       p_shop_id: shopId,
       p_from: from.toISOString(),
       p_to: to.toISOString(),
@@ -543,7 +546,7 @@ function loadDirectory(): Promise<PublicShopSummary[]> {
     return directoryCache.promise;
   }
   const promise = (async () => {
-    const { data, error } = await client()
+    const { data, error } = await (await client())
       .from("shops")
       .select(
         "id, slug, name, description, logo_url, address_line, city, phone, currency",
@@ -875,7 +878,7 @@ const supabasePublicApi = {
   async lookupBookingsByPhone(
     phoneInput: string,
     _turnstileToken?: string,
-  ): Promise<LookupManyResponse> {
+  ): Promise<PhoneLookupResponse> {
     const phone = normalizeSriLankanPhone(phoneInput);
     if (!phone) {
       throw new ApiError(
@@ -886,8 +889,45 @@ const supabasePublicApi = {
     }
     const result = (await rpc("lookup_bookings_by_phone", {
       p_phone: phone,
-    })) as LookupManyResponse;
-    return { bookings: result.bookings ?? [] };
+    })) as { bookings?: Array<Record<string, any>> };
+    /* Older deployments answered with full bookings + tokens; read those
+     * fields so a cached client keeps working mid-rollout. */
+    const bookings = (result.bookings ?? []).map((item) => {
+      if (!item.booking) return item as unknown as PhoneLookupItem;
+      const booking = item.booking as LookupResponse["booking"];
+      return {
+        shopSlug: item.shopSlug as string,
+        shopName: booking.shop?.name ?? "",
+        timezone: booking.shop?.timezone ?? "Asia/Colombo",
+        serviceName: booking.serviceName,
+        staffName: booking.staffName ?? null,
+        startsAt: booking.startsAt,
+        status: booking.status,
+      };
+    });
+    return { bookings };
+  },
+
+  async lookupBookingByPhone(
+    phoneInput: string,
+    reference: string,
+    _turnstileToken?: string,
+  ): Promise<LookupResponse> {
+    const phone = normalizeSriLankanPhone(phoneInput);
+    if (!phone) {
+      throw new ApiError(
+        404,
+        "not_found",
+        "We could not find a booking with those details.",
+      );
+    }
+    const manageToken = randomToken(32);
+    const view = (await rpc("lookup_booking_by_phone", {
+      p_phone: phone,
+      p_reference: reference,
+      p_new_token_hash: await sha256Hex(manageToken),
+    })) as { booking: LookupResponse["booking"] };
+    return { manageToken, booking: view.booking };
   },
 };
 
@@ -1006,11 +1046,21 @@ const remotePublicApi = {
   lookupBookingsByPhone(
     phone: string,
     turnstileToken?: string,
-  ): Promise<LookupManyResponse> {
-    return api.post<LookupManyResponse>("/public/bookings/lookup-by-phone", {
+  ): Promise<PhoneLookupResponse> {
+    return api.post<PhoneLookupResponse>("/public/bookings/lookup-by-phone", {
       phone,
       turnstileToken,
     });
+  },
+  lookupBookingByPhone(
+    phone: string,
+    reference: string,
+    turnstileToken?: string,
+  ): Promise<LookupResponse> {
+    return api.post<LookupResponse>(
+      "/public/bookings/lookup-by-phone/claim",
+      { phone, reference, turnstileToken },
+    );
   },
 };
 

@@ -3,6 +3,7 @@ import {
   cancelBookingSchema,
   createBookingSchema,
   lookupBookingSchema,
+  lookupBookingByPhoneSchema,
   lookupBookingsByPhoneSchema,
   rescheduleBookingSchema,
   shopSlugParamSchema,
@@ -166,6 +167,24 @@ describe("manage-link schemas", () => {
       lookupBookingsByPhoneSchema.safeParse({
         phone: "0771234567",
         slug: "ceylon-fade",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("phone + reference claim needs both fields", () => {
+    expect(
+      lookupBookingByPhoneSchema.safeParse({
+        phone: "0771234567",
+        reference: "BK-7F3K9Q",
+      }).success,
+    ).toBe(true);
+    expect(
+      lookupBookingByPhoneSchema.safeParse({ phone: "0771234567" }).success,
+    ).toBe(false);
+    expect(
+      lookupBookingByPhoneSchema.safeParse({
+        phone: "0771234567",
+        reference: "   ",
       }).success,
     ).toBe(false);
   });

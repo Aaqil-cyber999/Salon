@@ -9,12 +9,8 @@ import {
   type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  isAuthRetryableFetchError,
-  type Session,
-  type User,
-} from "@supabase/supabase-js";
-import { supabase, supabaseConfigured } from "./supabase";
+import type { Session, User } from "@supabase/supabase-js";
+import { getSupabase, supabaseConfigured } from "./supabase";
 
 type AuthContextValue = {
   configured: boolean;
@@ -47,8 +43,13 @@ function appBaseUrl(): string {
   return `${window.location.origin}${import.meta.env.BASE_URL}`;
 }
 
-function friendlyAuthError(message: string): string {
-  const lower = message.toLowerCase();
+/* Same check as supabase-js's isAuthRetryableFetchError, kept local so the
+ * library stays out of the entry chunk. */
+function isRetryableAuthError(error: { name?: string } | null | undefined): boolean {
+  return error?.name === "AuthRetryableFetchError";
+}
+
+function friendlyAuthError(message: string): string {  const lower = message.toLowerCase();
   if (lower.includes("invalid login credentials")) {
     return "That email and password do not match. Try again or reset your password.";
   }
@@ -78,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * `null` — no stored session or an invalid/revoked refresh token — signs out.
    */
   const checkSession = useCallback(async (): Promise<boolean> => {
+    const supabase = await getSupabase();
     if (!supabase) return false;
     const id = ++checkId.current;
 
@@ -109,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSessionUnavailable(false);
       return true;
     }
-    if (error && isAuthRetryableFetchError(error)) {
+    if (error && isRetryableAuthError(error)) {
       setSessionUnavailable(true);
       return false;
     }
@@ -119,7 +121,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const retrySession = useCallback(async () => {
-    if (!supabase) return;
     setLoading(true);
     try {
       await checkSession();
@@ -129,28 +130,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [checkSession]);
 
   useEffect(() => {
-    if (!supabase) {
-      setLoading(false);
-      return;
-    }
     let active = true;
+    let unsubscribe: (() => void) | null = null;
 
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (event, nextSession) => {
+    void (async () => {
+      try {
+        const supabase = await getSupabase();
         if (!active) return;
-        setSession(nextSession);
-        if (nextSession) setSessionUnavailable(false);
-        if (event === "SIGNED_OUT") {
-          /* Explicit sign-out, or the refresh token was revoked/expired. */
-          setSessionUnavailable(false);
+        if (!supabase) {
+          setLoading(false);
+          return;
         }
-        setLoading(false);
-      },
-    );
 
-    void checkSession().finally(() => {
-      if (active) setLoading(false);
-    });
+        const { data: listener } = supabase.auth.onAuthStateChange(
+          (event, nextSession) => {
+            if (!active) return;
+            setSession(nextSession);
+            if (nextSession) setSessionUnavailable(false);
+            if (event === "SIGNED_OUT") {
+              /* Explicit sign-out, or the refresh token was revoked/expired. */
+              setSessionUnavailable(false);
+            }
+            setLoading(false);
+          },
+        );
+        unsubscribe = () => listener.subscription.unsubscribe();
+
+        void checkSession().finally(() => {
+          if (active) setLoading(false);
+        });
+      } catch {
+        if (active) setLoading(false);
+      }
+    })();
 
     /* Recover without a reload when connectivity returns or the app is
      * brought back to the foreground (iOS/Android PWAs resume suspended). */
@@ -165,13 +177,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       active = false;
-      listener.subscription.unsubscribe();
+      unsubscribe?.();
       window.removeEventListener("online", recheck);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [checkSession]);
 
   const signIn = useCallback(async (email: string, password: string) => {
+    const supabase = await getSupabase();
     if (!supabase) throw new Error("Sign-in is not configured yet.");
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw new Error(friendlyAuthError(error.message));
@@ -179,6 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = useCallback(
     async (email: string, password: string, fullName: string) => {
+      const supabase = await getSupabase();
       if (!supabase) throw new Error("Sign-up is not configured yet.");
       const { data, error } = await supabase.auth.signUp({
         email,
@@ -195,6 +209,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const resetPassword = useCallback(async (email: string) => {
+    const supabase = await getSupabase();
     if (!supabase) throw new Error("Password reset is not configured yet.");
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${appBaseUrl()}reset-password`,
@@ -203,6 +218,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resendVerification = useCallback(async (email: string) => {
+    const supabase = await getSupabase();
     if (!supabase) throw new Error("Email is not configured yet.");
     const { error } = await supabase.auth.resend({
       type: "signup",
@@ -213,12 +229,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const updatePassword = useCallback(async (password: string) => {
+    const supabase = await getSupabase();
     if (!supabase) throw new Error("Password reset is not configured yet.");
     const { error } = await supabase.auth.updateUser({ password });
     if (error) throw new Error(friendlyAuthError(error.message));
   }, []);
 
   const signOut = useCallback(async () => {
+    const supabase = await getSupabase();
     if (!supabase) return;
     await supabase.auth.signOut();
     setSession(null);
