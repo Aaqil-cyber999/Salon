@@ -28,24 +28,21 @@ export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
 
   /* The home directory passes `showChooser` so the walk-in / appointment
    * chooser appears after the shop page has opened. Shared links and direct
-   * visits skip it. */
-  const [chooserOpen, setChooserOpen] = useState(
-    () =>
-      Boolean(
-        (location.state as { showChooser?: boolean } | null)?.showChooser,
-      ),
-  );
+   * visits skip it. If the customer already has an active appointment, the
+   * chooser is suppressed — they see "My Appointment" instead. */
+  const [chooserOpen, setChooserOpen] = useState(false);
 
   useEffect(() => {
     const state = location.state as { showChooser?: boolean } | null;
     if (!state?.showChooser) return;
-    setChooserOpen(true);
     /* Drop the flag so a refresh or back navigation does not reopen it. */
     navigate(location.pathname + location.search, {
       replace: true,
       state: null,
     });
-  }, [location, navigate]);
+    if (existing.isLoading) return;
+    if (!existing.booking) setChooserOpen(true);
+  }, [location, navigate, existing.isLoading, existing.booking]);
 
   return (
     <div
