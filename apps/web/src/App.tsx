@@ -15,6 +15,7 @@ import { Spinner, ToastProvider } from "./components/ui";
 import { BrandMark } from "./components/brand";
 import { InstallPrompt } from "./components/InstallPrompt";
 import { LaunchRedirect } from "./components/LaunchRedirect";
+import { WelcomeBack } from "./components/WelcomeBack";
 import { UpdateNotice } from "./components/UpdateNotice";
 import { ConnectionStatus } from "./components/ConnectionStatus";
 import { RequireAuth } from "./pages/auth/RequireAuth";
@@ -102,6 +103,7 @@ export default function App() {
           <ToastProvider>
             <BrowserRouter basename={routerBase}>
             <LaunchRedirect />
+            <WelcomeBack />
             <Suspense fallback={<RouteFallback />}>
               <Routes>
                 {/* Public */}
