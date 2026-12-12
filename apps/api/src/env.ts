@@ -4,6 +4,7 @@ export type Bindings = {
   HYPERDRIVE?: { connectionString: string };
   SUPABASE_URL?: string;
   SUPABASE_JWT_SECRET?: string;
+  VITE_SUPABASE_ANON_KEY?: string;
   SELF_SIGNUP_ENABLED?: string;
   TURNSTILE_SECRET_KEY?: string;
   APP_URL?: string;

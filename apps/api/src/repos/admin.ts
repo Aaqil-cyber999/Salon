@@ -107,7 +107,16 @@ export async function listAdminShops(
 export async function getAdminShop(
   db: DbClient,
   shopId: string,
-): Promise<AdminShopSummary & { upcomingCount: number; staffCount: number }> {
+): Promise<
+  AdminShopSummary & {
+    upcomingCount: number;
+    staffCount: number;
+    appointmentCount: number;
+    appointmentCompleted: number;
+    walkInCount: number;
+    walkInCompleted: number;
+  }
+> {
   const [row] = await db
     .select({ shop: shops, settings: shopSettings })
     .from(shops)
@@ -122,6 +131,10 @@ export async function getAdminShop(
       .select({
         total: sql<number>`count(*)::int`,
         upcoming: sql<number>`count(*) filter (where ${bookings.startsAt} >= now() and ${bookings.status} in ('pending','confirmed'))::int`,
+        appointments: sql<number>`count(*) filter (where ${bookings.source} = 'online')::int`,
+        appointmentsCompleted: sql<number>`count(*) filter (where ${bookings.source} = 'online' and ${bookings.status} = 'completed')::int`,
+        walkIns: sql<number>`count(*) filter (where ${bookings.source} in ('walk_in','manual'))::int`,
+        walkInsCompleted: sql<number>`count(*) filter (where ${bookings.source} in ('walk_in','manual') and ${bookings.status} = 'completed')::int`,
       })
       .from(bookings)
       .where(eq(bookings.shopId, shopId)),
@@ -140,6 +153,10 @@ export async function getAdminShop(
     bookingCount: Number(bookingCounts?.total ?? 0),
     upcomingCount: Number(bookingCounts?.upcoming ?? 0),
     staffCount: Number(staffCounts?.total ?? 0),
+    appointmentCount: Number(bookingCounts?.appointments ?? 0),
+    appointmentCompleted: Number(bookingCounts?.appointmentsCompleted ?? 0),
+    walkInCount: Number(bookingCounts?.walkIns ?? 0),
+    walkInCompleted: Number(bookingCounts?.walkInsCompleted ?? 0),
   };
 }
 

@@ -324,3 +324,13 @@ export const EyeOffIcon = (props: IconProps) => (
     <path d="m2 2 20 20" />
   </Icon>
 );
+
+export const WalkIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="13" cy="4" r="2" />
+    <path d="M7 22l3-7 2.5 1.5L14 22" />
+    <path d="M10 13.5l-2.5 2L4 14l4.5-5.5" />
+    <path d="M14 10l3 4.5 3 .5" />
+    <path d="M10 13.5l4-3.5 2 3" />
+  </Icon>
+);

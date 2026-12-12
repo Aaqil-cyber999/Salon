@@ -215,6 +215,8 @@ export const staffInputSchema = z
     isActive: z.boolean().optional(),
     sortOrder: z.number().int().min(0).max(999).optional(),
     serviceIds: z.array(uuidSchema).max(100).optional(),
+    email: z.string().email().max(255).optional(),
+    password: z.string().min(6).max(100).optional(),
   })
   .strict();
 

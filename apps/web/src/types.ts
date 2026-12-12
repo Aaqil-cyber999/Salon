@@ -227,6 +227,10 @@ export type AdminShopRecord = {
   bookingCount: number;
   upcomingCount?: number;
   staffCount?: number;
+  appointmentCount?: number;
+  appointmentCompleted?: number;
+  walkInCount?: number;
+  walkInCompleted?: number;
 };
 
 export type AdminStatsRecord = {

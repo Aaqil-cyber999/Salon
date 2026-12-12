@@ -1,7 +1,9 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import {
   bookings,
+  profiles,
   services,
+  shopMembers,
   staff,
   staffServices,
   type DbClient,
@@ -15,6 +17,9 @@ import type {
   StaffUpdateInput,
 } from "@barberbook/shared/schemas";
 import { notFound, validationError } from "../errors";
+
+const SUPABASE_URL = process.env.SUPABASE_URL;
+const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY;
 
 export type StaffWithServices = StaffRow & { serviceIds: string[] };
 
@@ -203,11 +208,95 @@ export async function setStaffServices(
   }
 }
 
+/**
+ * Creates an auth user via Supabase signup API, then confirms the email
+ * directly so the barber can log in immediately without clicking a link.
+ */
+async function createAuthUser(
+  db: DbClient,
+  email: string,
+  password: string,
+  fullName: string,
+): Promise<string> {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    throw new Error("Supabase is not configured for user creation.");
+  }
+
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
+    method: "POST",
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      email,
+      password,
+      data: { full_name: fullName },
+    }),
+  });
+
+  const body = await res.json() as { user?: { id: string }; msg?: string; message?: string };
+
+  if (!res.ok) {
+    const msg = body.msg || body.message || "Signup failed";
+    if (msg.toLowerCase().includes("already")) {
+      const [existing] = await db
+        .select({ id: profiles.id })
+        .from(profiles)
+        .where(eq(profiles.email, email.toLowerCase()))
+        .limit(1);
+      if (existing) return existing.id;
+    }
+    throw new Error(msg);
+  }
+
+  const userId = body.user?.id;
+  if (!userId) throw new Error("No user ID returned from signup.");
+
+  await db.execute(sql`
+    UPDATE auth.users SET email_confirmed_at = NOW() WHERE id = ${userId}
+  `);
+
+  return userId;
+}
+
 export async function createStaff(
   db: DbClient,
   shopId: string,
   input: StaffInput,
 ): Promise<StaffWithServices> {
+  let memberId: string | null = null;
+
+  if (input.email && input.password) {
+    const existingProfile = await db
+      .select({ id: profiles.id })
+      .from(profiles)
+      .where(eq(profiles.email, input.email.toLowerCase()))
+      .limit(1);
+
+    let userId: string;
+    if (existingProfile.length > 0) {
+      userId = existingProfile[0].id;
+    } else {
+      userId = await createAuthUser(db, input.email, input.password, input.displayName);
+      await db.insert(profiles).values({
+        id: userId,
+        email: input.email.toLowerCase(),
+        fullName: input.displayName,
+      });
+    }
+
+    const [member] = await db
+      .insert(shopMembers)
+      .values({
+        shopId,
+        userId,
+        role: "staff",
+      })
+      .returning();
+    if (member) memberId = member.id;
+  }
+
   const [row] = await db
     .insert(staff)
     .values({
@@ -216,6 +305,7 @@ export async function createStaff(
       photoUrl: input.photoUrl ?? null,
       isActive: input.isActive ?? true,
       sortOrder: input.sortOrder ?? 0,
+      memberId,
     })
     .returning();
   if (!row) throw new Error("Failed to create barber");

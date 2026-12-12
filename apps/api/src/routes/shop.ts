@@ -216,6 +216,9 @@ shopRoutes.get("/staff", async (c) => {
 
 shopRoutes.post("/staff", requireOwner, async (c) => {
   const input = await parseJson(c, staffInputSchema);
+  if ((input.email && !input.password) || (input.password && !input.email)) {
+    throw validationError("Provide both email and password, or leave both empty.");
+  }
   const barber = await createStaff(c.get("db").db, c.get("shop").id, input);
   return c.json({ staff: barber }, 201);
 });

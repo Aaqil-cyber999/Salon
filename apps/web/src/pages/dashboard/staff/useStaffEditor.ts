@@ -17,6 +17,8 @@ export type StaffDraft = {
   photoUrl: string;
   isActive: boolean;
   serviceIds: string[];
+  email: string;
+  password: string;
 };
 
 const emptyDraft: StaffDraft = {
@@ -24,6 +26,8 @@ const emptyDraft: StaffDraft = {
   photoUrl: "",
   isActive: true,
   serviceIds: [],
+  email: "",
+  password: "",
 };
 
 /** Owns the barber list, editor draft and the save mutation. */
@@ -51,6 +55,8 @@ export function useStaffEditor() {
       photoUrl: barber.photoUrl ?? "",
       isActive: barber.isActive,
       serviceIds: barber.serviceIds,
+      email: "",
+      password: "",
     });
   }
 
@@ -58,12 +64,16 @@ export function useStaffEditor() {
     mutationFn: (input: StaffDraft) => {
       const displayName = input.displayName.trim();
       if (displayName.length < 2) throw new Error("Enter the barber's name.");
-      const body = {
+      const body: Record<string, unknown> = {
         displayName,
         photoUrl: input.photoUrl.trim() || null,
         isActive: input.isActive,
         serviceIds: input.serviceIds,
       };
+      if (!input.id && input.email && input.password) {
+        body.email = input.email.trim();
+        body.password = input.password;
+      }
       if (input.id) {
         return api.patch(`/shops/${shopId}/staff/${input.id}`, body, {
           auth: true,
@@ -91,6 +101,7 @@ export function useStaffEditor() {
 
   return {
     home,
+    shopId,
     staff,
     isOwner,
     list,

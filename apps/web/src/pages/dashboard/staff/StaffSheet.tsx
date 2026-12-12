@@ -3,20 +3,23 @@ import {
   Button,
   Field,
   Input,
+  PasswordInput,
   Sheet,
   Toggle,
 } from "../../../components/ui";
 import { cn } from "../../../lib/cn";
 import type { StaffEditor } from "./useStaffEditor";
+import { StaffPhotoField } from "./StaffPhotoField";
 
 export function StaffSheet({ editor }: { editor: StaffEditor }) {
-  const { draft, setDraft, save, serviceList } = editor;
+  const { draft, setDraft, save, serviceList, shopId } = editor;
+  const isEditing = Boolean(draft?.id);
 
   return (
     <Sheet
       open={draft !== null}
       onClose={() => setDraft(null)}
-      title={draft?.id ? "Edit barber" : "Add a barber"}
+      title={isEditing ? "Edit barber" : "Add a barber"}
       description="Customers can choose this person, or pick any barber."
       footer={
         draft ? (
@@ -46,7 +49,14 @@ export function StaffSheet({ editor }: { editor: StaffEditor }) {
               }
             />
           </Field>
-          <Field label="Photo URL" hint="Optional">
+
+          <StaffPhotoField
+            photoUrl={draft.photoUrl}
+            shopId={shopId}
+            onChange={(url) => setDraft({ ...draft, photoUrl: url })}
+          />
+
+          <Field label="Or paste an image link" hint="Optional">
             <Input
               type="url"
               placeholder="https://…"
@@ -56,6 +66,39 @@ export function StaffSheet({ editor }: { editor: StaffEditor }) {
               }
             />
           </Field>
+
+          {!isEditing && (
+            <>
+              <div className="rounded-xl border border-ink-100 bg-ink-50/50 p-3.5">
+                <p className="text-sm font-medium text-ink-800">Login credentials</p>
+                <p className="mt-0.5 text-xs text-ink-500">
+                  Optional. Set an email and password so this barber can log in.
+                </p>
+                <div className="mt-3 space-y-3">
+                  <Field label="Email">
+                    <Input
+                      type="email"
+                      placeholder="barber@example.com"
+                      value={draft.email}
+                      onChange={(event) =>
+                        setDraft({ ...draft, email: event.target.value })
+                      }
+                    />
+                  </Field>
+                  <Field label="Password" hint="At least 6 characters">
+                    <PasswordInput
+                      autoComplete="new-password"
+                      placeholder="Set a password"
+                      value={draft.password}
+                      onChange={(event) =>
+                        setDraft({ ...draft, password: event.target.value })
+                      }
+                    />
+                  </Field>
+                </div>
+              </div>
+            </>
+          )}
 
           <div>
             <p className="text-sm font-medium text-ink-800">Services</p>
