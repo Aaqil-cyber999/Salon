@@ -6,6 +6,17 @@ import { useToast } from "./ui";
 
 const ACTIVE_SHOP_KEY = "barberbook.activeShopId";
 
+/** A persisted Supabase session is present in this browser right now. */
+function hasStoredSession(): boolean {
+  try {
+    return Object.keys(window.localStorage).some(
+      (key) => key.startsWith("sb-") && key.endsWith("-auth-token"),
+    );
+  } catch {
+    return false;
+  }
+}
+
 function emailName(email: string): string {
   const local = email.split("@")[0] ?? "";
   return local
@@ -43,11 +54,15 @@ export function WelcomeBack() {
   const bootChecked = useRef(false);
   const greetPending = useRef(false);
   const greeted = useRef(false);
+  /* Only a session that was already on the device counts as "returning".
+   * Signing in on this open is greeted by the login screen. */
+  const returnedOnOpen = useRef<boolean | null>(null);
+  if (returnedOnOpen.current === null) returnedOnOpen.current = hasStoredSession();
 
   useEffect(() => {
     if (loading || bootChecked.current) return;
     bootChecked.current = true;
-    if (session) greetPending.current = true;
+    if (session && returnedOnOpen.current) greetPending.current = true;
   }, [loading, session]);
 
   const data = me.data;

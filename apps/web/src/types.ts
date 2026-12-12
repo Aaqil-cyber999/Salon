@@ -216,7 +216,7 @@ export type ShopStatsRecord = {
   cancelled: number;
   rejected: number;
   noShow: number;
-  estimatedRevenueCents: number;
+  collectedRevenueCents: number;
 };
 
 export type AdminShopRecord = {

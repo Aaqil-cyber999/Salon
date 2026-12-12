@@ -57,7 +57,7 @@ export default function StatsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Stats"
-        description="A quick read on the book. Revenue is an estimate at service price."
+        description="A quick read on the book. Revenue counts what you recorded on completed bookings."
       />
 
       <div className="inline-flex rounded-xl border border-ink-200 bg-paper p-1">
@@ -111,9 +111,9 @@ export default function StatsPage() {
               icon={<ClockIcon size={15} />}
             />
             <StatCard
-              label="Expected value"
-              value={formatMoney(data.estimatedRevenueCents, currency)}
-              hint="Active and completed"
+              label="Revenue"
+              value={formatMoney(data.collectedRevenueCents, currency)}
+              hint={`${data.completed} completed`}
               icon={<ChartIcon size={15} />}
             />
           </div>
@@ -157,8 +157,8 @@ export default function StatsPage() {
           </Card>
 
           <p className="text-center text-[11px] text-ink-400">
-            Expected value uses the recorded service price and fee at booking
-            time. It is not a payment record.
+            Revenue is the amount recorded when a booking is completed — service
+            charge plus tip — in this period.
           </p>
         </>
       )}

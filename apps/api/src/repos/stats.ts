@@ -23,7 +23,7 @@ export type ShopStats = {
   cancelled: number;
   rejected: number;
   noShow: number;
-  estimatedRevenueCents: number;
+  collectedRevenueCents: number;
 };
 
 function rangeDates(range: StatsRange, timeZone: string): {
@@ -62,7 +62,7 @@ export async function getShopStats(
       cancelled: sql<number>`count(*) filter (where ${bookings.status} = 'cancelled')::int`,
       rejected: sql<number>`count(*) filter (where ${bookings.status} = 'rejected')::int`,
       noShow: sql<number>`count(*) filter (where ${bookings.status} = 'no_show')::int`,
-      estimatedRevenueCents: sql<number>`coalesce(sum(case when ${bookings.status} in ('pending','confirmed','arrived','in_progress','completed') then ${bookings.totalCents} else 0 end), 0)::int`,
+      collectedRevenueCents: sql<number>`coalesce(sum(case when ${bookings.status} = 'completed' then coalesce(${bookings.chargeCents}, ${bookings.totalCents}) + ${bookings.tipCents} else 0 end), 0)::int`,
     })
     .from(bookings)
     .where(
@@ -86,6 +86,6 @@ export async function getShopStats(
     cancelled: Number(row?.cancelled ?? 0),
     rejected: Number(row?.rejected ?? 0),
     noShow: Number(row?.noShow ?? 0),
-    estimatedRevenueCents: Number(row?.estimatedRevenueCents ?? 0),
+    collectedRevenueCents: Number(row?.collectedRevenueCents ?? 0),
   };
 }

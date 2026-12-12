@@ -92,7 +92,7 @@ export default function MorePage() {
         {
           to: "/dashboard/stats",
           label: "Stats",
-          description: "Revenue estimate and booking mix",
+          description: "Revenue and booking mix",
           icon: <ChartIcon size={18} />,
         },
         {

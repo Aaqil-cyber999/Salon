@@ -950,7 +950,7 @@ async function shopStats(
 
   const { data, error: bookingsError } = await (await client())
     .from("bookings")
-    .select("status,total_cents")
+    .select("status,total_cents,charge_cents,tip_cents")
     .eq("shop_id", shopId)
     .gte("starts_at", startOfLocalDayUtc(from, timeZone).toISOString())
     .lt("starts_at", endOfLocalDayUtc(to, timeZone).toISOString());
@@ -958,16 +958,11 @@ async function shopStats(
 
   const counts = new Map<string, number>();
   let revenue = 0;
-  const paying = new Set([
-    "pending",
-    "confirmed",
-    "arrived",
-    "in_progress",
-    "completed",
-  ]);
   for (const row of (data ?? []) as AnyRow[]) {
     counts.set(row.status, (counts.get(row.status) ?? 0) + 1);
-    if (paying.has(row.status)) revenue += num(row.total_cents);
+    if (row.status === "completed") {
+      revenue += num(row.charge_cents ?? row.total_cents) + num(row.tip_cents ?? 0);
+    }
   }
   const total = [...counts.values()].reduce((sum, value) => sum + value, 0);
 
@@ -985,7 +980,7 @@ async function shopStats(
       cancelled: counts.get("cancelled") ?? 0,
       rejected: counts.get("rejected") ?? 0,
       noShow: counts.get("no_show") ?? 0,
-      estimatedRevenueCents: revenue,
+      collectedRevenueCents: revenue,
     },
   };
 }
