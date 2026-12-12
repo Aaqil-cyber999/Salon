@@ -15,13 +15,16 @@ import { OpeningHoursCard } from "./OpeningHoursCard";
 import { ShopHero } from "./ShopHero";
 import { todayHoursLabel } from "./opening-hours";
 import { useShopBooking } from "./useShopBooking";
+import { useExistingBooking } from "./useExistingBooking";
 
 export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
   const { t } = useI18n();
   const booking = useShopBooking(slug, shop);
+  const existing = useExistingBooking(slug);
   const suspended = shop.status !== "active";
   const location = useLocation();
   const navigate = useNavigate();
+  const [showBookingForm, setShowBookingForm] = useState(false);
 
   /* The home directory passes `showChooser` so the walk-in / appointment
    * chooser appears after the shop page has opened. Shared links and direct
@@ -89,7 +92,14 @@ export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
           slug={shop.slug}
           allowWalkIns={shop.allowWalkIns}
         />
-        <BookingPanel shop={shop} booking={booking} />
+        <BookingPanel
+          shop={shop}
+          booking={booking}
+          existingBooking={existing.booking}
+          existingToken={existing.token}
+          showBookingForm={showBookingForm}
+          onShowBookingForm={() => setShowBookingForm(true)}
+        />
 
         <footer className="mt-10 pb-4 text-center text-xs text-ink-400">
           Powered by{" "}
