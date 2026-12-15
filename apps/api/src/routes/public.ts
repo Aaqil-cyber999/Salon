@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import {
   availabilityDaysQuerySchema,
@@ -43,6 +44,10 @@ import {
   createBooking,
   rescheduleBooking,
 } from "../services/booking";
+import {
+  publishShopQueueUpdate,
+  subscribeShopQueueUpdates,
+} from "../lib/shop-events";
 
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const shopDirectoryQuerySchema = z
@@ -180,7 +185,55 @@ publicRoutes.post("/shops/:slug/walk-in", async (c) => {
     }
     throw validationError(data.error.message ?? "Could not join the queue.");
   }
+  const [shopRow] = await sql<{ id: string }[]>`
+    select id from public.shops where slug = ${slug} limit 1`;
+  if (shopRow?.id) publishShopQueueUpdate(shopRow.id);
   return c.json({ ...(data as object), statusToken }, 201);
+});
+
+const queueEventsParamSchema = z.object({
+  shopId: z.string().uuid(),
+});
+
+publicRoutes.get("/queue-events/:shopId", (c) => {
+  const { shopId } = parseParams(c, queueEventsParamSchema);
+  return streamSSE(c, async (stream) => {
+    let closed = false;
+    let unsubscribe = () => {};
+    let heartbeat: ReturnType<typeof setInterval> | undefined;
+
+    await new Promise<void>((resolve) => {
+      const cleanup = () => {
+        if (closed) return;
+        closed = true;
+        if (heartbeat) clearInterval(heartbeat);
+        unsubscribe();
+        resolve();
+      };
+
+      stream.onAbort(cleanup);
+
+      unsubscribe = subscribeShopQueueUpdates(shopId, () => {
+        if (closed) return;
+        void stream
+          .writeSSE({
+            event: "queue-updated",
+            data: JSON.stringify({ updatedAt: new Date().toISOString() }),
+          })
+          .catch(cleanup);
+      });
+
+      // Flush SSE headers immediately so EventSource transitions to OPEN.
+      void stream.writeSSE({ event: "connected", data: "" }).catch(cleanup);
+
+      heartbeat = setInterval(() => {
+        if (closed) return;
+        void stream
+          .writeSSE({ event: "ping", data: "" })
+          .catch(cleanup);
+      }, 25_000);
+    });
+  });
 });
 
 publicRoutes.get("/walk-in/:token", async (c) => {
@@ -273,6 +326,8 @@ publicRoutes.post("/shops/:slug/bookings", async (c) => {
   );
   if (!record) throw notFound("Booking not found.");
 
+  publishShopQueueUpdate(shopWithSettings.shop.id);
+
   return c.json(
     {
       reference: result.booking.reference,
@@ -344,6 +399,7 @@ publicRoutes.post("/bookings/:token/cancel", async (c) => {
   );
   const fresh = await findBookingByTokenHash(db, await sha256Hex(token));
   if (!fresh) throw notFound("Booking not found.");
+  publishShopQueueUpdate(record.shop.id);
   return c.json({ booking: toBookingView(fresh) });
 });
 
@@ -363,6 +419,7 @@ publicRoutes.post("/bookings/:token/reschedule", async (c) => {
   );
   const fresh = await findBookingByTokenHash(db, await sha256Hex(token));
   if (!fresh) throw notFound("Booking not found.");
+  publishShopQueueUpdate(record.shop.id);
   return c.json({ booking: toBookingView(fresh) });
 });
 

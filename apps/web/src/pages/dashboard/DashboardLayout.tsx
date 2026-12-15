@@ -3,7 +3,8 @@ import { Link, Navigate, NavLink, Outlet } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../lib/auth";
 import { useActiveShop } from "../../lib/shop";
-import { prefetchShopDashboard, useShopHome } from "../../lib/dashboard";
+import { prefetchShopDashboard, shopKeys, useShopHome } from "../../lib/dashboard";
+import { useQueueRealtime } from "../../lib/queue-realtime";
 import { accentVars } from "../../lib/theme";
 import { useI18n } from "../../lib/i18n";
 import { cn } from "../../lib/cn";
@@ -75,6 +76,17 @@ function DashboardShell() {
   const queryClient = useQueryClient();
   const prefetchedShop = useRef<string | null>(null);
   const homeData = home.data;
+  const activeShopId = shopPending ? "" : (active?.shopId ?? "");
+
+  useQueueRealtime(activeShopId, Boolean(activeShopId), () => {
+    void queryClient.invalidateQueries({ queryKey: shopKeys.today(activeShopId) });
+    void queryClient.invalidateQueries({
+      queryKey: ["shop", activeShopId, "bookings"],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["shop", activeShopId, "stats"],
+    });
+  });
 
   /* Once the shell knows the shop and role, warm every dashboard screen in
    * the background. Pages then render straight from cache, and React Query

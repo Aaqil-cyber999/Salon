@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "../../lib/api";
 import { accentVars } from "../../lib/theme";
 import { publicApi } from "../../lib/public-api";
@@ -21,6 +21,7 @@ import {
 import {
   WALKIN_FINISHED_STATUSES,
   pruneWalkInTickets,
+  readWalkInTicketInfo,
   readWalkInTokens,
   removeWalkInTicket,
   saveWalkInTicketInfo,
@@ -30,30 +31,44 @@ import { queuePollMs, useQueueRealtime } from "../../lib/queue-realtime";
 import { BarberAvatar } from "./shop/BarberAvatar";
 import {
   CheckIcon,
+  ChevronDownIcon,
+  ClockIcon,
   PlusIcon,
   ScissorsIcon,
   UsersIcon,
 } from "../../components/icons";
+
+type WalkInStatusData = Awaited<ReturnType<typeof publicApi.getWalkInStatus>>;
+
+function hasAnyActiveToken(slug: string): boolean {
+  const stored = readWalkInTokens(slug);
+  if (stored.length === 0) return false;
+  const info = readWalkInTicketInfo(slug);
+  return stored.some((token) => {
+    const status = info[token]?.status;
+    return !status || !WALKIN_FINISHED_STATUSES.has(status);
+  });
+}
 
 export default function WalkInPage() {
   const { slug = "" } = useParams();
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [tokens, setTokens] = useState<string[]>(() => readWalkInTokens(slug));
-  const [showJoin, setShowJoin] = useState(() => readWalkInTokens(slug).length === 0);
+  const [showJoin, setShowJoin] = useState(() => !hasAnyActiveToken(slug));
+  const [showHistory, setShowHistory] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [staffId, setStaffId] = useState<string | null>(null);
+  const lastSavedRef = useRef<Record<string, string>>({});
 
   useEffect(() => {
     const stored = readWalkInTokens(slug);
     setTokens(stored);
-    setShowJoin(stored.length === 0);
+    setShowJoin(!hasAnyActiveToken(slug));
+    setShowHistory(false);
+    lastSavedRef.current = {};
   }, [slug]);
-
-  useEffect(() => {
-    if (tokens.length === 0) setShowJoin(true);
-  }, [tokens.length]);
 
   const shopQuery = useQuery({
     queryKey: ["public-shop", slug],
@@ -126,6 +141,78 @@ export default function WalkInPage() {
     removeWalkInTicket(slug, token);
     setTokens((current) => current.filter((value) => value !== token));
   };
+
+  const ticketQueries = useQueries({
+    queries: tokens.map((token) => ({
+      queryKey: ["public-walkin-status", slug, token],
+      queryFn: () => publicApi.getWalkInStatus(token),
+      /* A finished ticket never changes again, so stop polling it. */
+      refetchInterval: (query: { state: { data?: WalkInStatusData } }) => {
+        const current = query.state.data?.status;
+        return current && WALKIN_FINISHED_STATUSES.has(current)
+          ? false
+          : queuePollMs;
+      },
+      refetchOnWindowFocus: true,
+      retry: false,
+      enabled: Boolean(slug),
+    })),
+  });
+
+  useEffect(() => {
+    for (let index = 0; index < tokens.length; index += 1) {
+      const token = tokens[index];
+      const query = ticketQueries[index];
+      if (!query) continue;
+
+      if (
+        query.isError &&
+        query.error instanceof ApiError &&
+        query.error.status === 404
+      ) {
+        removeToken(token);
+        continue;
+      }
+
+      const status = query.data;
+      if (!status) continue;
+      const timeZone = status.shop.timezone;
+      const joinedDate = localDateOf(status.joinedAt, timeZone);
+      if (joinedDate < localDateOf(new Date(), timeZone)) {
+        removeToken(token);
+        continue;
+      }
+
+      const fingerprint = `${status.status}:${status.staffId ?? ""}`;
+      if (lastSavedRef.current[token] !== fingerprint) {
+        lastSavedRef.current[token] = fingerprint;
+        saveWalkInTicketInfo(slug, token, {
+          joinedDate,
+          staffId: status.staffId ?? null,
+          staffName: status.staffName ?? null,
+          status: status.status,
+          checkedAt: Date.now(),
+        });
+      }
+    }
+  }, [tokens, ticketQueries, slug]);
+
+  const cachedInfo = readWalkInTicketInfo(slug);
+  const ticketEntries = tokens.map((token, index) => {
+    const query = ticketQueries[index];
+    const currentStatus = query?.data?.status ?? cachedInfo[token]?.status;
+    return {
+      token,
+      query,
+      finished: Boolean(currentStatus && WALKIN_FINISHED_STATUSES.has(currentStatus)),
+    };
+  });
+  const activeEntries = ticketEntries.filter((entry) => !entry.finished);
+  const historyEntries = ticketEntries.filter((entry) => entry.finished);
+
+  useEffect(() => {
+    if (activeEntries.length === 0) setShowJoin(true);
+  }, [activeEntries.length]);
 
   const shop = shopQuery.data?.shop;
   const queue = queueQuery.data;
@@ -230,14 +317,16 @@ export default function WalkInPage() {
           </div>
         </section>
 
-        {tokens.length > 0 ? (
+        {activeEntries.length > 0 ? (
           <div className="mt-4 space-y-3">
-            {tokens.map((ticket) => (
+            {activeEntries.map(({ token, query }) => (
               <TicketCard
-                key={ticket}
+                key={token}
                 shopSlug={shop.slug}
-                token={ticket}
-                onStale={() => removeToken(ticket)}
+                status={query?.data}
+                isLoading={Boolean(query?.isLoading)}
+                isError={Boolean(query?.isError)}
+                onRefresh={() => void query?.refetch()}
               />
             ))}
           </div>
@@ -394,14 +483,51 @@ export default function WalkInPage() {
               </form>
             </Card>
           )
-        ) : !walkInsOff && tokens.length > 0 ? (
+        ) : !walkInsOff && activeEntries.length > 0 ? (
           <Button
             variant="secondary"
             className="mt-4 w-full"
             onClick={() => setShowJoin(true)}
           >
-            <PlusIcon size={16} /> {t("Add another token")}
+            <PlusIcon size={16} /> {t("Add a token")}
           </Button>
+        ) : null}
+
+        {historyEntries.length > 0 ? (
+          <section className="mt-6">
+            <button
+              type="button"
+              onClick={() => setShowHistory((open) => !open)}
+              className="flex w-full items-center justify-between rounded-2xl border border-ink-200 bg-paper px-4 py-3 text-sm font-semibold text-ink-800 transition hover:border-ink-300"
+            >
+              <span className="inline-flex items-center gap-2">
+                <ClockIcon size={16} className="text-ink-500" />
+                {t("History")}
+                <span className="rounded-full bg-ink-100 px-2 py-0.5 text-xs font-medium text-ink-600">
+                  {historyEntries.length}
+                </span>
+              </span>
+              <ChevronDownIcon
+                size={16}
+                className={`text-ink-500 transition-transform ${showHistory ? "rotate-180" : ""}`}
+              />
+            </button>
+            {showHistory ? (
+              <div className="mt-3 space-y-3">
+                {historyEntries.map(({ token, query }) => (
+                  <TicketCard
+                    key={token}
+                    shopSlug={shop.slug}
+                    status={query?.data}
+                    isLoading={Boolean(query?.isLoading)}
+                    isError={Boolean(query?.isError)}
+                    onRefresh={() => void query?.refetch()}
+                    hideBookAnother
+                  />
+                ))}
+              </div>
+            ) : null}
+          </section>
         ) : null}
       </main>
     </div>
@@ -410,63 +536,22 @@ export default function WalkInPage() {
 
 function TicketCard({
   shopSlug,
-  token,
-  onStale,
+  status,
+  isLoading,
+  isError,
+  onRefresh,
+  hideBookAnother = false,
 }: {
   shopSlug: string;
-  token: string;
-  /** The ticket no longer exists (deleted at the shop); drop it from the list. */
-  onStale: () => void;
+  status: WalkInStatusData | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  onRefresh: () => void;
+  hideBookAnother?: boolean;
 }) {
   const { t } = useI18n();
-  const statusQuery = useQuery({
-    queryKey: ["public-walkin-status", shopSlug, token],
-    queryFn: () => publicApi.getWalkInStatus(token),
-    /* A finished ticket never changes again, so stop polling it. */
-    refetchInterval: (query) => {
-      const current = query.state.data?.status;
-      return current && WALKIN_FINISHED_STATUSES.has(current)
-        ? false
-        : queuePollMs;
-    },
-    refetchOnWindowFocus: true,
-    retry: false,
-  });
 
-  useEffect(() => {
-    if (!statusQuery.isError) return;
-    if (
-      statusQuery.error instanceof ApiError &&
-      statusQuery.error.status === 404
-    ) {
-      onStale();
-    }
-  }, [statusQuery.isError, statusQuery.error]);
-
-  /* Remember the barber for the live queue, and drop tickets left over from
-   * a previous shop-local day. */
-  useEffect(() => {
-    const status = statusQuery.data;
-    if (!status) return;
-    const timeZone = status.shop.timezone;
-    const joinedDate = localDateOf(status.joinedAt, timeZone);
-    if (joinedDate < localDateOf(new Date(), timeZone)) {
-      onStale();
-      return;
-    }
-    saveWalkInTicketInfo(shopSlug, token, {
-      joinedDate,
-      staffId: status.staffId ?? null,
-      staffName: status.staffName ?? null,
-      status: status.status,
-      checkedAt: Date.now(),
-    });
-  }, [statusQuery.data, shopSlug, token]);
-
-  const status = statusQuery.data;
-  const onRefresh = () => void statusQuery.refetch();
-
-  if (statusQuery.isLoading) {
+  if (isLoading) {
     return (
       <Card className="space-y-3 p-5">
         <Skeleton className="h-6 w-32" />
@@ -476,7 +561,7 @@ function TicketCard({
     );
   }
 
-  if (statusQuery.isError || !status) {
+  if (isError || !status) {
     return (
       <Card className="p-5">
         <p className="text-sm text-ink-600">
@@ -556,18 +641,7 @@ function TicketCard({
         </div>
       </dl>
 
-      <div className="mt-4 flex items-center justify-end">
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={onRefresh}
-          loading={statusQuery.isFetching}
-        >
-          {t("Refresh")}
-        </Button>
-      </div>
-
-      {!active ? (
+      {!active && !hideBookAnother ? (
         <Link
           to={`/shop/${shopSlug}`}
           className={buttonClasses({

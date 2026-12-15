@@ -68,6 +68,7 @@ import {
 } from "../repos/bookings";
 import { getShopStats } from "../repos/stats";
 import { updateShopProfile, updateShopSettings } from "../repos/shop";
+import { publishShopQueueUpdate } from "../lib/shop-events";
 import {
   changeBookingStatus,
   createBooking,
@@ -434,6 +435,7 @@ shopRoutes.post("/bookings", requireStaffScope, async (c) => {
     result.booking.id,
   );
   if (!record) throw notFound("Booking not found.");
+  publishShopQueueUpdate(c.get("shop").id);
   return c.json({ booking: bookingPayload(record) }, 201);
 });
 
@@ -451,6 +453,7 @@ shopRoutes.patch("/bookings/:id/status", requireStaffScope, async (c) => {
   });
   const fresh = await findBookingById(c.get("db").db, c.get("shop").id, id);
   if (!fresh) throw notFound("Booking not found.");
+  publishShopQueueUpdate(c.get("shop").id);
   return c.json({ booking: bookingPayload(fresh) });
 });
 
@@ -473,6 +476,7 @@ shopRoutes.post("/bookings/:id/reschedule", requireOwner, async (c) => {
   );
   const fresh = await findBookingById(c.get("db").db, c.get("shop").id, id);
   if (!fresh) throw notFound("Booking not found.");
+  publishShopQueueUpdate(c.get("shop").id);
   return c.json({ booking: bookingPayload(fresh) });
 });
 

@@ -2,92 +2,149 @@ import { useEffect, useRef } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabase, staticSupabaseMode, supabaseConfigured } from "./supabase";
 
+const API_BASE =
+  (import.meta.env.VITE_API_BASE as string | undefined) ?? "/api/v1";
+
 /**
  * Live queue notifications.
  *
- * The database broadcasts a tiny `queue-updated` event (shop id + timestamp)
- * on a shop-scoped channel whenever a booking, barber or walk-in setting
- * changes. The payload never carries customer details, so even a leaked
- * event tells nothing private. Everything the customer sees is still fetched
- * through the existing public queue / ticket RPCs.
+ * In hosted (static Supabase) mode, the database broadcasts a tiny
+ * `queue-updated` event on a shop-scoped channel whenever a booking, barber,
+ * or walk-in setting changes. In API mode, the server pushes the same event
+ * over Server-Sent Events (`/public/queue-events/:shopId`).
  *
- * The subscription is only available in the hosted (static Supabase) build;
- * API mode keeps its 20-second polling.
+ * The payload never carries customer details; dashboards and public pages
+ * refetch through their normal queries/RPCs.
  */
-export const queueRealtimeAvailable = staticSupabaseMode && supabaseConfigured;
+export const queueRealtimeAvailable = !staticSupabaseMode || supabaseConfigured;
 
-/** Polling interval kept as a safety net (and the only refresh in API mode). */
+/** Polling interval kept as a safety net. */
 export const queuePollMs = queueRealtimeAvailable ? 60_000 : 20_000;
 
-const DEBOUNCE_MS = 1_500;
+const DEBOUNCE_MS = 150;
 
 type Listener = () => void;
 
 type Entry = {
   channel: RealtimeChannel | null;
+  eventSource: EventSource | null;
   listeners: Set<Listener>;
   timer: ReturnType<typeof setTimeout> | undefined;
   teardown: ReturnType<typeof setTimeout> | undefined;
   lastUpdatedAt: string;
+  missedWhileHidden: boolean;
 };
 
 const entries = new Map<string, Entry>();
 
-/* Hidden tabs keep their subscription but skip the refetch: the focus
- * handler catches them up when the customer comes back. */
+/* Hidden tabs keep their subscription but skip the refetch until visible
+ * again, then catch up immediately. */
 function onScreen(): boolean {
   return typeof document === "undefined" || document.visibilityState === "visible";
+}
+
+function flushMissed(): void {
+  if (!onScreen()) return;
+  for (const entry of entries.values()) {
+    if (!entry.missedWhileHidden) continue;
+    entry.missedWhileHidden = false;
+    for (const listener of entry.listeners) listener();
+  }
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", flushMissed);
+}
+if (typeof window !== "undefined") {
+  window.addEventListener("focus", flushMissed);
+}
+
+function scheduleNotify(entry: Entry, updatedAt: string): void {
+  /* The trigger can fire several times for one change (and a reconnect
+   * can replay); only a new timestamp deserves a refetch. */
+  if (updatedAt && updatedAt === entry.lastUpdatedAt) return;
+  entry.lastUpdatedAt = updatedAt;
+  if (entry.timer) clearTimeout(entry.timer);
+  entry.timer = setTimeout(() => {
+    entry.timer = undefined;
+    if (!onScreen()) {
+      entry.missedWhileHidden = true;
+      return;
+    }
+    entry.missedWhileHidden = false;
+    for (const listener of entry.listeners) listener();
+  }, DEBOUNCE_MS);
 }
 
 function createEntry(shopId: string): Entry {
   const topic = `queue:${shopId}`;
   const entry: Entry = {
     channel: null,
+    eventSource: null,
     listeners: new Set(),
     timer: undefined,
     teardown: undefined,
     lastUpdatedAt: "",
+    missedWhileHidden: false,
   };
   entries.set(topic, entry);
 
-  void (async () => {
-    const supabase = await getSupabase().catch(() => null);
-    /* The page may have unmounted (and the entry been dropped) meanwhile. */
-    if (!supabase || entries.get(topic) !== entry) return;
-    const channel = supabase.channel(topic, {
-      config: { private: true, broadcast: { self: false } },
-    });
-    entry.channel = channel;
-    channel
-      .on("broadcast", { event: "queue-updated" }, (message) => {
-        const updatedAt =
-          typeof message.payload?.updatedAt === "string"
-            ? message.payload.updatedAt
-            : "";
-        /* The trigger can fire several times for one change (and a reconnect
-         * can replay); only a new timestamp deserves a refetch. */
-        if (updatedAt && updatedAt === entry.lastUpdatedAt) return;
-        entry.lastUpdatedAt = updatedAt;
-        if (entry.timer) clearTimeout(entry.timer);
-        entry.timer = setTimeout(() => {
-          entry.timer = undefined;
-          if (!onScreen()) return;
-          for (const listener of entry.listeners) listener();
-        }, DEBOUNCE_MS);
-      })
-      .subscribe((status) => {
-        /* Runs on first join and after every reconnect: catch up at once. */
-        if (status === "SUBSCRIBED" && onScreen()) {
-          for (const listener of entry.listeners) listener();
-        }
+  if (staticSupabaseMode) {
+    void (async () => {
+      const supabase = await getSupabase().catch(() => null);
+      /* The page may have unmounted (and the entry been dropped) meanwhile. */
+      if (!supabase || entries.get(topic) !== entry) return;
+      const channel = supabase.channel(topic, {
+        config: { private: true, broadcast: { self: false } },
       });
-  })();
+      entry.channel = channel;
+      channel
+        .on("broadcast", { event: "queue-updated" }, (message) => {
+          const updatedAt =
+            typeof message.payload?.updatedAt === "string"
+              ? message.payload.updatedAt
+              : "";
+          scheduleNotify(entry, updatedAt);
+        })
+        .subscribe((status) => {
+          /* Runs on first join and after every reconnect: catch up at once. */
+          if (status === "SUBSCRIBED" && onScreen()) {
+            for (const listener of entry.listeners) listener();
+          }
+        });
+    })();
+  } else if (typeof EventSource !== "undefined") {
+    const source = new EventSource(
+      `${API_BASE}/public/queue-events/${encodeURIComponent(shopId)}`,
+    );
+    entry.eventSource = source;
+    let openedOnce = false;
+    source.addEventListener("queue-updated", (event) => {
+      let updatedAt = "";
+      try {
+        const parsed = JSON.parse((event as MessageEvent<string>).data) as {
+          updatedAt?: unknown;
+        };
+        if (typeof parsed.updatedAt === "string") updatedAt = parsed.updatedAt;
+      } catch {
+        // Ignore malformed payload and still trigger a refresh.
+      }
+      scheduleNotify(entry, updatedAt);
+    });
+    source.onopen = () => {
+      /* On reconnect, catch up immediately in case an event was missed. */
+      if (openedOnce && onScreen()) {
+        for (const listener of entry.listeners) listener();
+      }
+      openedOnce = true;
+    };
+  }
 
   return entry;
 }
 
-/** Share one channel per shop: several components can listen without opening
- * duplicate subscriptions. */
+/** Share one channel/stream per shop: several components can listen without
+ * opening duplicate subscriptions. */
 export function subscribeQueueUpdates(shopId: string, listener: Listener): () => void {
   if (!queueRealtimeAvailable || !shopId) return () => {};
   const topic = `queue:${shopId}`;
@@ -108,6 +165,7 @@ export function subscribeQueueUpdates(shopId: string, listener: Listener): () =>
       if (current.listeners.size > 0) return;
       entries.delete(topic);
       if (current.timer) clearTimeout(current.timer);
+      if (current.eventSource) current.eventSource.close();
       const channel = current.channel;
       if (channel) void getSupabase().then((client) => client?.removeChannel(channel));
     }, 10_000);
