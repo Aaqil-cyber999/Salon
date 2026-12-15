@@ -1,39 +1,67 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
+import type { BookingView } from "@barberbook/shared";
 import { publicApi } from "../../../lib/public-api";
 import { readManageTokens } from "../../../lib/manage-tokens";
 
-const ACTIVE_STATUSES = new Set(["pending", "confirmed"]);
+const ACTIVE_STATUSES = new Set([
+  "pending",
+  "confirmed",
+  "arrived",
+  "in_progress",
+]);
+
+export type SavedBookingEntry = {
+  token: string;
+  booking: BookingView;
+};
 
 /**
- * Checks localStorage for manage tokens from this shop and fetches the most
- * recent booking. Returns the booking only if it is pending/confirmed and in
- * the future — otherwise null (the customer sees the normal booking form).
+ * Checks localStorage for manage tokens from this shop and fetches their
+ * bookings, separating active upcoming appointments from cancelled/completed
+ * or past ones (which go into History).
  */
 export function useExistingBooking(slug: string) {
   const tokens = readManageTokens(slug);
-  const latestToken = tokens[0] ?? null;
 
-  const query = useQuery({
-    queryKey: ["existing-booking", slug, latestToken],
-    queryFn: () => publicApi.getBooking(latestToken!),
-    enabled: Boolean(latestToken),
-    staleTime: 30_000,
-    retry: false,
+  const queries = useQueries({
+    queries: tokens.map((token) => ({
+      queryKey: ["existing-booking", slug, token],
+      queryFn: () => publicApi.getBooking(token),
+      enabled: Boolean(token),
+      staleTime: 30_000,
+      retry: false,
+    })),
   });
 
-  const booking = query.data?.booking ?? null;
+  const activeBookings: SavedBookingEntry[] = [];
+  const historyBookings: SavedBookingEntry[] = [];
+  const now = Date.now();
 
-  if (!booking || !latestToken) {
-    return { booking: null, token: null, isLoading: query.isLoading };
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    const booking = queries[index]?.data?.booking;
+    if (!booking) continue;
+
+    const isOngoing =
+      booking.status === "arrived" || booking.status === "in_progress";
+    const isFutureActive =
+      ACTIVE_STATUSES.has(booking.status) &&
+      new Date(booking.startsAt).getTime() > now;
+
+    if (isOngoing || isFutureActive) {
+      activeBookings.push({ token, booking });
+    } else {
+      historyBookings.push({ token, booking });
+    }
   }
 
-  const isActive =
-    ACTIVE_STATUSES.has(booking.status) &&
-    new Date(booking.startsAt).getTime() > Date.now();
+  const latestActive = activeBookings[0] ?? null;
 
-  if (!isActive) {
-    return { booking: null, token: null, isLoading: query.isLoading };
-  }
-
-  return { booking, token: latestToken, isLoading: query.isLoading };
+  return {
+    booking: latestActive?.booking ?? null,
+    token: latestActive?.token ?? null,
+    activeBookings,
+    historyBookings,
+    isLoading: queries.some((query) => query.isLoading),
+  };
 }

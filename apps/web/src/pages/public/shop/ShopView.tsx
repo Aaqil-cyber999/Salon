@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import type { PublicShop } from "@barberbook/shared";
 import { Logo } from "../../../components/brand";
 import { BackLink } from "../../../components/back-link";
 import { FavoriteButton } from "../../../components/favorite-button";
 import { LanguageSwitcher } from "../../../components/language-switcher";
 import { useI18n } from "../../../lib/i18n";
+import { useQueueRealtime } from "../../../lib/queue-realtime";
 import { accentVars } from "../../../lib/theme";
 import { ShopChooser } from "../home/ShopChooser";
 import { BookingPanel } from "./BookingPanel";
@@ -24,7 +26,12 @@ export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
   const suspended = shop.status !== "active";
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [showBookingForm, setShowBookingForm] = useState(false);
+
+  useQueueRealtime(shop.id, true, () => {
+    void queryClient.invalidateQueries({ queryKey: ["existing-booking", slug] });
+  });
 
   /* The home directory passes `showChooser` so the walk-in / appointment
    * chooser appears after the shop page has opened. Shared links and direct
@@ -94,6 +101,8 @@ export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
           booking={booking}
           existingBooking={existing.booking}
           existingToken={existing.token}
+          activeBookings={existing.activeBookings}
+          historyBookings={existing.historyBookings}
           showBookingForm={showBookingForm}
           onShowBookingForm={() => setShowBookingForm(true)}
         />
