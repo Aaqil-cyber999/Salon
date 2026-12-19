@@ -76,8 +76,7 @@ function scheduleNotify(entry: Entry, updatedAt: string): void {
   }, DEBOUNCE_MS);
 }
 
-function createEntry(shopId: string): Entry {
-  const topic = `queue:${shopId}`;
+function createEntry(topic: string, streamPath: string | null): Entry {
   const entry: Entry = {
     channel: null,
     eventSource: null,
@@ -113,10 +112,8 @@ function createEntry(shopId: string): Entry {
           }
         });
     })();
-  } else if (typeof EventSource !== "undefined") {
-    const source = new EventSource(
-      `${API_BASE}/public/queue-events/${encodeURIComponent(shopId)}`,
-    );
+  } else if (streamPath && typeof EventSource !== "undefined") {
+    const source = new EventSource(`${API_BASE}${streamPath}`);
     entry.eventSource = source;
     let openedOnce = false;
     source.addEventListener("queue-updated", (event) => {
@@ -143,12 +140,12 @@ function createEntry(shopId: string): Entry {
   return entry;
 }
 
-/** Share one channel/stream per shop: several components can listen without
- * opening duplicate subscriptions. */
-export function subscribeQueueUpdates(shopId: string, listener: Listener): () => void {
-  if (!queueRealtimeAvailable || !shopId) return () => {};
-  const topic = `queue:${shopId}`;
-  const entry = entries.get(topic) ?? createEntry(shopId);
+function subscribeTopic(
+  topic: string,
+  streamPath: string | null,
+  listener: Listener,
+): () => void {
+  const entry = entries.get(topic) ?? createEntry(topic, streamPath);
   if (entry.teardown) {
     clearTimeout(entry.teardown);
     entry.teardown = undefined;
@@ -172,6 +169,17 @@ export function subscribeQueueUpdates(shopId: string, listener: Listener): () =>
   };
 }
 
+/** Share one channel/stream per shop: several components can listen without
+ * opening duplicate subscriptions. */
+export function subscribeQueueUpdates(shopId: string, listener: Listener): () => void {
+  if (!queueRealtimeAvailable || !shopId) return () => {};
+  return subscribeTopic(
+    `queue:${shopId}`,
+    `/public/queue-events/${encodeURIComponent(shopId)}`,
+    listener,
+  );
+}
+
 export function useQueueRealtime(
   shopId: string | null | undefined,
   enabled: boolean,
@@ -183,4 +191,18 @@ export function useQueueRealtime(
     if (!enabled || !shopId) return;
     return subscribeQueueUpdates(shopId, () => handler.current());
   }, [shopId, enabled]);
+}
+
+/* Superadmin screens watch every shop. The same trigger also sends on this
+ * platform topic, which only platform admins may read. */
+const PLATFORM_TOPIC = "queue:platform";
+export const platformRealtimeAvailable = staticSupabaseMode && supabaseConfigured;
+
+export function usePlatformRealtime(enabled: boolean, onUpdate: () => void): void {
+  const handler = useRef(onUpdate);
+  handler.current = onUpdate;
+  useEffect(() => {
+    if (!enabled || !platformRealtimeAvailable) return;
+    return subscribeTopic(PLATFORM_TOPIC, null, () => handler.current());
+  }, [enabled]);
 }

@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useMe } from "../../lib/shop";
 import { useAuth } from "../../lib/auth";
 import { prefetchAdminDashboard } from "../../lib/dashboard";
+import { usePlatformRealtime } from "../../lib/queue-realtime";
 import { useI18n } from "../../lib/i18n";
 import { cn } from "../../lib/cn";
 import { Logo } from "../../components/brand";
@@ -42,6 +43,12 @@ export default function AdminLayout() {
   const queryClient = useQueryClient();
   const prefetched = useRef(false);
   const isAdmin = Boolean(me.data?.isPlatformAdmin);
+
+  /* New walk-ins and bookings stream in live for every admin screen: stats,
+   * shop list, appointments and shop detail all live under ["admin"]. */
+  usePlatformRealtime(isAdmin, () => {
+    void queryClient.invalidateQueries({ queryKey: ["admin"] });
+  });
 
   /* Warm the admin overview and shop list as soon as access is confirmed so
    * tab switches render from cache instead of showing skeletons. */

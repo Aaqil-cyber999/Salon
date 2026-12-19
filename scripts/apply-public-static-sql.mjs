@@ -2222,6 +2222,12 @@ const statements = [
        'queue:' || v_shop::text,
        true
      );
+     PERFORM realtime.send(
+       jsonb_build_object('shopId', v_shop, 'updatedAt', clock_timestamp()),
+       'queue-updated',
+       'queue:platform',
+       true
+     );
      RETURN NULL;
    END;
    $$`,
@@ -2270,15 +2276,23 @@ const statements = [
        AFTER UPDATE OF status ON public.shops
        FOR EACH ROW EXECUTE FUNCTION public.queue_broadcast();
 
-     /* Customers may listen to queue channels only; nothing else on the
-      * realtime schema becomes readable, and clients cannot publish. */
+     DROP TRIGGER IF EXISTS shops_queue_broadcast_lifecycle ON public.shops;
+     CREATE TRIGGER shops_queue_broadcast_lifecycle
+       AFTER INSERT OR DELETE ON public.shops
+       FOR EACH ROW EXECUTE FUNCTION public.queue_broadcast();
+
+     /* Customers may listen to shop queue topics only. The platform topic is
+      * readable by platform admins alone, and clients cannot publish. */
      IF to_regclass('realtime.messages') IS NOT NULL THEN
        DROP POLICY IF EXISTS queue_broadcast_read ON realtime.messages;
        CREATE POLICY queue_broadcast_read ON realtime.messages
          FOR SELECT TO anon, authenticated
          USING (
            realtime.messages.extension = 'broadcast'
-           AND realtime.topic() LIKE 'queue:%'
+           AND (
+             (realtime.topic() LIKE 'queue:%' AND realtime.topic() <> 'queue:platform')
+             OR (realtime.topic() = 'queue:platform' AND public.static_is_admin())
+           )
          );
      END IF;
    END;
