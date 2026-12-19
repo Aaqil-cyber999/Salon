@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   endOfLocalDayUtc,
+  isActiveStatus,
   startOfLocalDayUtc,
   type BookingStatus,
   type BookingView,
@@ -67,8 +68,32 @@ export default function AdminBookingsPage() {
     limit: 200,
   });
 
-  const groupList = useMemo(() => {
+  const { activeGroups, finishedGroups } = useMemo(() => {
     const rows = bookings.data?.bookings ?? [];
+    const groupByDay = (list: BookingView[]) => {
+      const groups = new Map<string, BookingView[]>();
+      for (const booking of list) {
+        const day = localDateOf(booking.startsAt);
+        const bucket = groups.get(day) ?? [];
+        bucket.push(booking);
+        groups.set(day, bucket);
+      }
+      return [...groups.entries()];
+    };
+    if (range === "upcoming") {
+      const byStart = (a: BookingView, b: BookingView) =>
+        new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime();
+      const active = rows
+        .filter((booking) => isActiveStatus(booking.status))
+        .sort(byStart);
+      const finished = rows
+        .filter((booking) => !isActiveStatus(booking.status))
+        .sort(byStart);
+      return {
+        activeGroups: groupByDay(active),
+        finishedGroups: groupByDay(finished),
+      };
+    }
     const ordered =
       range === "past"
         ? [...rows].sort(
@@ -76,15 +101,84 @@ export default function AdminBookingsPage() {
               new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime(),
           )
         : rows;
-    const groups = new Map<string, BookingView[]>();
-    for (const booking of ordered) {
-      const day = localDateOf(booking.startsAt);
-      const list = groups.get(day) ?? [];
-      list.push(booking);
-      groups.set(day, list);
-    }
-    return [...groups.entries()];
+    return {
+      activeGroups: groupByDay(ordered),
+      finishedGroups: [] as Array<[string, BookingView[]]>,
+    };
   }, [bookings.data, range]);
+
+  const renderGroup = (day: string, rows: BookingView[], finished = false) => {
+    const isTomorrow = range === "today" && day === tomorrowDate;
+    return (
+      <section
+        key={day}
+        className={
+          isTomorrow
+            ? "rounded-2xl border border-gold-400/50 bg-gold-400/[0.06] p-3"
+            : undefined
+        }
+      >
+        <div className="mb-2 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span
+              className={cn(
+                "flex h-7 w-7 items-center justify-center rounded-lg",
+                isTomorrow
+                  ? "bg-gold-400/20 text-gold-600"
+                  : finished
+                    ? "bg-ink-100 text-ink-400"
+                    : "accent-soft accent-text",
+              )}
+            >
+              <CalendarIcon size={14} />
+            </span>
+            <h2
+              className={cn(
+                "text-sm font-semibold",
+                isTomorrow
+                  ? "text-gold-600"
+                  : finished
+                    ? "text-ink-500"
+                    : "text-ink-950",
+              )}
+            >
+              {isTomorrow ? "For tomorrow" : relativeDay(rows[0].startsAt)}
+            </h2>
+            {isTomorrow ? (
+              <span className="rounded-full bg-gold-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gold-600 ring-1 ring-inset ring-gold-400/40">
+                {formatDate(rows[0].startsAt, {
+                  weekday: "long",
+                  day: "numeric",
+                  month: "short",
+                })}
+              </span>
+            ) : null}
+          </div>
+          <span className="text-xs text-ink-400">{rows.length} booked</span>
+        </div>
+        <div className="space-y-2.5">
+          {rows.map((booking) => (
+            <BookingCard
+              key={booking.id}
+              booking={booking}
+              timeZone={booking.shop.timezone}
+              onOpen={() => setSelected(booking)}
+              onQuickAction={(to) =>
+                statusMutation.mutate({ id: booking.id, to })
+              }
+              busy={
+                statusMutation.isPending &&
+                statusMutation.variables?.id === booking.id
+              }
+              showShop
+              highlight={isTomorrow}
+              tag={isTomorrow ? "For tomorrow" : undefined}
+            />
+          ))}
+        </div>
+      </section>
+    );
+  };
 
   return (
     <div className="space-y-5">
@@ -133,7 +227,7 @@ export default function AdminBookingsPage() {
           message="Could not load appointments."
           onRetry={() => void bookings.refetch()}
         />
-      ) : groupList.length === 0 ? (
+      ) : activeGroups.length === 0 && finishedGroups.length === 0 ? (
         <EmptyState
           icon={<ListIcon size={22} />}
           title="No appointments in this range"
@@ -141,65 +235,20 @@ export default function AdminBookingsPage() {
         />
       ) : (
         <div key={`${range}-${status || "all"}`} className="animate-fade-up space-y-6">
-          {groupList.map(([day, rows]) => {
-            const isTomorrow = range === "today" && day === tomorrowDate;
-            return (
-            <section key={day} className={isTomorrow ? "rounded-2xl border border-gold-400/50 bg-gold-400/[0.06] p-3" : undefined}>
-              <div className="mb-2 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      "flex h-7 w-7 items-center justify-center rounded-lg",
-                      isTomorrow ? "bg-gold-400/20 text-gold-600" : "accent-soft accent-text",
-                    )}
-                  >
-                    <CalendarIcon size={14} />
-                  </span>
-                  <h2
-                    className={cn(
-                      "text-sm font-semibold",
-                      isTomorrow ? "text-gold-600" : "text-ink-950",
-                    )}
-                  >
-                    {isTomorrow ? "For tomorrow" : relativeDay(rows[0].startsAt)}
-                  </h2>
-                  {isTomorrow ? (
-                    <span className="rounded-full bg-gold-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gold-600 ring-1 ring-inset ring-gold-400/40">
-                      {formatDate(rows[0].startsAt, {
-                        weekday: "long",
-                        day: "numeric",
-                        month: "short",
-                      })}
-                    </span>
-                  ) : null}
-                </div>
+          {activeGroups.map(([day, rows]) => renderGroup(day, rows))}
+          {finishedGroups.length > 0 ? (
+            <div className="space-y-4 border-t border-ink-100 pt-4">
+              <div className="flex items-center gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-400">
+                  Finished
+                </h2>
                 <span className="text-xs text-ink-400">
-                  {rows.length} booked
+                  · Completed, cancelled and no-show
                 </span>
               </div>
-              <div className="space-y-2.5">
-                {rows.map((booking) => (
-                  <BookingCard
-                    key={booking.id}
-                    booking={booking}
-                    timeZone={booking.shop.timezone}
-                    onOpen={() => setSelected(booking)}
-                    onQuickAction={(to) =>
-                      statusMutation.mutate({ id: booking.id, to })
-                    }
-                    busy={
-                      statusMutation.isPending &&
-                      statusMutation.variables?.id === booking.id
-                    }
-                    showShop
-                    highlight={isTomorrow}
-                    tag={isTomorrow ? "For tomorrow" : undefined}
-                  />
-                ))}
-              </div>
-            </section>
-            );
-          })}
+              {finishedGroups.map(([day, rows]) => renderGroup(day, rows, true))}
+            </div>
+          ) : null}
         </div>
       )}
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
+  isActiveStatus,
   localDayDiff,
   type BookingStatus,
   type BookingView,
@@ -111,28 +112,95 @@ export default function UpcomingPage() {
     direction: isHistory ? "desc" : undefined,
   });
 
-  const groupList = useMemo(() => {
+  const { activeGroups, finishedGroups } = useMemo(() => {
     let bookings = query.data?.bookings ?? [];
     if (view === "cancelled") {
       bookings = bookings.filter((booking) =>
         ["cancelled", "rejected", "no_show"].includes(booking.status),
       );
     }
+    const groupByDay = (list: BookingView[]) => {
+      const groups = new Map<string, BookingView[]>();
+      for (const booking of list) {
+        const day = localDateOf(booking.startsAt, timeZone);
+        const bucket = groups.get(day) ?? [];
+        bucket.push(booking);
+        groups.set(day, bucket);
+      }
+      return [...groups.entries()];
+    };
     if (isHistory) {
-      bookings = [...bookings].sort(
+      const sorted = [...bookings].sort(
         (a, b) =>
           new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime(),
       );
+      return {
+        activeGroups: groupByDay(sorted),
+        finishedGroups: [] as Array<[string, BookingView[]]>,
+      };
     }
-    const groups = new Map<string, BookingView[]>();
-    for (const booking of bookings) {
-      const day = localDateOf(booking.startsAt, timeZone);
-      const list = groups.get(day) ?? [];
-      list.push(booking);
-      groups.set(day, list);
-    }
-    return [...groups.entries()];
+    const byStart = (a: BookingView, b: BookingView) =>
+      new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime();
+    const active = bookings
+      .filter((booking) => isActiveStatus(booking.status))
+      .sort(byStart);
+    const finished = bookings
+      .filter((booking) => !isActiveStatus(booking.status))
+      .sort(byStart);
+    return {
+      activeGroups: groupByDay(active),
+      finishedGroups: groupByDay(finished),
+    };
   }, [query.data, timeZone, view, isHistory]);
+
+  const renderGroup = (
+    day: string,
+    bookings: BookingView[],
+    finished = false,
+  ) => (
+    <section key={day}>
+      <div className="mb-2 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span
+            className={cn(
+              "flex h-7 w-7 items-center justify-center rounded-lg",
+              finished ? "bg-ink-100 text-ink-400" : "accent-soft accent-text",
+            )}
+          >
+            <CalendarIcon size={14} />
+          </span>
+          <h2
+            className={cn(
+              "text-sm font-semibold",
+              finished ? "text-ink-500" : "text-ink-950",
+            )}
+          >
+            {relativeDay(bookings[0].startsAt, timeZone)}
+          </h2>
+        </div>
+        <span className="text-xs text-ink-400">{bookings.length} booked</span>
+      </div>
+      <div className={cn("space-y-2.5")}>
+        {bookings.map((booking) => (
+          <BookingCard
+            key={booking.id}
+            booking={booking}
+            timeZone={timeZone}
+            onOpen={() => setSelected(booking)}
+            onQuickAction={(to) =>
+              to === "completed"
+                ? setChargeTarget(booking)
+                : statusMutation.mutate({ id: booking.id, to })
+            }
+            busy={
+              statusMutation.isPending &&
+              statusMutation.variables?.id === booking.id
+            }
+          />
+        ))}
+      </div>
+    </section>
+  );
 
   return (
     <div className="space-y-5">
@@ -229,7 +297,7 @@ export default function UpcomingPage() {
           message="Could not load upcoming bookings."
           onRetry={() => void query.refetch()}
         />
-      ) : groupList.length === 0 ? (
+      ) : activeGroups.length === 0 && finishedGroups.length === 0 ? (
         <EmptyState
           icon={<ListIcon size={22} />}
           title={
@@ -250,40 +318,22 @@ export default function UpcomingPage() {
           key={`${view}-${effectiveDays}-${statusFilter ?? "all"}-${staffFilter}`}
           className="animate-fade-up space-y-6"
         >
-          {groupList.map(([day, bookings]) => (
-            <section key={day}>
-              <div className="mb-2 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg accent-soft accent-text">
-                    <CalendarIcon size={14} />
-                  </span>
-                  <h2 className="text-sm font-semibold text-ink-950">
-                    {relativeDay(bookings[0].startsAt, timeZone)}
-                  </h2>
-                </div>
-                <span className="text-xs text-ink-400">{bookings.length} booked</span>
+          {activeGroups.map(([day, bookings]) => renderGroup(day, bookings))}
+          {finishedGroups.length > 0 ? (
+            <div className="space-y-4 border-t border-ink-100 pt-4">
+              <div className="flex items-center gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-400">
+                  Finished
+                </h2>
+                <span className="text-xs text-ink-400">
+                  · Completed, cancelled and no-show
+                </span>
               </div>
-              <div className={cn("space-y-2.5")}>
-                {bookings.map((booking) => (
-                  <BookingCard
-                    key={booking.id}
-                    booking={booking}
-                    timeZone={timeZone}
-                    onOpen={() => setSelected(booking)}
-                    onQuickAction={(to) =>
-                      to === "completed"
-                        ? setChargeTarget(booking)
-                        : statusMutation.mutate({ id: booking.id, to })
-                    }
-                    busy={
-                      statusMutation.isPending &&
-                      statusMutation.variables?.id === booking.id
-                    }
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
+              {finishedGroups.map(([day, bookings]) =>
+                renderGroup(day, bookings, true),
+              )}
+            </div>
+          ) : null}
         </div>
       )}
 
