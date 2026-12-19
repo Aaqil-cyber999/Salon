@@ -45,6 +45,7 @@ export function BookingCard({
   queuePosition,
   highlight,
   showShop,
+  tag,
 }: {
   booking: BookingView;
   timeZone: string;
@@ -55,6 +56,8 @@ export function BookingCard({
   highlight?: boolean;
   /** Platform-admin lists span shops, so show which one this is. */
   showShop?: boolean;
+  /** Small highlighted label above the service line, e.g. "For tomorrow". */
+  tag?: string;
 }) {
   const { t } = useI18n();
   const quick = dashboardActions(booking.status).filter(
@@ -99,6 +102,13 @@ export function BookingCard({
             <StatusBadge status={booking.status} />
           </span>
         </div>
+        {tag ? (
+          <p className="mt-1">
+            <span className="inline-flex items-center rounded-md bg-gold-400/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gold-600 ring-1 ring-inset ring-gold-400/40">
+              {tag}
+            </span>
+          </p>
+        ) : null}
         <p className="mt-0.5 truncate text-sm text-ink-600">
           {booking.serviceName}
           {booking.staffName ? (

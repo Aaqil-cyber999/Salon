@@ -7,7 +7,7 @@ import {
 } from "@barberbook/shared";
 import { useAdminBookings } from "../../lib/dashboard";
 import { useAdminBookingStatus } from "../../lib/booking-actions";
-import { addDays, localDateOf, relativeDay } from "../../lib/format";
+import { addDays, formatDate, localDateOf, relativeDay } from "../../lib/format";
 import { cn } from "../../lib/cn";
 import { BookingCard, BookingSheet } from "../../components/booking-sheet";
 import {
@@ -45,15 +45,20 @@ export default function AdminBookingsPage() {
   const [selected, setSelected] = useState<BookingView | null>(null);
   const statusMutation = useAdminBookingStatus();
 
+  const now = new Date();
+  const todayDate = localDateOf(now);
+  const tomorrowDate = localDateOf(addDays(now, 1));
+
   const window = useMemo(() => {
-    const now = new Date();
-    const today = localDateOf(now);
-    if (range === "today") return { fromDate: today, toDate: today };
-    if (range === "past") {
-      return { fromDate: localDateOf(addDays(now, -7)), toDate: today };
+    if (range === "today") {
+      /* Today's view also previews tomorrow's appointments, highlighted. */
+      return { fromDate: todayDate, toDate: tomorrowDate };
     }
-    return { fromDate: today, toDate: localDateOf(addDays(now, 30)) };
-  }, [range]);
+    if (range === "past") {
+      return { fromDate: localDateOf(addDays(new Date(), -7)), toDate: todayDate };
+    }
+    return { fromDate: todayDate, toDate: localDateOf(addDays(new Date(), 30)) };
+  }, [range, todayDate, tomorrowDate]);
 
   const bookings = useAdminBookings({
     from: startOfLocalDayUtc(window.fromDate).toISOString(),
@@ -136,16 +141,37 @@ export default function AdminBookingsPage() {
         />
       ) : (
         <div key={`${range}-${status || "all"}`} className="animate-fade-up space-y-6">
-          {groupList.map(([day, rows]) => (
-            <section key={day}>
+          {groupList.map(([day, rows]) => {
+            const isTomorrow = range === "today" && day === tomorrowDate;
+            return (
+            <section key={day} className={isTomorrow ? "rounded-2xl border border-gold-400/50 bg-gold-400/[0.06] p-3" : undefined}>
               <div className="mb-2 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg accent-soft accent-text">
+                  <span
+                    className={cn(
+                      "flex h-7 w-7 items-center justify-center rounded-lg",
+                      isTomorrow ? "bg-gold-400/20 text-gold-600" : "accent-soft accent-text",
+                    )}
+                  >
                     <CalendarIcon size={14} />
                   </span>
-                  <h2 className="text-sm font-semibold text-ink-950">
-                    {relativeDay(rows[0].startsAt)}
+                  <h2
+                    className={cn(
+                      "text-sm font-semibold",
+                      isTomorrow ? "text-gold-600" : "text-ink-950",
+                    )}
+                  >
+                    {isTomorrow ? "For tomorrow" : relativeDay(rows[0].startsAt)}
                   </h2>
+                  {isTomorrow ? (
+                    <span className="rounded-full bg-gold-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gold-600 ring-1 ring-inset ring-gold-400/40">
+                      {formatDate(rows[0].startsAt, {
+                        weekday: "long",
+                        day: "numeric",
+                        month: "short",
+                      })}
+                    </span>
+                  ) : null}
                 </div>
                 <span className="text-xs text-ink-400">
                   {rows.length} booked
@@ -166,11 +192,14 @@ export default function AdminBookingsPage() {
                       statusMutation.variables?.id === booking.id
                     }
                     showShop
+                    highlight={isTomorrow}
+                    tag={isTomorrow ? "For tomorrow" : undefined}
                   />
                 ))}
               </div>
             </section>
-          ))}
+            );
+          })}
         </div>
       )}
 
