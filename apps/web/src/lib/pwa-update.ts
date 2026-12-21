@@ -5,15 +5,15 @@ import { registerSW } from "virtual:pwa-register";
  * PWA update orchestration
  * -----------------------
  * The generated service worker is registered in "prompt" mode: a new deploy
- * installs and waits, and never takes over a page on its own. The banner in
- * UpdateNotice tells the customer a new version is ready and reloads only
- * when they tap "Reload".
+ * installs and waits, and never takes over a page on its own. The popup in
+ * UpdateNotice tells the user a new version is ready and reloads only when
+ * they tap "Reload".
  *
- * Dirty forms and in-flight writes are still tracked so the banner can warn
+ * Dirty forms and in-flight writes are still tracked so the popup can warn
  * that reloading now would discard what they are doing.
  */
 
-const CHECK_INTERVAL = 15 * 60 * 1000;
+const CHECK_INTERVAL = 2 * 60 * 1000;
 const FIRST_CHECK_DELAY = 5 * 1000;
 const SUBMIT_WINDOW = 10 * 1000;
 
@@ -31,6 +31,7 @@ const inFlightWrites = new Set<symbol>();
 let initialized = false;
 let updateAvailable = false;
 let applying = false;
+let watchingRegistration = false;
 let lastSubmittedForm: HTMLFormElement | null = null;
 let lastSubmitAt = 0;
 
@@ -50,7 +51,7 @@ export function getPwaUpdateSnapshot(): UpdateSnapshot {
   return snapshot;
 }
 
-/** Keeps the banner advisory while a multi-step flow is in progress. */
+/** Keeps the popup advisory while a multi-step flow is in progress. */
 export function usePwaUpdateGuard(active: boolean): void {
   useEffect(() => {
     if (!active) return;
@@ -118,7 +119,7 @@ function activateWaitingWorker(): Promise<void> {
   });
 }
 
-/** Activates the waiting worker and reloads; called by the update banner. */
+/** Activates the waiting worker and reloads; called by the update popup. */
 export function applyPwaUpdate(): void {
   if (!updateAvailable || applying) return;
   applying = true;
@@ -240,7 +241,7 @@ function installActivityTracking(): void {
 
   /* All hosted writes (API, Supabase RPCs, auth) go through fetch. Tracking at
    * this level means even a write outside `lib/api.ts` marks the page as busy
-   * in the update banner's hint. */
+   * in the update popup's hint. */
   const nativeFetch = window.fetch.bind(window);
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const method = (
@@ -264,12 +265,58 @@ function installActivityTracking(): void {
   };
 }
 
+function markUpdateAvailable(): void {
+  if (updateAvailable) return;
+  updateAvailable = true;
+  refresh();
+}
+
+/* A waiting worker is always an update over an active one; the first install
+ * activates immediately and never waits. */
+function surfaceWaitingWorker(
+  registration: ServiceWorkerRegistration | null,
+): void {
+  if (!registration?.waiting) return;
+  if (!registration.active) return;
+  markUpdateAvailable();
+}
+
+/*
+ * workbox-window (behind virtual:pwa-register) treats any update found more
+ * than a minute after registration as "external" and stops emitting its
+ * waiting event, so the popup would silently never appear for long-lived
+ * tabs. Watch the registration directly instead.
+ */
+function watchRegistration(registration: ServiceWorkerRegistration): void {
+  if (watchingRegistration) return;
+  watchingRegistration = true;
+
+  registration.addEventListener("updatefound", () => {
+    const worker = registration.installing;
+    if (!worker) return;
+    const onStateChange = () => {
+      if (worker.state === "installed") surfaceWaitingWorker(registration);
+    };
+    worker.addEventListener("statechange", onStateChange);
+    if (worker.state === "installed") surfaceWaitingWorker(registration);
+  });
+
+  surfaceWaitingWorker(registration);
+}
+
 function installUpdateChecks(): void {
   const check = () => {
     if (document.visibilityState !== "visible") return;
     void navigator.serviceWorker
       .getRegistration()
-      .then((registration) => registration?.update())
+      .then((registration) => {
+        if (!registration) return;
+        watchRegistration(registration);
+        surfaceWaitingWorker(registration);
+        return registration.update();
+      })
+      .then(() => navigator.serviceWorker.getRegistration())
+      .then((registration) => surfaceWaitingWorker(registration ?? null))
       .catch(() => {
         /* Offline or a transient network failure: the next check retries. */
       });
@@ -301,18 +348,13 @@ export function initPwaUpdates(): void {
   registerSW({
     immediate: true,
     onNeedRefresh: () => {
-      updateAvailable = true;
-      refresh();
+      markUpdateAvailable();
     },
     onRegisteredSW: (_swUrl, registration) => {
       if (!registration) return;
-      /* A deploy may have completed while the app was closed: the next visit
-       * finds the new worker already waiting, without a Workbox "waiting"
-       * event for this page. Surface the banner for it too. */
-      if (registration.waiting) {
-        updateAvailable = true;
-        refresh();
-      }
+      /* Surface a deploy that completed while the app was closed (the new
+       * worker is already waiting), then keep watching for later ones. */
+      watchRegistration(registration);
       installUpdateChecks();
       /* An update may already have been published while the app was closed. */
       window.setTimeout(() => {

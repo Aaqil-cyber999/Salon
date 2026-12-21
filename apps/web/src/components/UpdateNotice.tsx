@@ -5,12 +5,12 @@ import {
   subscribePwaUpdate,
 } from "../lib/pwa-update";
 import { Button } from "./ui";
-import { XIcon } from "./icons";
+import { RefreshIcon, XIcon } from "./icons";
 
 /**
- * A visible prompt when a new deploy is installed and waiting. Nothing reloads
- * on its own: the customer taps "Reload", so a booking form or a write in
- * progress is never discarded without consent.
+ * Popup shown when a new deploy is installed and waiting. Nothing reloads on
+ * its own: the user taps "Reload", so a booking form or a write in progress
+ * is never discarded without consent.
  */
 export function UpdateNotice() {
   const state = useSyncExternalStore(
@@ -19,42 +19,69 @@ export function UpdateNotice() {
     getPwaUpdateSnapshot,
   );
   const [dismissed, setDismissed] = useState(false);
+  const open = state.available && !state.applying && !dismissed;
 
   useEffect(() => {
     if (!state.available) setDismissed(false);
   }, [state.available]);
 
-  if (!state.available || state.applying || dismissed) {
-    return null;
-  }
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDismissed(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  if (!open) return null;
 
   return (
     <div
-      role="status"
-      aria-live="polite"
-      className="safe-float-x pointer-events-none fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pwa-update-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/50 p-4 backdrop-blur-[2px]"
     >
-      <div className="pointer-events-auto flex items-center gap-3 rounded-xl border border-ink-200 bg-paper/95 px-3.5 py-2.5 shadow-lift backdrop-blur">
-        <span className="block h-2 w-2 shrink-0 rounded-full bg-brand-500" />
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold text-ink-900">Update ready</p>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-ink-600">
-            {state.blocked
-              ? "Finish what you're typing, then reload to update."
-              : "Reload to get the latest version."}
-          </p>
-        </div>
-        <Button size="sm" variant="accent" onClick={() => applyPwaUpdate()}>
-          Reload
-        </Button>
+      <div className="relative w-full max-w-sm animate-pop-in rounded-2xl border border-ink-100 bg-paper p-5 text-center shadow-lift">
         <button
           type="button"
           onClick={() => setDismissed(true)}
-          aria-label="Dismiss update notice"
-          className="-my-1 -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-400 transition hover:bg-ink-100 hover:text-ink-700"
+          aria-label="Later"
+          className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg text-ink-400 transition hover:bg-ink-100 hover:text-ink-700"
         >
-          <XIcon size={14} />
+          <XIcon size={15} />
         </button>
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl accent-soft accent-text">
+          <RefreshIcon size={22} />
+        </span>
+        <h2
+          id="pwa-update-title"
+          className="mt-3 text-base font-semibold text-ink-950"
+        >
+          Update ready
+        </h2>
+        <p className="mt-1 text-sm leading-relaxed text-ink-600">
+          {state.blocked
+            ? "A new version is ready. Finish what you're typing, then reload to update."
+            : "A new version of the app is ready. Reload to get the latest version."}
+        </p>
+        <div className="mt-4 flex gap-2">
+          <Button
+            variant="secondary"
+            className="flex-1"
+            onClick={() => setDismissed(true)}
+          >
+            Later
+          </Button>
+          <Button
+            variant="accent"
+            className="flex-1"
+            onClick={() => applyPwaUpdate()}
+          >
+            <RefreshIcon size={16} /> Reload
+          </Button>
+        </div>
       </div>
     </div>
   );
