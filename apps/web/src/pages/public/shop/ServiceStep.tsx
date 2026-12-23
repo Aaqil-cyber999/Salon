@@ -1,4 +1,5 @@
-import { Button } from "../../../components/ui";
+import { useState } from "react";
+import { Button, Field, Textarea } from "../../../components/ui";
 import { CheckIcon, ScissorsIcon } from "../../../components/icons";
 import { formatDuration, formatMoney } from "../../../lib/format";
 import { useI18n } from "../../../lib/i18n";
@@ -14,44 +15,62 @@ export function ServiceStep({
   booking: ShopBooking;
 }) {
   const { t } = useI18n();
+  const [showOtherNote, setShowOtherNote] = useState(
+    () => Boolean(booking.form.getValues("customerNote")?.trim()),
+  );
 
   return (
     <div className="space-y-5">
       <div>
         <p className="text-sm font-semibold text-ink-900">
-          {t("1. Pick a service")}
+          {t("Our services")}
         </p>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          {shop.services.map((entry) => {
-            const selected = entry.id === booking.serviceId;
-            return (
-              <button
-                key={entry.id}
-                type="button"
-                onClick={() => booking.selectService(entry.id)}
-                className={
-                  selected
-                    ? "flex items-center justify-between rounded-xl border border-brand-400 bg-brand-50/50 px-3.5 py-3 text-left"
-                    : "flex items-center justify-between rounded-xl border border-ink-200 bg-paper px-3.5 py-3 text-left transition hover:border-ink-300"
-                }
-              >
-                <span>
-                  <span className="block text-sm font-medium text-ink-900">
-                    {entry.name}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-ink-500">
-                    {formatDuration(entry.durationMinutes)} ·{" "}
-                    {formatMoney(entry.totalCents, shop.currency)}
-                  </span>
+        <ul className="mt-2 divide-y divide-ink-100 rounded-2xl border border-ink-200/80 bg-ink-50/30 px-4">
+          {shop.services.map((entry) => (
+            <li
+              key={entry.id}
+              className="flex items-baseline justify-between gap-4 py-2.5 text-sm"
+            >
+              <span className="min-w-0">
+                <span className="font-medium text-ink-900">{entry.name}</span>
+                <span className="ml-2 text-xs text-ink-500">
+                  · {formatDuration(entry.durationMinutes)}
                 </span>
-                {selected ? (
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full accent-bg">
-                    <CheckIcon size={13} />
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+              </span>
+              <span className="shrink-0 font-medium tabular-nums text-ink-700">
+                {formatMoney(entry.totalCents, shop.currency)}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-3">
+          <button
+            type="button"
+            onClick={() => setShowOtherNote((open) => !open)}
+            className={
+              showOtherNote
+                ? "inline-flex items-center gap-2 rounded-xl border border-brand-400 bg-brand-50/50 px-3.5 py-2 text-sm font-medium text-ink-900"
+                : "inline-flex items-center gap-2 rounded-xl border border-ink-200 bg-paper px-3.5 py-2 text-sm font-medium text-ink-800 transition hover:border-ink-300"
+            }
+          >
+            {t("Other")}
+            <span className="text-xs font-normal text-ink-500">
+              {t("(optional note)")}
+            </span>
+          </button>
+
+          {showOtherNote ? (
+            <div className="mt-3">
+              <Field label={t("Note for the barber")} hint={t("Optional")}>
+                <Textarea
+                  rows={2}
+                  placeholder={t("Anything we should know?")}
+                  {...booking.form.register("customerNote")}
+                />
+              </Field>
+            </div>
+          ) : null}
         </div>
       </div>
 

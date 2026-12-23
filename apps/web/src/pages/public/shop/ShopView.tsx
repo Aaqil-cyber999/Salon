@@ -89,8 +89,10 @@ export function ShopView({ slug, shop }: { slug: string; shop: PublicShop }) {
         <ShopHero
           shop={shop}
           todayLabel={t(todayHoursLabel(shop.workingHours, shop.timezone))}
-          live={<LiveQueue shop={shop} />}
         />
+        <div className="mt-4">
+          <LiveQueue shop={shop} />
+        </div>
         <OpeningHoursCard
           workingHours={shop.workingHours}
           slug={shop.slug}

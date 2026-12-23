@@ -1,7 +1,6 @@
 import { Button, Card, ErrorState, PageHeader } from "../../components/ui";
 import { ArrivalCard } from "./settings/ArrivalCard";
 import { CustomerChangesCard } from "./settings/CustomerChangesCard";
-import { FeeCard } from "./settings/FeeCard";
 import { LimitsCard } from "./settings/LimitsCard";
 import { useBookingSettings } from "./settings/useBookingSettings";
 
@@ -44,7 +43,6 @@ export default function SettingsPage() {
       ) : null}
 
       <ArrivalCard draft={draft} update={update} />
-      <FeeCard draft={draft} update={update} />
       <CustomerChangesCard draft={draft} update={update} />
       <LimitsCard draft={draft} update={update} />
 

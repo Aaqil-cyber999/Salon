@@ -1,5 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useDeferredValue, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { ShopMark } from "../../../components/brand";
 import { Button } from "../../../components/ui";
 import {
   CalendarIcon,
@@ -14,6 +16,7 @@ import {
 } from "../../../components/icons";
 import { useFavoriteShops } from "../../../lib/favorites";
 import { useI18n } from "../../../lib/i18n";
+import { publicApi } from "../../../lib/public-api";
 
 const slots = ["8:00", "8:45", "9:30", "10:15", "11:00", "11:45"];
 
@@ -28,6 +31,32 @@ export function HeroSection({
 }) {
   const { t } = useI18n();
   const { shops: favourites } = useFavoriteShops();
+  const [open, setOpen] = useState(false);
+  const searchBoxRef = useRef<HTMLDivElement | null>(null);
+  const deferredSearch = useDeferredValue(search);
+  const query = deferredSearch.trim();
+
+  const suggestions = useQuery({
+    queryKey: ["public-shop-directory", query],
+    queryFn: () => publicApi.listShops(query),
+    enabled: query.length > 0,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  });
+
+  useEffect(() => {
+    function handleOutside(event: MouseEvent) {
+      if (
+        searchBoxRef.current &&
+        !searchBoxRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
+
   const favouriteNames = favourites.slice(0, 2).map((shop) => shop.name);
   const placeholder = favouriteNames.length
     ? t("Your favourites: {names}", {
@@ -37,22 +66,28 @@ export function HeroSection({
       })
     : t("Search a shop or city");
 
+  const showDropdown = open && search.trim().length > 0;
+  const matches = (suggestions.data?.shops ?? []).slice(0, 6);
+
   function showShops(event: FormEvent) {
     event.preventDefault();
+    setOpen(false);
     document
       .getElementById("shops")
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   return (
-    <section className="theme-light relative overflow-hidden bg-ink-950 text-paper">
-      <div className="pointer-events-none absolute -left-32 top-0 h-80 w-80 rounded-full bg-brand-500/25 blur-3xl" />
-      <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-gold-400/20 blur-3xl" />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -bottom-28 -right-10 hidden rotate-12 text-white/[0.04] sm:block"
-      >
-        <ScissorsIcon size={460} />
+    <section className="theme-light relative bg-ink-950 text-paper">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -left-32 top-0 h-80 w-80 rounded-full bg-brand-500/25 blur-3xl" />
+        <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-gold-400/20 blur-3xl" />
+        <div
+          aria-hidden
+          className="absolute -bottom-28 -right-10 hidden rotate-12 text-white/[0.04] sm:block"
+        >
+          <ScissorsIcon size={460} />
+        </div>
       </div>
 
       <div className="relative mx-auto grid max-w-6xl gap-12 px-4 py-14 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-20">
@@ -76,29 +111,94 @@ export function HeroSection({
             )}
           </p>
 
-          <form
-            onSubmit={showShops}
-            className="mt-7 flex max-w-xl items-center gap-1.5 rounded-2xl bg-paper p-1.5 shadow-lift"
-          >
-            <div className="relative flex-1">
-              <SearchIcon
-                size={18}
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400"
-              />
-              <input
-                type="text"
-                value={search}
-                onChange={(event) => onSearch(event.target.value)}
-                placeholder={placeholder}
-                autoComplete="off"
-                aria-label={t("Search shops by name or city")}
-                className="h-11 w-full rounded-xl bg-transparent pl-10 pr-3 text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none"
-              />
-            </div>
-            <Button type="submit" variant="accent" className="shrink-0 px-5">
-              {t("Find shops")}
-            </Button>
-          </form>
+          <div ref={searchBoxRef} className="relative mt-7 max-w-xl">
+            <form
+              onSubmit={showShops}
+              className="flex items-center gap-1.5 rounded-2xl bg-paper p-1.5 shadow-lift"
+            >
+              <div className="relative flex-1">
+                <SearchIcon
+                  size={18}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-400"
+                />
+                <input
+                  type="text"
+                  value={search}
+                  onFocus={() => setOpen(true)}
+                  onChange={(event) => {
+                    onSearch(event.target.value);
+                    setOpen(true);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") setOpen(false);
+                  }}
+                  placeholder={placeholder}
+                  autoComplete="off"
+                  aria-label={t("Search shops by name or city")}
+                  className="h-11 w-full rounded-xl bg-transparent pl-10 pr-3 text-sm text-ink-900 placeholder:text-ink-400 focus:outline-none"
+                />
+              </div>
+              <Button type="submit" variant="accent" className="shrink-0 px-5">
+                {t("Find shops")}
+              </Button>
+            </form>
+
+            {showDropdown ? (
+              <div
+                role="listbox"
+                aria-label={t("Matching shops")}
+                className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-ink-200 bg-paper text-ink-900 shadow-lift"
+              >
+                {suggestions.isLoading && matches.length === 0 ? (
+                  <p className="px-4 py-3 text-sm text-ink-500">
+                    {t("Searching...")}
+                  </p>
+                ) : matches.length === 0 ? (
+                  <p className="px-4 py-3 text-sm text-ink-500">
+                    {t("No shops matched your search.")}
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-ink-100">
+                    {matches.map((shop) => {
+                      const place = [shop.addressLine, shop.city]
+                        .filter(Boolean)
+                        .join(", ");
+                      return (
+                        <li key={shop.id}>
+                          <Link
+                            to={`/shop/${shop.slug}`}
+                            state={{ showChooser: true }}
+                            onClick={() => setOpen(false)}
+                            className="flex items-center gap-3 px-3.5 py-2.5 transition hover:bg-ink-50"
+                          >
+                            <ShopMark
+                              name={shop.name}
+                              logoUrl={shop.logoUrl}
+                              size={36}
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-semibold text-ink-950">
+                                {shop.name}
+                              </span>
+                              {place ? (
+                                <span className="block truncate text-xs text-ink-500">
+                                  {place}
+                                </span>
+                              ) : null}
+                            </span>
+                            <ChevronRightIcon
+                              size={16}
+                              className="shrink-0 text-ink-400"
+                            />
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            ) : null}
+          </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-paper/60">
             {guarantees.map((item) => (

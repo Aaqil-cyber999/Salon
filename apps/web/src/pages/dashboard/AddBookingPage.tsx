@@ -44,7 +44,7 @@ export default function AddBookingPage() {
 
   const [serviceId, setServiceId] = useState("");
   const [staffId, setStaffId] = useState("");
-  const [startNow, setStartNow] = useState(mode !== "appointment");
+  const [startNow, setStartNow] = useState(mode === "walkin");
   const [date, setDate] = useState(localDateOf(new Date(), timeZone));
   const [time, setTime] = useState(
     new Date().toLocaleTimeString("en-GB", {
@@ -77,9 +77,12 @@ export default function AddBookingPage() {
   const selectedService = offeredServices.find(
     (service) => service.id === serviceId,
   );
-  const selectableStaff = activeStaff.filter(
-    (barber) => selectedService && barber.serviceIds.includes(selectedService.id),
-  );
+  const selectableStaff = startNow
+    ? activeStaff
+    : activeStaff.filter(
+        (barber) =>
+          selectedService && barber.serviceIds.includes(selectedService.id),
+      );
 
   useEffect(() => {
     if (isStaff && ownStaffId) setStaffId(ownStaffId);
@@ -109,8 +112,14 @@ export default function AddBookingPage() {
 
   const create = useMutation({
     mutationFn: () => {
-      if (!serviceId) throw new Error("Choose a service.");
       if (!staffId) throw new Error("Choose a barber.");
+      const selectedBarber = activeStaff.find((barber) => barber.id === staffId);
+      const effectiveServiceId = startNow
+        ? (activeServices.find((service) =>
+            selectedBarber?.serviceIds.includes(service.id),
+          )?.id ?? serviceId)
+        : serviceId;
+      if (!effectiveServiceId) throw new Error("Choose a service.");
       if (!selectableStaff.some((barber) => barber.id === staffId)) {
         throw new Error("Choose a barber who offers this service.");
       }
@@ -124,13 +133,13 @@ export default function AddBookingPage() {
       return api.post<BookingResponse>(
         `/shops/${shopId}/bookings`,
         {
-          serviceId,
+          serviceId: effectiveServiceId,
           staffId,
           now: startNow ? true : undefined,
           startsAt,
           customerName: customerName.trim(),
           customerPhone: customerPhone.trim() || undefined,
-          customerNote: customerNote.trim() || undefined,
+          customerNote: startNow ? undefined : customerNote.trim() || undefined,
         },
         { auth: true },
       );
@@ -189,19 +198,21 @@ export default function AddBookingPage() {
 
       <Card className="p-5">
         <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Service" required>
-              <Select
-                value={serviceId}
-                onChange={(event) => setServiceId(event.target.value)}
-              >
-                {offeredServices.map((service) => (
-                  <option key={service.id} value={service.id}>
-                    {service.name} · {service.durationMinutes} min
-                  </option>
-                ))}
-              </Select>
-            </Field>
+          <div className={startNow ? "grid gap-3" : "grid gap-3 sm:grid-cols-2"}>
+            {!startNow ? (
+              <Field label="Service" required>
+                <Select
+                  value={serviceId}
+                  onChange={(event) => setServiceId(event.target.value)}
+                >
+                  {offeredServices.map((service) => (
+                    <option key={service.id} value={service.id}>
+                      {service.name} · {service.durationMinutes} min
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ) : null}
 
             <Field label="Barber" required>
               <Select
@@ -218,7 +229,7 @@ export default function AddBookingPage() {
             </Field>
           </div>
 
-          {selectedService && selectableStaff.length === 0 ? (
+          {!startNow && selectedService && selectableStaff.length === 0 ? (
             <p className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
               No active barber is linked to {selectedService.name} yet. Link one
               under Staff, or pick another service.
@@ -271,16 +282,18 @@ export default function AddBookingPage() {
             </Field>
           </div>
 
-          <Field label="Note" hint="Optional">
-            <Textarea
-              rows={2}
-              placeholder="Anything the barber should know"
-              value={customerNote}
-              onChange={(event) => setCustomerNote(event.target.value)}
-            />
-          </Field>
+          {!startNow ? (
+            <Field label="Note" hint="Optional">
+              <Textarea
+                rows={2}
+                placeholder="Anything the barber should know"
+                value={customerNote}
+                onChange={(event) => setCustomerNote(event.target.value)}
+              />
+            </Field>
+          ) : null}
 
-          {selectedService ? (
+          {!startNow && selectedService ? (
             <p className="flex items-center gap-2 rounded-xl accent-soft px-3.5 py-2.5 text-xs text-ink-700">
               <ClockIcon size={14} /> {selectedService.durationMinutes} minutes ·{" "}
               {startNow

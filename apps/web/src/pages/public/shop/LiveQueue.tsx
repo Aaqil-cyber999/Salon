@@ -148,13 +148,25 @@ export function LiveQueue({ shop }: { shop: PublicShop }) {
       <button
         type="button"
         onClick={openSheet}
-        className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-500 px-4 text-sm font-semibold text-ink-950 shadow-[0_0_20px_rgba(16,185,129,0.35)] ring-1 ring-emerald-300/80 transition hover:bg-emerald-400 active:scale-[0.97] active:bg-emerald-400 motion-reduce:active:scale-100"
+        className="flex w-full items-center justify-between gap-4 rounded-2xl border-2 border-emerald-500/50 bg-emerald-500/10 px-5 py-4 text-left shadow-sm transition hover:border-emerald-500 hover:bg-emerald-500/15 active:scale-[0.99] motion-reduce:active:scale-100"
       >
-        <span className="relative flex h-2.5 w-2.5">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-80" />
-          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" />
+        <span className="flex min-w-0 items-center gap-3.5">
+          <span className="relative flex h-3 w-3 shrink-0">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+            <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-base font-semibold text-ink-950">
+              {t("Live queue")}
+            </span>
+            <span className="block text-xs text-ink-600">
+              {t("See who is in the chair and waiting right now")}
+            </span>
+          </span>
         </span>
-        {t("Live queue")}
+        <span className="shrink-0 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm">
+          {t("Open")}
+        </span>
       </button>
 
       <Sheet
