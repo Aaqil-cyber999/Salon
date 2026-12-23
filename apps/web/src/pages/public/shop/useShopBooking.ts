@@ -36,8 +36,6 @@ export function useShopBooking(slug: string, shop: PublicShop) {
 
   const [step, setStep] = useState<BookingStep>(1);
   const [serviceId, setServiceId] = useState<string | null>(prefill.serviceId);
-  const [otherSelected, setOtherSelected] = useState(false);
-  const [preferredCut, setPreferredCut] = useState("");
   const [staffId, setStaffId] = useState<string | null>(prefill.staffId);
   const [prefillNotice, setPrefillNotice] = useState<string | null>(
     prefill.notice,
@@ -113,13 +111,6 @@ export function useShopBooking(slug: string, shop: PublicShop) {
   const create = useMutation({
     mutationFn: (values: BookingDetailsForm) => {
       if (!serviceId || !slot) throw new Error("Choose a service and time first.");
-      const extraNote = values.customerNote?.trim() ?? "";
-      const cutNote =
-        otherSelected && preferredCut.trim()
-          ? `Preferred cut: ${preferredCut.trim()}`
-          : "";
-      const combinedNote =
-        [cutNote, extraNote].filter(Boolean).join(" — ") || undefined;
       return publicApi.createBooking(
         slug,
         {
@@ -129,7 +120,7 @@ export function useShopBooking(slug: string, shop: PublicShop) {
           customerName: values.customerName,
           customerPhone: values.customerPhone,
           customerEmail: values.customerEmail || undefined,
-          customerNote: combinedNote,
+          customerNote: values.customerNote || undefined,
           turnstileToken,
         },
         idempotencyKey.current,
@@ -184,10 +175,6 @@ export function useShopBooking(slug: string, shop: PublicShop) {
       toast.push({ tone: "error", title: "Pick a service first." });
       return;
     }
-    if (otherSelected && preferredCut.trim().length < 2) {
-      toast.push({ tone: "error", title: "Tell the barber your preferred cut." });
-      return;
-    }
     setStep(2);
     setSlot(null);
   }
@@ -201,17 +188,7 @@ export function useShopBooking(slug: string, shop: PublicShop) {
   }
 
   function selectService(nextServiceId: string) {
-    setOtherSelected(false);
     setServiceId(nextServiceId);
-    setSlot(null);
-    setPrefillNotice(null);
-  }
-
-  function selectOther() {
-    setOtherSelected(true);
-    if (!serviceId && shop.services[0]) {
-      setServiceId(shop.services[0].id);
-    }
     setSlot(null);
     setPrefillNotice(null);
   }
@@ -231,9 +208,6 @@ export function useShopBooking(slug: string, shop: PublicShop) {
     setStep,
     serviceId,
     service,
-    otherSelected,
-    preferredCut,
-    setPreferredCut,
     staffId,
     prefillNotice,
     selectableStaff,
@@ -253,7 +227,6 @@ export function useShopBooking(slug: string, shop: PublicShop) {
     nextFromStepOne,
     nextFromStepTwo,
     selectService,
-    selectOther,
     selectStaff,
     selectDate,
   };

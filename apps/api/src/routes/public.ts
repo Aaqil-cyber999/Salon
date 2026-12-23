@@ -59,7 +59,7 @@ const publicWalkInSchema = z
     serviceId: z.string().uuid().nullable().optional(),
     staffId: z.string().uuid().nullable().optional(),
     customerName: z.string().trim().min(2).max(80),
-    customerPhone: z.string().trim().min(7).max(30),
+    customerPhone: z.string().trim().max(30).optional(),
     idempotencyKey: z.string().trim().max(200).optional(),
   })
   .strict();
@@ -159,8 +159,15 @@ publicRoutes.get("/shops/:slug/queue", async (c) => {
 publicRoutes.post("/shops/:slug/walk-in", async (c) => {
   const { slug } = parseParams(c, shopSlugParamSchema);
   const input = await parseJson(c, publicWalkInSchema);
-  const phone = normalizeSriLankanPhone(input.customerPhone);
-  if (!phone) throw validationError("Enter a valid Sri Lankan phone number.");
+  const rawPhone = input.customerPhone?.trim() ?? "";
+  let phone: string;
+  if (rawPhone) {
+    const normalized = normalizeSriLankanPhone(rawPhone);
+    if (!normalized) throw validationError("Enter a valid Sri Lankan phone number.");
+    phone = normalized;
+  } else {
+    phone = `walkin:${crypto.randomUUID()}`;
+  }
 
   const statusToken = randomToken(32);
   const tokenHash = await sha256Hex(statusToken);

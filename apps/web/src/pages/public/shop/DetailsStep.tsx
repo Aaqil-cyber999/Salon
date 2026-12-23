@@ -38,9 +38,7 @@ export function DetailsStep({
     >
       <div className="rounded-xl accent-soft p-3.5 text-sm">
         <p className="font-semibold text-ink-900">
-          {booking.otherSelected
-            ? `${t("Other")} — ${booking.preferredCut.trim()}`
-            : service.name}
+          {service.name}
           <span className="font-normal text-ink-500">
             {" "}· {formatDuration(service.durationMinutes)}
           </span>
@@ -119,11 +117,7 @@ export function DetailsStep({
 
       <div className="rounded-xl border border-ink-200 p-4">
         <div className="flex items-center justify-between text-sm text-ink-600">
-          <span>
-            {booking.otherSelected
-              ? `${t("Other")} (${booking.preferredCut.trim()})`
-              : service.name}
-          </span>
+          <span>{service.name}</span>
           <span className="tabular-nums">
             {formatMoney(service.priceCents, shop.currency)}
           </span>

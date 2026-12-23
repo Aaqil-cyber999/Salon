@@ -817,7 +817,9 @@ const statements = [
          'code', 'validation_error', 'message', 'Enter the customer name.'));
      END IF;
      v_phone := NULLIF(btrim(COALESCE(p_customer_phone, '')), '');
-     IF v_phone IS NULL OR length(v_phone) < 7 THEN
+     IF v_phone IS NULL THEN
+       v_phone := 'walkin:' || gen_random_uuid()::text;
+     ELSIF length(v_phone) < 7 THEN
        RETURN jsonb_build_object('error', jsonb_build_object(
          'code', 'validation_error', 'message', 'Enter a valid phone number.'));
      END IF;

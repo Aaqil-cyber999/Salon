@@ -106,7 +106,7 @@ export default function WalkInPage() {
         slug,
         {
           customerName: name,
-          customerPhone: phone,
+          customerPhone: phone.trim() || undefined,
           staffId,
         },
         crypto.randomUUID(),
@@ -385,8 +385,7 @@ export default function WalkInPage() {
 
                 <Field
                   label={t("Phone number")}
-                  hint={t("So the shop can reach you")}
-                  required
+                  hint={t("Optional")}
                 >
                   <Input
                     value={phone}
@@ -394,7 +393,6 @@ export default function WalkInPage() {
                     placeholder="07X XXX XXXX"
                     inputMode="tel"
                     autoComplete="tel"
-                    required
                   />
                 </Field>
 
@@ -476,7 +474,7 @@ export default function WalkInPage() {
                   variant="accent"
                   className="w-full"
                   loading={join.isPending}
-                  disabled={name.trim().length < 2 || phone.trim().length < 7}
+                  disabled={name.trim().length < 2}
                 >
                   {t("Get my queue ticket")}
                 </Button>

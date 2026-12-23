@@ -626,17 +626,24 @@ const supabasePublicApi = {
       serviceId?: string | null;
       staffId?: string | null;
       customerName: string;
-      customerPhone: string;
+      customerPhone?: string;
     },
     idempotencyKey?: string,
   ): Promise<WalkInJoinResponse> {
-    const phone = normalizeSriLankanPhone(input.customerPhone);
-    if (!phone) {
-      throw new ApiError(
-        422,
-        "validation_error",
-        "Enter a valid Sri Lankan phone number.",
-      );
+    const rawPhone = input.customerPhone?.trim() ?? "";
+    let phone: string;
+    if (rawPhone) {
+      const normalized = normalizeSriLankanPhone(rawPhone);
+      if (!normalized) {
+        throw new ApiError(
+          422,
+          "validation_error",
+          "Enter a valid Sri Lankan phone number.",
+        );
+      }
+      phone = normalized;
+    } else {
+      phone = `walkin:${crypto.randomUUID()}`;
     }
     const statusToken = randomToken(32);
     const tokenHash = await sha256Hex(statusToken);
@@ -951,10 +958,10 @@ const remotePublicApi = {
   joinWalkIn(
     slug: string,
     input: {
-      serviceId: string;
+      serviceId?: string | null;
       staffId?: string | null;
       customerName: string;
-      customerPhone: string;
+      customerPhone?: string;
     },
     idempotencyKey?: string,
   ): Promise<WalkInJoinResponse> {

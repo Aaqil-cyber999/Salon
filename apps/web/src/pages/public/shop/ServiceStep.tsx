@@ -1,4 +1,4 @@
-import { Button, Field, Input } from "../../../components/ui";
+import { Button } from "../../../components/ui";
 import { CheckIcon, ScissorsIcon } from "../../../components/icons";
 import { formatDuration, formatMoney } from "../../../lib/format";
 import { useI18n } from "../../../lib/i18n";
@@ -23,7 +23,7 @@ export function ServiceStep({
         </p>
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {shop.services.map((entry) => {
-            const selected = !booking.otherSelected && entry.id === booking.serviceId;
+            const selected = entry.id === booking.serviceId;
             return (
               <button
                 key={entry.id}
@@ -52,42 +52,7 @@ export function ServiceStep({
               </button>
             );
           })}
-          <button
-            type="button"
-            onClick={booking.selectOther}
-            className={
-              booking.otherSelected
-                ? "flex items-center justify-between rounded-xl border border-brand-400 bg-brand-50/50 px-3.5 py-3 text-left"
-                : "flex items-center justify-between rounded-xl border border-ink-200 bg-paper px-3.5 py-3 text-left transition hover:border-ink-300 active:scale-[0.99] motion-reduce:active:scale-100"
-            }
-          >
-            <span className="min-w-0">
-              <span className="block text-sm font-medium text-ink-900">
-                {t("Other")}
-              </span>
-              <span className="mt-0.5 block text-xs text-ink-500">
-                {t("Tell the barber your preferred cut.")}
-              </span>
-            </span>
-            {booking.otherSelected ? (
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full accent-bg">
-                <CheckIcon size={13} />
-              </span>
-            ) : null}
-          </button>
         </div>
-        {booking.otherSelected ? (
-          <div className="mt-3">
-            <Field label={t("Preferred cut")} required>
-              <Input
-                value={booking.preferredCut}
-                onChange={(event) => booking.setPreferredCut(event.target.value)}
-                placeholder={t("e.g. Low fade with scissor trim on top")}
-                maxLength={200}
-              />
-            </Field>
-          </div>
-        ) : null}
       </div>
 
       <div>
@@ -144,10 +109,7 @@ export function ServiceStep({
         <Button
           variant="accent"
           onClick={booking.nextFromStepOne}
-          disabled={
-            !booking.serviceId ||
-            (booking.otherSelected && booking.preferredCut.trim().length < 2)
-          }
+          disabled={!booking.serviceId}
         >
           {t("Choose a time")} <ChevronRightIcon size={16} />
         </Button>
