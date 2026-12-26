@@ -795,6 +795,7 @@ const supabasePublicApi = {
       customerEmail?: string;
       customerNote?: string;
       turnstileToken?: string;
+      phoneVerifiedToken?: string;
     },
     idempotencyKey?: string,
   ): Promise<BookingCreateResponse> {
@@ -885,6 +886,7 @@ const supabasePublicApi = {
   async lookupBookingsByPhone(
     phoneInput: string,
     _turnstileToken?: string,
+    _phoneVerifiedToken?: string,
   ): Promise<PhoneLookupResponse> {
     const phone = normalizeSriLankanPhone(phoneInput);
     if (!phone) {
@@ -919,6 +921,7 @@ const supabasePublicApi = {
     phoneInput: string,
     reference: string,
     _turnstileToken?: string,
+    _phoneVerifiedToken?: string,
   ): Promise<LookupResponse> {
     const phone = normalizeSriLankanPhone(phoneInput);
     if (!phone) {
@@ -935,6 +938,20 @@ const supabasePublicApi = {
       p_new_token_hash: await sha256Hex(manageToken),
     })) as { booking: LookupResponse["booking"] };
     return { manageToken, booking: view.booking };
+  },
+  async sendOtp(
+    phone: string,
+    purpose: "booking" | "lookup",
+  ): Promise<{ otpToken: string; expiresInSeconds: number; devCode?: string }> {
+    return api.post("/public/otp/send", { phone, purpose });
+  },
+
+  async verifyOtp(
+    otpToken: string,
+    code: string,
+    purpose: "booking" | "lookup",
+  ): Promise<{ phone: string; phoneVerifiedToken: string }> {
+    return api.post("/public/otp/verify", { otpToken, code, purpose });
   },
 };
 
@@ -1010,6 +1027,7 @@ const remotePublicApi = {
       customerEmail?: string;
       customerNote?: string;
       turnstileToken?: string;
+      phoneVerifiedToken?: string;
     },
     idempotencyKey?: string,
   ): Promise<BookingCreateResponse> {
@@ -1024,6 +1042,7 @@ const remotePublicApi = {
         customerEmail: input.customerEmail || undefined,
         customerNote: input.customerNote || undefined,
         turnstileToken: input.turnstileToken,
+        phoneVerifiedToken: input.phoneVerifiedToken,
       },
       { idempotencyKey },
     );
@@ -1053,21 +1072,37 @@ const remotePublicApi = {
   lookupBookingsByPhone(
     phone: string,
     turnstileToken?: string,
+    phoneVerifiedToken?: string,
   ): Promise<PhoneLookupResponse> {
     return api.post<PhoneLookupResponse>("/public/bookings/lookup-by-phone", {
       phone,
       turnstileToken,
+      phoneVerifiedToken,
     });
   },
   lookupBookingByPhone(
     phone: string,
     reference: string,
     turnstileToken?: string,
+    phoneVerifiedToken?: string,
   ): Promise<LookupResponse> {
     return api.post<LookupResponse>(
       "/public/bookings/lookup-by-phone/claim",
-      { phone, reference, turnstileToken },
+      { phone, reference, turnstileToken, phoneVerifiedToken },
     );
+  },
+  sendOtp(
+    phone: string,
+    purpose: "booking" | "lookup",
+  ): Promise<{ otpToken: string; expiresInSeconds: number; devCode?: string }> {
+    return api.post("/public/otp/send", { phone, purpose });
+  },
+  verifyOtp(
+    otpToken: string,
+    code: string,
+    purpose: "booking" | "lookup",
+  ): Promise<{ phone: string; phoneVerifiedToken: string }> {
+    return api.post("/public/otp/verify", { otpToken, code, purpose });
   },
 };
 

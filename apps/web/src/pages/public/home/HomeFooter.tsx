@@ -4,7 +4,6 @@ import { useI18n } from "../../../lib/i18n";
 import {
   CheckIcon,
   ChevronRightIcon,
-  HeartIcon,
   ScissorsIcon,
 } from "../../../components/icons";
 
@@ -26,12 +25,12 @@ export function HomeFooter() {
   const { t } = useI18n();
 
   return (
-    <footer className="relative overflow-hidden border-t border-ink-100 bg-paper/80">
-      <div className="pointer-events-none absolute -left-24 top-0 h-64 w-64 rounded-full bg-brand-500/10 blur-3xl" />
-      <div className="pointer-events-none absolute -right-20 bottom-0 h-72 w-72 rounded-full bg-gold-400/15 blur-3xl" />
+    <footer className="theme-light relative overflow-hidden bg-ink-950 text-paper">
+      <div className="pointer-events-none absolute -left-24 top-0 h-64 w-64 rounded-full bg-brand-500/15 blur-3xl" />
+      <div className="pointer-events-none absolute -right-20 bottom-0 h-72 w-72 rounded-full bg-gold-400/10 blur-3xl" />
       <div
         aria-hidden
-        className="pointer-events-none absolute -bottom-16 right-6 hidden rotate-12 text-ink-900/[0.04] sm:block"
+        className="pointer-events-none absolute -bottom-16 right-6 hidden rotate-12 text-white/[0.03] sm:block"
       >
         <ScissorsIcon size={240} />
       </div>
@@ -40,7 +39,7 @@ export function HomeFooter() {
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.2fr]">
           <div>
             <Logo />
-            <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink-500">
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-paper/65">
               {t(
                 "Your next cut is one tap away. Real availability from local barbershops — grab a slot, walk in, and pay at the shop.",
               )}
@@ -49,9 +48,9 @@ export function HomeFooter() {
               {guarantees.map((item) => (
                 <span
                   key={item}
-                  className="inline-flex items-center gap-1 rounded-full border border-ink-200 bg-cream/50 px-2.5 py-1 text-[11px] font-medium text-ink-600"
+                  className="inline-flex items-center gap-1 rounded-full border border-paper/15 bg-paper/5 px-2.5 py-1 text-[11px] font-medium text-paper/80"
                 >
-                  <CheckIcon size={11} className="text-brand-600" />
+                  <CheckIcon size={11} className="text-emerald-400" />
                   {t(item)}
                 </span>
               ))}
@@ -59,7 +58,7 @@ export function HomeFooter() {
           </div>
 
           <nav aria-label={t("Customers")}>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-400">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-paper/45">
               {t("Customers")}
             </p>
             <ul className="mt-4 space-y-2.5">
@@ -68,14 +67,14 @@ export function HomeFooter() {
                   {link.href ? (
                     <a
                       href={link.href}
-                      className="text-sm text-ink-600 transition hover:text-ink-950"
+                      className="text-sm text-paper/75 transition hover:text-paper"
                     >
                       {t(link.label)}
                     </a>
                   ) : (
                     <Link
                       to={link.to ?? "/"}
-                      className="text-sm text-ink-600 transition hover:text-ink-950"
+                      className="text-sm text-paper/75 transition hover:text-paper"
                     >
                       {t(link.label)}
                     </Link>
@@ -86,7 +85,7 @@ export function HomeFooter() {
           </nav>
 
           <nav aria-label={t("For barbershops")}>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-ink-400">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-paper/45">
               {t("For barbershops")}
             </p>
             <ul className="mt-4 space-y-2.5">
@@ -94,7 +93,7 @@ export function HomeFooter() {
                 <li key={link.label}>
                   <Link
                     to={link.to}
-                    className="text-sm text-ink-600 transition hover:text-ink-950"
+                    className="text-sm text-paper/75 transition hover:text-paper"
                   >
                     {t(link.label)}
                   </Link>
@@ -103,37 +102,28 @@ export function HomeFooter() {
             </ul>
           </nav>
 
-          <div className="rounded-2xl border border-ink-200 bg-cream/70 p-5">
-            <span className="theme-light flex h-10 w-10 items-center justify-center rounded-xl bg-gold-400 text-ink-950">
-              <HeartIcon size={18} />
-            </span>
-            <p className="mt-3 text-sm font-semibold text-ink-950">
-              {t("Keep your barber close")}
+          <div className="rounded-2xl border border-paper/10 bg-paper/5 p-5">
+            <p className="text-sm font-semibold text-paper">
+              {t("Run a barbershop?")}
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-ink-500">
+            <p className="mt-1.5 text-xs leading-relaxed text-paper/65">
               {t(
-                "Tap the heart on any shop and it stays in your favourites — no more searching for the same place every time.",
+                "Manage appointments and live walk-in queues from one simple dashboard.",
               )}
             </p>
-            <a
-              href="#shops"
-              className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 transition hover:text-brand-800"
+            <Link
+              to="/list-your-shop"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-paper px-3.5 py-2 text-xs font-semibold text-ink-950 transition hover:bg-paper/90"
             >
-              {t("Find a shop")}
-              <ChevronRightIcon size={13} />
-            </a>
+              {t("List your shop")}
+              <ChevronRightIcon size={14} />
+            </Link>
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col gap-3 border-t border-ink-100 pt-6 text-xs text-ink-400 sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            © {new Date().getFullYear()} bookbarber.lk ·{" "}
-            {t("Made for Sri Lankan barbershops")}
-          </p>
-          <p className="inline-flex items-center gap-1.5">
-            <HeartIcon size={12} className="text-danger-500" fill="currentColor" />
-            {t("No apps, no online payment — just good cuts.")}
-          </p>
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-paper/10 pt-6 text-xs text-paper/45">
+          <p>© {new Date().getFullYear()} bookbarber.lk</p>
+          <p>{t("Made for Sri Lankan barbershops")}</p>
         </div>
       </div>
     </footer>

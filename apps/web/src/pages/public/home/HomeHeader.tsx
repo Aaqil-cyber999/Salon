@@ -28,30 +28,47 @@ export function HomeHeader() {
     : null;
 
   return (
-    <header className="safe-top sticky top-0 z-30 border-b border-ink-100 bg-paper/85 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3.5">
-        <Logo responsive />
-        <div className="relative flex min-w-0 flex-wrap items-center justify-end gap-1 sm:gap-3">
+    <header className="safe-top sticky top-0 z-40 border-b border-ink-100/80 bg-paper/80 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+        <div className="flex items-center gap-7">
+          <Logo responsive />
+          <nav
+            aria-label={t("Primary")}
+            className="hidden items-center gap-5 text-sm font-medium text-ink-600 md:flex"
+          >
+            <a href="#shops" className="transition hover:text-ink-950">
+              {t("Shops")}
+            </a>
+            <a href="#how-it-works" className="transition hover:text-ink-950">
+              {t("How it works")}
+            </a>
+            <Link to="/find-booking" className="transition hover:text-ink-950">
+              {t("Find my booking")}
+            </Link>
+          </nav>
+        </div>
+
+        <div className="relative flex min-w-0 items-center justify-end gap-1.5 sm:gap-2.5">
           <NotificationBell />
           <LanguageSwitcher />
           <ThemeToggle />
           <Link
             to="/find-booking"
-            className="whitespace-nowrap text-xs font-medium text-ink-600 hover:text-ink-950 sm:text-sm"
+            className="whitespace-nowrap px-2 text-xs font-medium text-ink-600 transition hover:text-ink-950 md:hidden"
           >
             {t("Find my booking")}
           </Link>
           {areaLink ? (
             <Link
               to={areaLink.to}
-              className="inline-flex h-8 items-center whitespace-nowrap rounded-lg bg-ink-950 px-3 text-xs font-medium text-paper transition hover:bg-ink-800 active:scale-[0.98] sm:px-3.5 sm:text-sm"
+              className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-ink-950 px-4 text-xs font-semibold text-paper shadow-sm transition hover:bg-ink-800 active:scale-[0.98] sm:text-sm"
             >
               {areaLink.label}
             </Link>
           ) : (
             <Link
               to="/login"
-              className="inline-flex h-8 items-center whitespace-nowrap rounded-lg bg-ink-950 px-3 text-xs font-medium text-paper transition hover:bg-ink-800 active:scale-[0.98] sm:px-3.5 sm:text-sm"
+              className="inline-flex h-9 items-center whitespace-nowrap rounded-full bg-ink-950 px-4 text-xs font-semibold text-paper shadow-sm transition hover:bg-ink-800 active:scale-[0.98] sm:text-sm"
             >
               {t("Sign in")}
             </Link>

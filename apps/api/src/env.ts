@@ -7,6 +7,12 @@ export type Bindings = {
   VITE_SUPABASE_ANON_KEY?: string;
   SELF_SIGNUP_ENABLED?: string;
   TURNSTILE_SECRET_KEY?: string;
+  OTP_SECRET?: string;
+  OTP_REQUIRED?: string;
+  SMS_PROVIDER?: string;
+  SMS_API_KEY?: string;
+  SMS_USER_ID?: string;
+  SMS_SENDER_ID?: string;
   APP_URL?: string;
   ENVIRONMENT?: string;
   NODE_ENV?: string;

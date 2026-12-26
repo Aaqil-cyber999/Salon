@@ -13,6 +13,7 @@ import { BackLink } from "../../components/back-link";
 import { LanguageSwitcher } from "../../components/language-switcher";
 import { useI18n } from "../../lib/i18n";
 import { Turnstile } from "../../components/Turnstile";
+import { PhoneOtpVerification } from "../../components/PhoneOtpVerification";
 import { Button, Card, ErrorState, Field, Input } from "../../components/ui";
 import { ClockIcon, LockIcon } from "../../components/icons";
 import type { PhoneLookupItem } from "../../types";
@@ -54,6 +55,9 @@ export default function FindBookingPage() {
   const [results, setResults] = useState<PhoneLookupItem[] | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | undefined>();
   const [turnstileKey, setTurnstileKey] = useState(0);
+  const [phoneVerifiedToken, setPhoneVerifiedToken] = useState<string | null>(
+    null,
+  );
 
   const form = useForm<FormValues, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
@@ -62,6 +66,8 @@ export default function FindBookingPage() {
       reference: "",
     },
   });
+
+  const phoneValue = form.watch("phone");
 
   async function onSubmit(values: z.output<typeof schema>) {
     setFormError(null);
@@ -73,6 +79,7 @@ export default function FindBookingPage() {
           values.phone,
           reference,
           turnstileToken,
+          phoneVerifiedToken ?? undefined,
         );
         saveManageToken(response.booking.shop.slug, response.manageToken);
         navigate(`/b/${response.manageToken}`, { replace: true });
@@ -82,6 +89,7 @@ export default function FindBookingPage() {
       const response = await publicApi.lookupBookingsByPhone(
         values.phone,
         turnstileToken,
+        phoneVerifiedToken ?? undefined,
       );
       if (response.bookings.length === 0) {
         setFormError(
@@ -151,6 +159,13 @@ export default function FindBookingPage() {
               />
             </Field>
 
+            <PhoneOtpVerification
+              phone={phoneValue}
+              purpose="lookup"
+              verifiedToken={phoneVerifiedToken}
+              onVerified={setPhoneVerifiedToken}
+            />
+
             <Field
               label={t("Booking reference")}
               hint={t("From your confirmation. Needed to open and change a booking.")}
@@ -175,6 +190,7 @@ export default function FindBookingPage() {
               variant="accent"
               className="w-full"
               loading={form.formState.isSubmitting}
+              disabled={!phoneVerifiedToken}
             >
               {t("Find my booking")}
             </Button>

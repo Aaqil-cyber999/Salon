@@ -13,8 +13,8 @@ export default function HomePage() {
       <HomeHeader />
       <main className="flex-1">
         <HeroSection search={search} onSearch={setSearch} />
-        <BookingSteps />
         <ShopDirectory search={search} />
+        <BookingSteps />
       </main>
       <HomeFooter />
     </div>

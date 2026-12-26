@@ -48,6 +48,12 @@ import {
   publishShopQueueUpdate,
   subscribeShopQueueUpdates,
 } from "../lib/shop-events";
+import {
+  assertPhoneVerifiedToken,
+  createOtpChallenge,
+  sendSmsOtp,
+  verifyOtpChallenge,
+} from "../lib/sms-otp";
 
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const shopDirectoryQuerySchema = z
@@ -311,6 +317,7 @@ publicRoutes.post("/shops/:slug/bookings", async (c) => {
 
   const phone = normalizeSriLankanPhone(input.customerPhone);
   if (!phone) throw validationError("Enter a valid Sri Lankan phone number.");
+  await assertPhoneVerifiedToken(c.env, input.phoneVerifiedToken, phone, "booking");
 
   const idempotencyKey = c.req.header("Idempotency-Key")?.slice(0, 200) ?? null;
   const result = await createBooking(db, shopWithSettings, {
@@ -480,6 +487,7 @@ publicRoutes.post(
     await verifyTurnstile(input.turnstileToken, c.env, clientIp(c.req.raw.headers));
     const phone = normalizeSriLankanPhone(input.phone);
     if (!phone) return c.json({ bookings: [] });
+    await assertPhoneVerifiedToken(c.env, input.phoneVerifiedToken, phone, "lookup");
 
     const { db } = c.get("db");
     const since = new Date(Date.now() - 30 * 24 * 60 * 60_000);
@@ -508,6 +516,7 @@ publicRoutes.post(
     await verifyTurnstile(input.turnstileToken, c.env, clientIp(c.req.raw.headers));
     const phone = normalizeSriLankanPhone(input.phone);
     if (!phone) throw notFound("We could not find a booking with those details.");
+    await assertPhoneVerifiedToken(c.env, input.phoneVerifiedToken, phone, "lookup");
 
     const { db } = c.get("db");
     const since = new Date(Date.now() - 30 * 24 * 60 * 60_000);
@@ -534,6 +543,53 @@ publicRoutes.post(
       shopSlug: record.shop.slug,
       booking: toBookingView(record),
     });
+  },
+);
+
+const otpSendSchema = z
+  .object({
+    phone: z.string().trim().min(7).max(30),
+    purpose: z.enum(["booking", "lookup"]),
+  })
+  .strict();
+
+const otpVerifySchema = z
+  .object({
+    otpToken: z.string().trim().min(10).max(2048),
+    code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit verification code."),
+    purpose: z.enum(["booking", "lookup"]),
+  })
+  .strict();
+
+publicRoutes.post(
+  "/otp/send",
+  rateLimit({ name: "otp-send", limit: 6, windowMs: 10 * 60_000 }),
+  async (c) => {
+    const input = await parseJson(c, otpSendSchema);
+    const phone = normalizeSriLankanPhone(input.phone);
+    if (!phone) throw validationError("Enter a valid Sri Lankan phone number.");
+    const challenge = await createOtpChallenge(c.env, phone, input.purpose);
+    const sent = await sendSmsOtp(c.env, phone, challenge.code);
+    return c.json({
+      otpToken: challenge.otpToken,
+      expiresInSeconds: challenge.expiresInSeconds,
+      ...(sent.devCode ? { devCode: sent.devCode } : {}),
+    });
+  },
+);
+
+publicRoutes.post(
+  "/otp/verify",
+  rateLimit({ name: "otp-verify", limit: 12, windowMs: 10 * 60_000 }),
+  async (c) => {
+    const input = await parseJson(c, otpVerifySchema);
+    const result = await verifyOtpChallenge(
+      c.env,
+      input.otpToken,
+      input.code,
+      input.purpose,
+    );
+    return c.json(result);
   },
 );
 

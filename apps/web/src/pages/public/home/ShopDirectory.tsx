@@ -190,17 +190,18 @@ function ShopStrip({ shops }: { shops: ShopDirectoryResponse["shops"] }) {
           className={cardItemShell}
           draggable={false}
         >
-          <Card className="relative flex h-full flex-col gap-4 p-5 transition duration-150 group-hover:border-brand-200 group-hover:shadow-lift sm:group-hover:-translate-y-0.5 sm:group-active:scale-[0.99]">
+          <Card className="relative flex h-full flex-col gap-4 overflow-hidden rounded-2xl border-ink-200/80 p-5 transition duration-150 group-hover:border-brand-300 group-hover:shadow-lift sm:group-hover:-translate-y-0.5 sm:group-active:scale-[0.99]">
+            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-500 to-gold-400 opacity-80" />
             <FavoriteButton
               shop={{ id: shop.id, slug: shop.slug, name: shop.name }}
-              className="absolute right-3 top-3"
+              className="absolute right-3 top-3.5"
             />
-            <div className="flex items-start gap-3">
+            <div className="flex items-start gap-3.5 pt-1">
               <ShopMark name={shop.name} logoUrl={shop.logoUrl} size={52} />
               <div className="min-w-0 flex-1 pr-9">
-                <h3 className="font-semibold text-ink-950">{shop.name}</h3>
+                <h3 className="text-base font-semibold text-ink-950">{shop.name}</h3>
                 <p className="mt-1 flex items-start gap-1 text-xs text-ink-500">
-                  <MapPinIcon size={13} className="mt-0.5 shrink-0" />
+                  <MapPinIcon size={13} className="mt-0.5 shrink-0 text-ink-400" />
                   <span className="line-clamp-2">
                     {[shop.addressLine, shop.city].filter(Boolean).join(", ") ||
                       t("Location not listed")}
@@ -216,11 +217,13 @@ function ShopStrip({ shops }: { shops: ShopDirectoryResponse["shops"] }) {
             ) : null}
 
             <div className="mt-auto flex items-center justify-between border-t border-ink-100 pt-3">
-              <span className="text-xs text-ink-400">{t("Pay at the shop")}</span>
-              <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
+              <span className="text-xs font-medium text-ink-400">
+                {t("Pay at the shop")}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700 transition group-hover:bg-brand-500 group-hover:text-white dark:bg-brand-500/15 dark:text-brand-300">
                 {t("Book now")}
                 <ChevronRightIcon
-                  size={15}
+                  size={14}
                   className="transition group-hover:translate-x-0.5"
                 />
               </span>

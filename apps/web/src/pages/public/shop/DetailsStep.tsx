@@ -1,5 +1,6 @@
 import type { PublicShop } from "@barberbook/shared";
 import { Turnstile } from "../../../components/Turnstile";
+import { PhoneOtpVerification } from "../../../components/PhoneOtpVerification";
 import {
   Button,
   Field,
@@ -25,6 +26,7 @@ export function DetailsStep({
   const { t } = useI18n();
   const { service, slot, form, create } = booking;
   if (!service || !slot) return null;
+  const phoneValue = form.watch("customerPhone");
 
   const barber = booking.staffId
     ? shop.staff.find((entry) => entry.id === booking.staffId)?.displayName
@@ -88,6 +90,13 @@ export function DetailsStep({
           />
         </Field>
       </div>
+
+      <PhoneOtpVerification
+        phone={phoneValue}
+        purpose="booking"
+        verifiedToken={booking.phoneVerifiedToken}
+        onVerified={booking.setPhoneVerifiedToken}
+      />
 
       <Field
         label={t("Email")}
@@ -173,7 +182,12 @@ export function DetailsStep({
         <Button type="button" variant="ghost" onClick={() => booking.setStep(2)}>
           <ChevronLeftIcon size={16} /> {t("Back")}
         </Button>
-        <Button type="submit" variant="accent" loading={create.isPending}>
+        <Button
+          type="submit"
+          variant="accent"
+          loading={create.isPending}
+          disabled={!booking.phoneVerifiedToken}
+        >
           {create.isPending ? t("Confirming") : t("Confirm booking")}{" "}
           {create.isPending ? null : <CheckIcon size={16} />}
         </Button>

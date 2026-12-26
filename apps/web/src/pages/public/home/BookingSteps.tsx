@@ -7,19 +7,22 @@ import { useI18n } from "../../../lib/i18n";
 
 const steps = [
   {
+    num: "01",
     icon: <MapPinIcon size={18} />,
     title: "Pick a shop",
-    body: "Browse barbershops near you.",
+    body: "Browse local barbershops and check live queue wait times.",
   },
   {
+    num: "02",
     icon: <ScissorsIcon size={18} />,
-    title: "Choose service & time",
-    body: "See live slots and pick a barber.",
+    title: "Choose barber & time",
+    body: "Reserve a slot ahead or grab a walk-in token in seconds.",
   },
   {
+    num: "03",
     icon: <WalletIcon size={18} />,
     title: "Pay at the shop",
-    body: "No app and no online payment.",
+    body: "No app download and no online prepayment required.",
   },
 ];
 
@@ -29,58 +32,31 @@ export function BookingSteps() {
   return (
     <section
       id="how-it-works"
-      className="border-b border-ink-100 bg-paper/60 scroll-mt-20"
+      className="mx-auto max-w-6xl scroll-mt-20 px-4 py-8 sm:py-10"
     >
-      <div className="mx-auto max-w-6xl px-4 py-4 sm:py-6">
-        {/* Mobile: one continuously running line of steps. */}
-        <div className="relative overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)] motion-reduce:overflow-x-auto sm:hidden">
-          <div className="flex w-max animate-marquee motion-reduce:animate-none">
-            <TickerGroup />
-            <TickerGroup duplicate />
-          </div>
-        </div>
-
-        {/* Tablet and up: a calm three-column strip. */}
-        <ol className="hidden gap-3 sm:grid sm:grid-cols-3">
-          {steps.map((step, index) => (
-            <li key={step.title} className="flex items-center gap-3">
-              <span className="theme-light flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ink-950 text-gold-400">
+      <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
+        {steps.map((step) => (
+          <div
+            key={step.num}
+            className="group relative overflow-hidden rounded-2xl border border-ink-100 bg-paper p-5 shadow-sm transition hover:border-brand-200 hover:shadow-lift"
+          >
+            <div className="flex items-center justify-between">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700 transition group-hover:bg-brand-500 group-hover:text-white dark:bg-brand-500/15 dark:text-brand-300">
                 {step.icon}
               </span>
-              <div>
-                <p className="text-sm font-semibold text-ink-950">
-                  <span className="mr-1.5 text-ink-300">{index + 1}.</span>
-                  {t(step.title)}
-                </p>
-                <p className="text-xs text-ink-500">{t(step.body)}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
+              <span className="font-mono text-xs font-semibold tracking-widest text-ink-300">
+                {step.num}
+              </span>
+            </div>
+            <h3 className="mt-4 text-base font-semibold text-ink-950">
+              {t(step.title)}
+            </h3>
+            <p className="mt-1 text-sm leading-relaxed text-ink-500">
+              {t(step.body)}
+            </p>
+          </div>
+        ))}
       </div>
     </section>
-  );
-}
-
-function TickerGroup({ duplicate = false }: { duplicate?: boolean }) {
-  const { t } = useI18n();
-
-  return (
-    <ul
-      aria-hidden={duplicate || undefined}
-      className="flex shrink-0 items-center gap-6 pr-6"
-    >
-      {steps.map((step, index) => (
-        <li key={step.title} className="flex items-center gap-2">
-          <span className="theme-light flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink-950 text-gold-400">
-            {step.icon}
-          </span>
-          <span className="whitespace-nowrap text-sm font-medium text-ink-800">
-            <span className="mr-1 text-ink-300">{index + 1}.</span>
-            {t(step.title)}
-          </span>
-        </li>
-      ))}
-    </ul>
   );
 }

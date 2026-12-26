@@ -94,6 +94,7 @@ export const createBookingSchema = z
       .max(MAX_BOOKING_NOTE_LENGTH, `Keep the note under ${MAX_BOOKING_NOTE_LENGTH} characters.`)
       .optional(),
     turnstileToken: z.string().max(4096).optional(),
+    phoneVerifiedToken: z.string().max(1024).optional(),
   })
   .strict();
 
@@ -128,6 +129,7 @@ export const lookupBookingsByPhoneSchema = z
   .object({
     phone: phoneSchema,
     turnstileToken: z.string().max(4096).optional(),
+    phoneVerifiedToken: z.string().max(1024).optional(),
   })
   .strict();
 
@@ -141,6 +143,7 @@ export const lookupBookingByPhoneSchema = z
       .min(4)
       .max(20),
     turnstileToken: z.string().max(4096).optional(),
+    phoneVerifiedToken: z.string().max(1024).optional(),
   })
   .strict();
 

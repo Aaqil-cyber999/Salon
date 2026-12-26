@@ -44,6 +44,9 @@ export function useShopBooking(slug: string, shop: PublicShop) {
   const [slot, setSlot] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | undefined>();
   const [turnstileKey, setTurnstileKey] = useState(0);
+  const [phoneVerifiedToken, setPhoneVerifiedToken] = useState<string | null>(
+    null,
+  );
   const idempotencyKey = useRef(crypto.randomUUID());
 
   const service = shop.services.find((entry) => entry.id === serviceId) ?? null;
@@ -122,6 +125,7 @@ export function useShopBooking(slug: string, shop: PublicShop) {
           customerEmail: values.customerEmail || undefined,
           customerNote: values.customerNote || undefined,
           turnstileToken,
+          phoneVerifiedToken: phoneVerifiedToken ?? undefined,
         },
         idempotencyKey.current,
       );
@@ -223,6 +227,8 @@ export function useShopBooking(slug: string, shop: PublicShop) {
     turnstileToken,
     setTurnstileToken,
     turnstileKey,
+    phoneVerifiedToken,
+    setPhoneVerifiedToken,
     scrollToBook,
     nextFromStepOne,
     nextFromStepTwo,
